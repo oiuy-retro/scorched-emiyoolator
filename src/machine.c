@@ -20,6 +20,10 @@
 #include <stdlib.h>
 #include <time.h>
 #include <unistd.h>
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#endif
 
 MachineConfig mcfg = { .realtime = 1, .mips = 25.0 };
 FILE *log_file;
@@ -88,7 +92,25 @@ static void host_sleep(useconds_t d)
 		uint64_t now = host_ns() / 1000;
 		d = (useconds_t)((now + d + q - 1) / q * q - now + q);
 	}
+#ifdef _WIN32
+	{
+		/* usleep() turns into Sleep(milliseconds), so anything under 1 ms
+		 * returns at once. The retrace and the CPU cap then never actually
+		 * wait, and the speaker's edges pile up. Sleep the whole milliseconds
+		 * and yield the rest, so the audio thread can run. A pure spin pegs
+		 * one core and the speaker callback falls behind. */
+		uint64_t end = host_ns() + (uint64_t)d * 1000ull;
+		if (d >= 2000)
+			Sleep((DWORD)(d / 1000 - 1));
+		/* Yield the whole wait. A tight spin finishes the game's speaker
+		 * delays as a click and starves the audio thread so the tone is
+		 * applied to a single sample. */
+		while (host_ns() < end)
+			SwitchToThread();
+	}
+#else
 	usleep(d);
+#endif
 }
 
 void time_sleep_until_us(uint64_t t)
@@ -385,10 +407,55 @@ static void trace_event(void)
 	        flags_get() & 0x700, h); /* status flags may differ where they are dead */
 }
 
+/* Real time on a PC otherwise runs the recompiled game as fast as the host.
+ * A retrace wait must not bank unused instructions: the next burst would
+ * spend them at the host's full speed, and the PC speaker's edges (stamped
+ * from the wall clock) would pile into a short click. Debt is how far this
+ * stretch ran ahead of mcfg.mips. Sleep only once that is past 2 ms, because
+ * a shorter sleep on Windows rounds up to a whole millisecond. */
+static uint64_t pace_icount, pace_stamp, pace_debt_us;
+
+static void pace_cpu(uint64_t now)
+{
+	uint64_t di, elapsed, allowed, nap, slept;
+
+	if (!mcfg.realtime || !mcfg.cpu_pace || mcfg.mips < 1.0)
+		return;
+	if (!pace_stamp) {
+		pace_stamp = now;
+		pace_icount = cpu.icount;
+		return;
+	}
+	di = cpu.icount - pace_icount;
+	elapsed = now - pace_stamp;
+	allowed = (uint64_t)((double)di / mcfg.mips);
+	if (allowed > elapsed)
+		pace_debt_us += allowed - elapsed;
+	else if (pace_debt_us > elapsed - allowed)
+		pace_debt_us -= elapsed - allowed;
+	else
+		pace_debt_us = 0;
+	pace_icount = cpu.icount;
+	if (pace_debt_us > 2000) {
+		nap = pace_debt_us > 20000 ? 20000 : pace_debt_us;
+		time_sleep_until_us(now + nap);
+		slept = time_us() - now;
+		if (slept >= pace_debt_us)
+			pace_debt_us = 0;
+		else
+			pace_debt_us -= slept;
+		pace_stamp = time_us();
+	} else {
+		pace_stamp = now;
+	}
+}
+
 void machine_event(void)
 {
 	uint64_t now = time_us();
 
+	pace_cpu(now);
+	now = time_us();
 	pit_update(now);
 	if (now >= next_poll_us) {
 		frontend_poll();
@@ -587,6 +654,7 @@ void machine_init(void)
 	kbd_init();
 	vga_init();
 	mouse_init();
+	pace_icount = pace_stamp = pace_debt_us = 0;
 	if (mcfg.realtime) {
 		/* how long a short sleep really takes on this kernel: the idle code
 		 * plans its sleeps with it */
@@ -595,6 +663,13 @@ void machine_init(void)
 		for (i = 0; i < 5; i++)
 			host_sleep(200);
 		sleep_step_us = (host_ns() - t0) / 5000;
+#ifdef _WIN32
+		/* usleep() truncates to whole milliseconds here, so this 200 us probe
+		 * returns at once. The retrace wait uses the result as its wake-up
+		 * margin; 1 ms matches timeBeginPeriod(1). */
+		if (sleep_step_us < 1000)
+			sleep_step_us = 1000;
+#endif
 		LOG("timer: a 200 us sleep takes %llu us", (unsigned long long)sleep_step_us);
 	}
 }

@@ -124,6 +124,10 @@ Script lines are `<ms> key <name> [down|up]`, `type <text>`, `mouse <x> <y>`,
 `SCORCH_SLEEPQ=6000` makes real-time sleeps as coarse as the Mini's (a 0.2 ms sleep takes
 about 9 ms there), to check that nothing timed depends on short sleeps.
 
+## Windows
+
+Build `scorch.exe` as a Windows GUI program (no console). Put it next to a `game` folder that holds `SCORCH.EXE`, `SCORCH.CFG` and the `.MTN` files, then double-click the exe. The window uses the Windows cursor; the game's own arrow is not drawn. A 360x480 picture fills the 4:3 window, because those pixels are wide on a CRT. Alt+Enter toggles fullscreen. The CPU is capped around 20 MIPS so the game and the PC speaker stay at a 1995 pace. `--mips N` changes that cap (`0` leaves it uncapped). `--dir` still selects another game folder.
+
 ## License
 
 The recompiler and runtime are MIT licensed (`LICENSE`). Scorched Earth is (c) 1991-1995

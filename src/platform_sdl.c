@@ -8,14 +8,24 @@
  * 1/2 = L2/R2, Right Shift = SELECT, Enter = START, Esc = MENU.
  */
 #include "platform.h"
+#include "machine.h"
 
+#define SDL_MAIN_HANDLED
 #include <SDL.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <mmsystem.h>
+#endif
+
 #define W 640
 #define H 480
+
+int script_is_active(void);
 
 static Framebuffer fb;
 static int headless, pad_mode;
@@ -28,6 +38,29 @@ static int mouse_mask;
 static SDL_AudioDeviceID audio_dev;
 static AudioCallback audio_cb;
 static void *audio_user;
+static int opened_rate;
+#ifdef _WIN32
+static int timer_period;
+#endif
+
+void plat_alert(const char *msg)
+{
+#ifdef _WIN32
+	MessageBoxA(NULL, msg, "Scorched Earth", MB_OK | MB_ICONWARNING);
+#else
+	fprintf(stderr, "%s\n", msg);
+#endif
+}
+
+static void window_mouse(const PlatInput *in, int x, int y)
+{
+	float lx, ly;
+
+	if (!in || !in->mouse_abs || !ren)
+		return;
+	SDL_RenderWindowToLogical(ren, x, y, &lx, &ly);
+	in->mouse_abs((int)lx, (int)ly);
+}
 
 int plat_init(int hl, int pm)
 {
@@ -41,11 +74,18 @@ int plat_init(int hl, int pm)
 		return -1;
 	if (headless)
 		return 0;
+#ifdef _WIN32
+	if (timeBeginPeriod(1) == TIMERR_NOERROR)
+		timer_period = 1;
+#endif
+	SDL_SetMainReady();
+	SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "permonitorv2");
+	SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");
 	if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO) != 0) {
 		fprintf(stderr, "SDL: %s\n", SDL_GetError());
 		return -1;
 	}
-	win = SDL_CreateWindow("Scorched Earth (eMiYoolator)", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+	win = SDL_CreateWindow("Scorched Earth", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
 	                       W * 2, H * 2, SDL_WINDOW_RESIZABLE);
 	if (!win)
 		return -1;
@@ -56,7 +96,14 @@ int plat_init(int hl, int pm)
 		return -1;
 	SDL_RenderSetLogicalSize(ren, W, H);
 	tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING, W, H);
-	SDL_ShowCursor(SDL_DISABLE);
+	SDL_SetCursor(SDL_GetDefaultCursor());
+	SDL_ShowCursor(SDL_ENABLE);
+	if (tex) {
+		int ww = 0, wh = 0, ow = 0, oh = 0;
+		SDL_GetWindowSize(win, &ww, &wh);
+		SDL_GetRendererOutputSize(ren, &ow, &oh);
+		LOG("window %d x %d drawable %d x %d", ww, wh, ow, oh);
+	}
 	return tex ? 0 : -1;
 }
 
@@ -65,6 +112,10 @@ void plat_shutdown(void)
 	plat_audio_close();
 	if (!headless)
 		SDL_Quit();
+#ifdef _WIN32
+	if (timer_period)
+		timeEndPeriod(1);
+#endif
 	free(fb.pixels);
 	fb.pixels = NULL;
 }
@@ -72,6 +123,15 @@ void plat_shutdown(void)
 Framebuffer *plat_framebuffer(void)
 {
 	return &fb;
+}
+
+int plat_resize(int w, int h)
+{
+	/* Keep the 640x480 (4:3) framebuffer. Sizing the window to the raw
+	 * 360x480 mode made the picture tall. */
+	(void)w;
+	(void)h;
+	return 0;
 }
 
 void plat_present(void)
@@ -167,6 +227,13 @@ uint32_t plat_poll(const PlatInput *in)
 			int down = e.type == SDL_KEYDOWN;
 			if (e.key.repeat)
 				break;
+			if (down && e.key.keysym.scancode == SDL_SCANCODE_RETURN &&
+			    (e.key.keysym.mod & KMOD_ALT) && win) {
+				Uint32 flags = SDL_GetWindowFlags(win);
+				SDL_SetWindowFullscreen(win, (flags & SDL_WINDOW_FULLSCREEN_DESKTOP) ? 0 :
+				                        SDL_WINDOW_FULLSCREEN_DESKTOP);
+				break;
+			}
 			if (pad_mode) {
 				int b = pad_button(e.key.keysym.scancode);
 				if (b >= 0) {
@@ -183,12 +250,12 @@ uint32_t plat_poll(const PlatInput *in)
 			break;
 		}
 		case SDL_MOUSEMOTION:
-			if (in && in->mouse_abs)
-				in->mouse_abs(e.motion.x, e.motion.y);
+			window_mouse(in, e.motion.x, e.motion.y);
 			break;
 		case SDL_MOUSEBUTTONDOWN: case SDL_MOUSEBUTTONUP: {
 			int bit = e.button.button == SDL_BUTTON_LEFT ? 1 : e.button.button == SDL_BUTTON_RIGHT ? 2 :
 			          e.button.button == SDL_BUTTON_MIDDLE ? 4 : 0;
+			window_mouse(in, e.button.x, e.button.y);
 			if (e.type == SDL_MOUSEBUTTONDOWN)
 				mouse_mask |= bit;
 			else
@@ -201,6 +268,12 @@ uint32_t plat_poll(const PlatInput *in)
 			break;
 		}
 	}
+	if (!pad_mode && win && SDL_GetMouseFocus() == win && !script_is_active()) {
+		int mx, my;
+		SDL_GetMouseState(&mx, &my);
+		window_mouse(in, mx, my);
+	}
+	SDL_ShowCursor(SDL_ENABLE);
 	return pad;
 }
 
@@ -227,13 +300,21 @@ int plat_audio_open(int rate, AudioCallback cb, void *user)
 	want.freq = rate;
 	want.format = AUDIO_S16SYS;
 	want.channels = 2;
-	want.samples = 512;
+	want.samples = 2048;
 	want.callback = sdl_audio;
-	audio_dev = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0);
+	audio_dev = SDL_OpenAudioDevice(NULL, 0, &want, &have,
+	                                SDL_AUDIO_ALLOW_FREQUENCY_CHANGE | SDL_AUDIO_ALLOW_SAMPLES_CHANGE);
 	if (!audio_dev)
 		return -1;
+	opened_rate = have.freq ? have.freq : rate;
 	SDL_PauseAudioDevice(audio_dev, 0);
+	LOG("audio %d Hz via %s", opened_rate, SDL_GetCurrentAudioDriver());
 	return 0;
+}
+
+int plat_audio_rate(void)
+{
+	return opened_rate;
 }
 
 void plat_audio_close(void)

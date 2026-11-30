@@ -177,6 +177,13 @@ uint32_t script_pad_state(void)
 	return script_pad;
 }
 
+/* While a script is still feeding events, the real Windows cursor must not
+ * overwrite the positions the script just set. */
+int script_is_active(void)
+{
+	return nev > 0 && cur < nev;
+}
+
 static void run(const Ev *e, uint64_t now)
 {
 	if (!strcmp(e->cmd, "key")) {

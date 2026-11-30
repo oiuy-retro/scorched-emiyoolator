@@ -27,7 +27,13 @@
 #include <string.h>
 #include <unistd.h>
 
-#define AUDIO_RATE 22050
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <shellapi.h>
+#endif
+
+#define AUDIO_RATE 48000
 
 static int headless, pad_mode;
 static const char *entries_out;
@@ -176,11 +182,17 @@ static void render_stop(void)
 
 void frontend_frame(void)
 {
-	Framebuffer *fb = plat_framebuffer();
-	int changed = vga_present_due(time_us()), uidirty = ui_needs_redraw();
+	Framebuffer *fb;
+	int changed, uidirty;
+	int sw = vga_mode_width(), sh = vga_mode_height();
+	int resized = plat_resize(sw, sh);
+
+	fb = plat_framebuffer();
+	changed = vga_present_due(time_us());
+	uidirty = ui_needs_redraw();
 
 	frames++;
-	if (!changed && !uidirty)
+	if (!changed && !uidirty && !resized)
 		return;
 	if (!render_threaded) {
 		vga_render(fb->pixels, fb->w, fb->h, fb->pitch);
@@ -212,12 +224,25 @@ void machine_exit(int code)
 	if (mcfg.realtime && time_us() > 0) {
 		extern uint64_t slept_us, sleeps, sleep_max_us;
 		double secs = time_us() / 1e6, busy = secs - slept_us / 1e6;
-		extern uint64_t irq0_count, pit_dropped;
-		LOG("speed: %.1f M instructions/s while busy, idle %.0f%% of the time (%llu sleeps, %.0f us each, "
-		    "longest %llu), timer %.0f/s (%llu ticks dropped)",
-		    busy > 0 ? cpu.icount / busy / 1e6 : 0.0, 100.0 * slept_us / 1e6 / secs,
+		extern uint64_t irq0_count, pit_dropped, spk_drops, spk_queued, spk_samples, spk_audible, spk_loud;
+		extern uint64_t spk_edge_first, spk_edge_last, spk_w61, spk_w42, spk_w43;
+		extern uint32_t spk_peak, spk_collapsed;
+		extern uint16_t spk_reload_min, spk_reload_max;
+		extern uint8_t spk_port61_last, spk_ch2_mode;
+		LOG("speed: %.1f MIPS effective, %.1f while busy, idle %.0f%% of the time (%llu sleeps, %.0f us each, "
+		    "longest %llu), timer %.0f/s (%llu ticks dropped), speaker edges %llu drops %llu, audible %llu/%llu samples",
+		    cpu.icount / secs / 1e6, busy > 0 ? cpu.icount / busy / 1e6 : 0.0, 100.0 * slept_us / 1e6 / secs,
 		    (unsigned long long)sleeps, sleeps ? (double)slept_us / sleeps : 0.0,
-		    (unsigned long long)sleep_max_us, irq0_count / secs, (unsigned long long)pit_dropped);
+		    (unsigned long long)sleep_max_us, irq0_count / secs, (unsigned long long)pit_dropped,
+		    (unsigned long long)spk_queued, (unsigned long long)spk_drops,
+		    (unsigned long long)spk_audible, (unsigned long long)spk_samples);
+		LOG("speaker peak %u loud %llu span %.0f ms reload %u..%u collapsed %u",
+		    spk_peak, (unsigned long long)spk_loud,
+		    spk_edge_last > spk_edge_first ? (spk_edge_last - spk_edge_first) / 1e6 : 0.0,
+		    spk_reload_min, spk_reload_max, spk_collapsed);
+		LOG("speaker ports 61=%llu 42=%llu 43=%llu last61=%02x ch2mode=%u",
+		    (unsigned long long)spk_w61, (unsigned long long)spk_w42, (unsigned long long)spk_w43,
+		    spk_port61_last, spk_ch2_mode);
 	}
 	if (dump_mem) {
 		FILE *f = fopen(dump_mem, "wb");
@@ -228,10 +253,12 @@ void machine_exit(int code)
 	}
 	if (entries_out) {
 		uncompiled_write(entries_out);
+#ifndef _WIN32
 	} else if (!mcfg.no_compiled && compiled_image_sum) {
 		char path[1100];
 		snprintf(path, sizeof(path), "%s/uncompiled.txt", mcfg.game_dir);
 		uncompiled_write(path);
+#endif
 	}
 	dos_shutdown();
 	render_stop();
@@ -251,22 +278,72 @@ static void on_signal(int sig)
 
 static void audio_cb(int16_t *out, int frames_, void *user)
 {
+	int rate = plat_audio_rate();
 	(void)user;
-	speaker_render(out, frames_, AUDIO_RATE);
+	speaker_render(out, frames_, rate > 0 ? rate : AUDIO_RATE);
 }
 
 /* ---- main ------------------------------------------------------------------------------- */
 
+static void say(const char *msg)
+{
+	fprintf(stderr, "%s\n", msg);
+	if (!headless)
+		plat_alert(msg);
+}
+
+#ifdef _WIN32
+static int exe_dir_game(char *dir_out, size_t dir_n)
+{
+	char exe[1024], *slash;
+	char probe[1024];
+
+	if (!GetModuleFileNameA(NULL, exe, sizeof(exe)))
+		return 0;
+	slash = strrchr(exe, '\\');
+	if (!slash)
+		slash = strrchr(exe, '/');
+	if (!slash)
+		return 0;
+	*slash = 0;
+	snprintf(probe, sizeof(probe), "%s\\game\\SCORCH.EXE", exe);
+	if (access(probe, R_OK) == 0) {
+		snprintf(dir_out, dir_n, "%s\\game", exe);
+		return 1;
+	}
+	snprintf(probe, sizeof(probe), "%s\\game\\scorch.exe", exe);
+	if (access(probe, R_OK) == 0) {
+		snprintf(dir_out, dir_n, "%s\\game", exe);
+		return 1;
+	}
+	snprintf(probe, sizeof(probe), "%s\\SCORCH.EXE", exe);
+	if (access(probe, R_OK) == 0) {
+		snprintf(dir_out, dir_n, "%s", exe);
+		return 1;
+	}
+	snprintf(probe, sizeof(probe), "%s\\scorch.exe", exe);
+	if (access(probe, R_OK) == 0) {
+		snprintf(dir_out, dir_n, "%s", exe);
+		return 1;
+	}
+	return 0;
+}
+#endif
+
 int main(int argc, char **argv)
 {
 	const char *dir = ".", *exe = NULL, *script = NULL;
-	int i;
+	int i, dir_set = 0, mips_set = 0;
+#ifdef _WIN32
+	static char auto_dir[1024];
+#endif
 
 	for (i = 1; i < argc; i++) {
 		const char *a = argv[i];
 		const char *v = i + 1 < argc ? argv[i + 1] : NULL;
 		if (!strcmp(a, "--dir") && v) {
 			dir = v;
+			dir_set = 1;
 			i++;
 		} else if (!strcmp(a, "--exe") && v) {
 			exe = v;
@@ -282,6 +359,7 @@ int main(int argc, char **argv)
 			mcfg.realtime = 0;
 		} else if (!strcmp(a, "--mips") && v) {
 			mcfg.mips = atof(v);
+			mips_set = 1;
 			i++;
 		} else if (!strcmp(a, "--ms") && v) {
 			mcfg.max_ms = strtoull(v, NULL, 10);
@@ -328,6 +406,23 @@ int main(int argc, char **argv)
 			return 2;
 		}
 	}
+#ifdef _WIN32
+	if (!dir_set && exe_dir_game(auto_dir, sizeof(auto_dir)))
+		dir = auto_dir;
+	else if (!dir_set && !headless) {
+		say("Could not find SCORCH.EXE. Put the game files in a game folder next to this program.");
+		return 1;
+	}
+	/* A desktop PC runs the recompiled game far above a 1995 machine.
+	 * 20 MIPS is the speed DOSBox users settled on (cycles=20000). */
+	if (mcfg.realtime && !headless) {
+		mcfg.cpu_pace = 1;
+		if (!mips_set)
+			mcfg.mips = 20.0;
+	}
+	if (!pad_mode)
+		mouse_use_os_cursor(1);
+#endif
 	mcfg.game_dir = dir;
 #ifdef PLATFORM_MIYOO
 	if (!mcfg.fps)
@@ -345,13 +440,14 @@ int main(int argc, char **argv)
 	signal(SIGINT, on_signal);
 	signal(SIGTERM, on_signal);
 	if (plat_init(headless, pad_mode) != 0) {
-		LOG("cannot open the screen");
+		say("Could not open the Scorched Earth window.");
 		return 1;
 	}
 	machine_init();
 	compiled_init();
 	LOG("%s", compiled_info);
 	if (dos_load(exe, mcfg.args) != 0) {
+		say("Could not load SCORCH.EXE from the game folder.");
 		plat_shutdown();
 		return 1;
 	}
@@ -365,6 +461,8 @@ int main(int argc, char **argv)
 		script_load(script);
 	if (plat_audio_open(AUDIO_RATE, audio_cb, NULL) != 0)
 		LOG("no audio");
+	else
+		LOG("audio %d Hz", plat_audio_rate());
 #ifdef PLATFORM_MIYOO
 	if (!headless)
 		render_start();
@@ -372,3 +470,40 @@ int main(int argc, char **argv)
 	machine_run();
 	return 0;
 }
+
+#ifdef _WIN32
+/* Subsystem windows: double-click does not open a command prompt. A launch
+ * from an existing console still gets the log. */
+int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
+{
+	LPWSTR *wargv;
+	char **argv;
+	int argc, i, rc;
+
+	(void)inst;
+	(void)prev;
+	(void)cmd;
+	(void)show;
+	if (AttachConsole(ATTACH_PARENT_PROCESS)) {
+		freopen("CONOUT$", "w", stdout);
+		freopen("CONOUT$", "w", stderr);
+		freopen("CONIN$", "r", stdin);
+	}
+	wargv = CommandLineToArgvW(GetCommandLineW(), &argc);
+	if (!wargv)
+		return 1;
+	argv = calloc((size_t)argc + 1, sizeof(char *));
+	if (!argv)
+		return 1;
+	for (i = 0; i < argc; i++) {
+		int n = WideCharToMultiByte(CP_UTF8, 0, wargv[i], -1, NULL, 0, NULL, NULL);
+		argv[i] = malloc(n > 0 ? (size_t)n : 1);
+		if (!argv[i])
+			return 1;
+		WideCharToMultiByte(CP_UTF8, 0, wargv[i], -1, argv[i], n, NULL, NULL);
+	}
+	LocalFree(wargv);
+	rc = main(argc, argv);
+	return rc;
+}
+#endif

@@ -14,6 +14,11 @@
 #include <stdlib.h>
 #include <time.h>
 
+#ifdef _WIN32
+#define localtime_r(tp, tm) localtime_s((tm), (tp))
+#define gmtime_r(tp, tm) gmtime_s((tm), (tp))
+#endif
+
 #define CONT_INT8_AFTER_1C 0x100
 #define VESA_WINFUNC 0x180
 #define MOUSE_CB_RET 0x190

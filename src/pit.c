@@ -12,6 +12,7 @@
 #include "machine.h"
 
 #include <math.h>
+#include <stdlib.h>
 
 #define PIT_HZ 1193182.0
 
@@ -60,26 +61,84 @@ typedef struct {
 	uint8_t on;
 } SpkEvent;
 
-#define SPK_Q 4096
+#define SPK_Q 16384
 static SpkEvent spk_q[SPK_Q];
 static volatile unsigned spk_head, spk_tail; /* written by emulation / audio thread */
 static uint16_t spk_reload = 0;
 static uint8_t spk_on;
+uint64_t spk_drops; /* edges that could not be queued */
+uint64_t spk_queued;
+uint64_t spk_samples, spk_audible; /* audio thread: samples played, of which non-zero */
+uint64_t spk_loud;                /* samples loud enough to hear (|v| >= 1000) */
+uint32_t spk_peak;
+uint16_t spk_reload_min = 65535, spk_reload_max;
+uint64_t spk_edge_first, spk_edge_last;
+uint64_t spk_w61, spk_w42, spk_w43; /* raw port writes, before the speaker gate */
+uint32_t spk_collapsed;             /* samples that ate more than one edge */
+uint8_t spk_port61_last, spk_ch2_mode;
+
+static FILE *spk_wav;
+
+static void spk_wav_write(const int16_t *out, int frames)
+{
+	const char *p;
+	if (!spk_wav) {
+		static int tried;
+		if (tried)
+			return;
+		tried = 1;
+		p = getenv("SCORCH_WAV");
+		if (!p || !p[0])
+			return;
+		spk_wav = fopen(p, "wb");
+		if (!spk_wav)
+			return;
+	}
+	fwrite(out, 4, (size_t)frames, spk_wav);
+}
 
 static void speaker_changed(void)
 {
 	uint8_t on = (port61 & 3) == 3 && ch[2].mode == 3;
 	uint16_t r = ch[2].reload;
 	unsigned next;
+	int waits = 0;
+	static int pushing;
 
+	spk_port61_last = port61;
+	spk_ch2_mode = ch[2].mode;
 	if (on == spk_on && (!on || r == spk_reload))
 		return;
+	if (pushing)
+		return;
+	/* A fast CPU bit-bangs the speaker faster than the audio thread drains.
+	 * Wait a little, and do not remember the new state until it is queued,
+	 * so the next edge retries instead of vanishing. */
+	pushing = 1;
+	next = (spk_head + 1) % SPK_Q;
+	while (next == spk_tail && mcfg.realtime && waits < 4) {
+		time_sleep_until_us(time_us() + 5000);
+		waits++;
+		next = (spk_head + 1) % SPK_Q;
+	}
+	pushing = 0;
+	if (next == spk_tail) {
+		spk_drops++;
+		return;
+	}
 	spk_on = on;
 	spk_reload = r;
-	next = (spk_head + 1) % SPK_Q;
-	if (next == spk_tail)
-		return; /* queue full: drop */
+	spk_queued++;
+	if (on) {
+		if (r < spk_reload_min)
+			spk_reload_min = r;
+		if (r > spk_reload_max)
+			spk_reload_max = r;
+	}
 	spk_q[spk_head].t = time_ns();
+	if (!spk_edge_first)
+		spk_edge_first = spk_q[spk_head].t;
+	spk_edge_last = spk_q[spk_head].t;
 	spk_q[spk_head].reload = r;
 	spk_q[spk_head].on = on;
 	__atomic_store_n(&spk_head, next, __ATOMIC_RELEASE);
@@ -104,17 +163,31 @@ void speaker_render(int16_t *out, int frames, int rate)
 	uint64_t span = (uint64_t)(dt * frames);
 	int i;
 
-	/* (re)synchronise if the audio clock drifted away from the emulation */
-	if (aud.t + span + 200000000ull < target || aud.t > target + 200000000ull)
-		aud.t = target > span ? target - span : 0;
+	/* If the callback fell behind, play queued edges from their own
+	 * timestamps instead of applying them all to one sample. Jump the
+	 * clock only across silence. */
+	{
+		unsigned head = __atomic_load_n(&spk_head, __ATOMIC_ACQUIRE);
+		if (spk_tail != head) {
+			uint64_t ft = spk_q[spk_tail].t;
+			if (ft + 1000000ull < aud.t || aud.t + span < ft)
+				aud.t = ft;
+		} else if (aud.t + span + 200000000ull < target || aud.t > target + 200000000ull) {
+			aud.t = target > span ? target - span : 0;
+		}
+	}
 	for (i = 0; i < frames; i++) {
 		double s = 0, f;
 		unsigned tail = spk_tail;
+		int ate = 0;
 		while (tail != __atomic_load_n(&spk_head, __ATOMIC_ACQUIRE) && spk_q[tail].t <= aud.t) {
 			aud.reload = spk_q[tail].reload;
 			aud.on = spk_q[tail].on;
 			tail = (tail + 1) % SPK_Q;
+			ate++;
 		}
+		if (ate > 1)
+			spk_collapsed++;
 		spk_tail = tail;
 		if (aud.on) {
 			f = PIT_HZ / (aud.reload ? aud.reload : 65536);
@@ -130,9 +203,17 @@ void speaker_render(int16_t *out, int frames, int rate)
 			int v = (int)(aud.lp * 7000);
 			out[i * 2] = (int16_t)v;
 			out[i * 2 + 1] = (int16_t)v;
+			spk_samples++;
+			if (v)
+				spk_audible++;
+			if (v >= 1000 || v <= -1000)
+				spk_loud++;
+			if ((uint32_t)(v < 0 ? -v : v) > spk_peak)
+				spk_peak = (uint32_t)(v < 0 ? -v : v);
 		}
 		aud.t += (uint64_t)dt;
 	}
+	spk_wav_write(out, frames);
 }
 
 /* ---- timer --------------------------------------------------------------------------- */
@@ -200,11 +281,14 @@ static void pit_out(uint16_t port, uint8_t v)
 	int c = port & 3;
 
 	if (port == 0x61) {
+		spk_w61++;
 		port61 = v;
 		speaker_changed();
 		return;
 	}
 	if (c == 3) {
+		if (port == 0x43)
+			spk_w43++;
 		int sc = v >> 6, rw = (v >> 4) & 3;
 		if (sc == 3)
 			return; /* read-back */
@@ -226,6 +310,8 @@ static void pit_out(uint16_t port, uint8_t v)
 			speaker_changed();
 		return;
 	}
+	if (port == 0x42)
+		spk_w42++;
 	switch (ch[c].rw) {
 	case 1:
 		ch[c].reload = v;
@@ -276,10 +362,19 @@ static void advance(uint64_t now_us, int limit)
 	}
 }
 
-/* a machine that cannot keep up drops ticks (beyond 8 owed) instead of storming */
+/* a machine that cannot keep up drops ticks (beyond 8 owed) instead of storming.
+ * The paced Windows build has the spare time: keep up to 100 ms of ticks so
+ * the game's 3648 Hz clock stays on the wall clock. */
 void pit_update(uint64_t now_us)
 {
-	advance(now_us, 8);
+	int limit = 8;
+
+	if (mcfg.cpu_pace) {
+		limit = (int)(100000000.0 / period_ns(0));
+		if (limit < 8)
+			limit = 8;
+	}
+	advance(now_us, limit);
 }
 
 /* after a sleep in real time: every tick that fell due meanwhile is owed, up to

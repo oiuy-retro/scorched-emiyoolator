@@ -39,12 +39,15 @@ typedef struct {
 
 int plat_init(int headless, int pad_mode);
 void plat_shutdown(void);
+void plat_alert(const char *msg);
 Framebuffer *plat_framebuffer(void);
+int plat_resize(int w, int h); /* 1 if the framebuffer size changed. Windows keeps a 4:3 window. */
 void plat_present(void);
 /* returns the held pad buttons (Miyoo, or the desktop's pad emulation) */
 uint32_t plat_poll(const PlatInput *in);
 int plat_quit_requested(void);
 int plat_audio_open(int rate, AudioCallback cb, void *user);
+int plat_audio_rate(void); /* rate the device actually opened */
 void plat_audio_close(void);
 
 #endif

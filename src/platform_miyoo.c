@@ -203,6 +203,13 @@ Framebuffer *plat_framebuffer(void)
 	return &fb;
 }
 
+int plat_resize(int w, int h)
+{
+	(void)w;
+	(void)h;
+	return 0;
+}
+
 void plat_present(void)
 {
 	int target = pages == 2 ? page ^ 1 : 0;
@@ -299,7 +306,13 @@ int plat_quit_requested(void)
 
 static AudioCallback audio_cb;
 static void *audio_user;
+static int opened_rate;
 static pthread_mutex_t audio_mutex = PTHREAD_MUTEX_INITIALIZER;
+
+void plat_alert(const char *msg)
+{
+	fprintf(stderr, "%s\n", msg);
+}
 
 static void *ao_lib, *sys_lib;
 static pthread_t ao_thread;
@@ -524,12 +537,17 @@ int plat_audio_open(int rate, AudioCallback cb, void *user)
 	audio_user = user;
 	if (headless || getenv("SCORCH_FAKEFB") != NULL)
 		return -1; /* emulated tests have no audio hardware */
-	if (mi_ao_open(rate) == 0)
+	if (mi_ao_open(rate) == 0 || sdl12_open(rate) == 0) {
+		opened_rate = rate;
 		return 0;
-	if (sdl12_open(rate) == 0)
-		return 0;
+	}
 	fprintf(stderr, "audio: no output available\n");
 	return -1;
+}
+
+int plat_audio_rate(void)
+{
+	return opened_rate;
 }
 
 void plat_audio_close(void)

@@ -1074,7 +1074,25 @@ int vga_update_picture(void)
 		prev_w = sw;
 		prev_h = sh;
 	}
+	/* after the change check, so a cursor-only redraw still counts as a change */
+	mouse_undraw_game_cursor();
 	return changed;
+}
+
+/* write one palette index into the picture the host is about to show */
+void vga_picture_put(int x, int y, int color)
+{
+	uint8_t idx;
+
+	if (x < 0 || y < 0 || x >= pic_w || y >= pic_h)
+		return;
+	if (vga.kind == KIND_TEXT)
+		return;
+	if (vga.kind == KIND_VESA || (vga.attr[0x10] & 0x40) || (vga.crtc[0x14] & 0x40))
+		idx = (uint8_t)color;
+	else
+		idx = (uint8_t)((vga.attr[color & 15] & 0x3F) | ((vga.attr[0x14] & 0x0C) << 4));
+	pic[(size_t)y * pic_w + x] = idx;
 }
 
 int vga_present_due(uint64_t now)
@@ -1091,6 +1109,17 @@ static void layout(int sw, int sh, int w, int h, int *ox, int *oy, int *dw, int 
 		*ox = *oy = *dw = *dh = 0;
 		return;
 	}
+#ifdef _WIN32
+	/* 360x480 is a tweaked VGA mode: the CRT draws it on the same 4:3 glass
+	 * as 640x480, so the pixels are wide. Square pixels make a tall strip.
+	 * Headless shots stay square so the PPM tests do not move. */
+	if (!mcfg.headless && w * 3 == h * 4) {
+		*ox = *oy = 0;
+		*dw = w;
+		*dh = h;
+		return;
+	}
+#endif
 	if (sw * 2 <= w && sh * 2 <= h) {
 		*dw = sw * 2;
 		*dh = sh * 2;

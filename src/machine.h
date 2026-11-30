@@ -22,7 +22,8 @@
 
 typedef struct {
 	int realtime;          /* 1: follow the host clock; 0: virtual time from icount */
-	double mips;           /* virtual CPU speed in deterministic mode */
+	double mips;           /* virtual CPU speed, and the real-time cap when cpu_pace is set */
+	int cpu_pace;          /* real time: sleep so the CPU stays near mips (0: run flat out) */
 	int no_compiled;       /* run everything in the interpreter */
 	int trace;             /* debug: log instructions */
 	int log_io;            /* debug: log port accesses to unknown ports */
@@ -147,6 +148,9 @@ void mouse_int33(void);
 void mouse_move(int dx, int dy);        /* relative motion in mickeys */
 void mouse_set_pos(int x, int y);       /* absolute, in screen pixels */
 void mouse_buttons(int mask);
+void mouse_use_os_cursor(int on);       /* Windows cursor: steer the game pointer, do not show it */
+void mouse_undraw_game_cursor(void);    /* take the game's arrow out of the picture just presented */
+void vga_picture_put(int x, int y, int color);
 void mouse_get_screen_pos(int *x, int *y, int *visible);
 void mouse_event_return(void);
 

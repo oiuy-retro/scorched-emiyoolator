@@ -64,6 +64,72 @@ void mouse_init(void)
 	reset();
 }
 
+/* Windows: the system cursor is the pointer. The game still keeps its own
+ * arrow (DGROUP:7036/7038, linear 0x574B6 at the fixed load segment) and
+ * aims from that. We steer it onto the system cursor and paint it back out
+ * of the picture before the frame is shown. */
+static int os_cursor;
+static int host_ok, host_x, host_y;
+static int have_game, last_gx, last_gy, sent_x, sent_y;
+static double gain_x = 0.5, gain_y = 0.5;
+
+#define GAME_PTR_X 0x574B6u
+#define GAME_PTR_Y 0x574B8u
+#define GAME_MOUSE_ON 0x574B0u
+#define GAME_SHOW 0x574B2u
+#define GAME_CURSOR_N 0x5F676u
+#define GAME_CURSOR_SAVE 0x5F678u
+#define GAME_CURSOR_SHAPE 0x5F6B0u
+
+void mouse_use_os_cursor(int on)
+{
+	os_cursor = on;
+}
+
+static int scale_mickeys(int err, double gain)
+{
+	double m;
+	int step, v;
+
+	if (err == 0 || (err > -2 && err < 2))
+		return 0;
+	if (gain < 0.05)
+		gain = 0.05;
+	m = (double)err / gain;
+	if (m > 2000)
+		m = 2000;
+	if (m < -2000)
+		m = -2000;
+	v = (int)(m >= 0 ? m + 0.5 : m - 0.5);
+	/* fewer mickeys than this do not move the pointer by a whole pixel */
+	step = (int)(1.0 / gain + 0.999);
+	if (step < 1)
+		step = 1;
+	if (v > 0 && v < step)
+		v = step;
+	else if (v < 0 && v > -step)
+		v = -step;
+	return v;
+}
+
+static double learn_gain(double gain, int sent, int moved)
+{
+	double r;
+
+	if (!sent || !moved || (sent > 0) != (moved > 0))
+		return gain;
+	if (sent < 0) {
+		sent = -sent;
+		moved = -moved;
+	}
+	if (sent <= 5 || moved <= 2)
+		return gain;
+	r = (double)moved / (double)sent;
+	if (r < 0.05 || r > 8.0)
+		return gain;
+	return gain * 0.6 + r * 0.4;
+}
+
 void mouse_move(int dx, int dy)
 {
 	if (!dx && !dy)
@@ -98,8 +164,28 @@ void mouse_set_pos(int px, int py)
 	int nx, ny, dx, dy;
 	if (w <= 0 || h <= 0)
 		return;
+	if (px < 0) px = 0;
+	if (py < 0) py = 0;
+	if (px >= w) px = w - 1;
+	if (py >= h) py = h - 1;
 	nx = m.minx + px * (m.maxx - m.minx + 1) / w;
 	ny = m.miny + py * (m.maxy - m.miny + 1) / h;
+	if (os_cursor) {
+		/* Mickeys are produced when the game polls, from the gap between
+		 * this point and the arrow it has actually drawn. */
+		host_x = px;
+		host_y = py;
+		host_ok = 1;
+		if (nx == m.x && ny == m.y)
+			return;
+		m.x = nx;
+		m.y = ny;
+		clamp();
+		m.activity++;
+		if (m.handler_mask)
+			m.pending |= 1;
+		return;
+	}
 	dx = nx - m.x;
 	dy = ny - m.y;
 	if (!dx && !dy)
@@ -114,6 +200,29 @@ void mouse_set_pos(int px, int py)
 	m.activity++;
 	if (m.handler_mask)
 		m.pending |= 1;
+}
+
+void mouse_undraw_game_cursor(void)
+{
+	int n, i, x, y, w, h;
+
+	if (!os_cursor)
+		return;
+	if (!rd16(GAME_MOUSE_ON) || (int16_t)rd16(GAME_SHOW) <= 0)
+		return;
+	w = vga_mode_width();
+	h = vga_mode_height();
+	x = (int16_t)rd16(GAME_PTR_X);
+	y = (int16_t)rd16(GAME_PTR_Y);
+	n = (int16_t)rd16(GAME_CURSOR_N);
+	if (n < 1 || n > 512 || w <= 0 || h <= 0)
+		return;
+	for (i = 0; i < n; i++) {
+		int dx = (int16_t)rd16(GAME_CURSOR_SHAPE + (uint32_t)i * 6);
+		int dy = (int16_t)rd16(GAME_CURSOR_SHAPE + (uint32_t)i * 6 + 2);
+		int saved = (int16_t)rd16(GAME_CURSOR_SAVE + (uint32_t)i * 2);
+		vga_picture_put(x + dx, y + dy, saved & 255);
+	}
 }
 
 void mouse_buttons(int mask)
@@ -337,12 +446,42 @@ void mouse_int33(void)
 		break;
 	case 0x09: case 0x0A:
 		break;
-	case 0x0B:
+	case 0x0B: {
+		int w = vga_mode_width(), h = vga_mode_height();
+		int gx, gy;
 		poll_throttle();
+		gx = (int16_t)rd16(GAME_PTR_X);
+		gy = (int16_t)rd16(GAME_PTR_Y);
+		if (os_cursor && host_ok && rd16(GAME_MOUSE_ON) && w > 0 && h > 0 &&
+		    gx >= -64 && gy >= -64 && gx < w + 64 && gy < h + 64) {
+			if (!have_game) {
+				last_gx = gx;
+				last_gy = gy;
+				have_game = 1;
+			} else {
+				gain_x = learn_gain(gain_x, sent_x, gx - last_gx);
+				gain_y = learn_gain(gain_y, sent_y, gy - last_gy);
+				last_gx = gx;
+				last_gy = gy;
+			}
+			sent_x = scale_mickeys(host_x - gx, gain_x);
+			sent_y = scale_mickeys(host_y - gy, gain_y);
+			m.mick_x = sent_x;
+			m.mick_y = sent_y;
+			{
+				static int steer_logs;
+				if (steer_logs < 12 && (sent_x || sent_y)) {
+					steer_logs++;
+					LOG("steer host %d,%d game %d,%d mickeys %d,%d gain %.3f,%.3f",
+					    host_x, host_y, gx, gy, sent_x, sent_y, gain_x, gain_y);
+				}
+			}
+		}
 		rCX = (uint16_t)m.mick_x;
 		rDX = (uint16_t)m.mick_y;
 		m.mick_x = m.mick_y = 0;
 		break;
+	}
 	case 0x0C:
 		m.handler_mask = rCX;
 		m.handler_seg = sES;

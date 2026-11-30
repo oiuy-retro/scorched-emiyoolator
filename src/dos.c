@@ -18,6 +18,15 @@
 #include <time.h>
 #include <unistd.h>
 
+#ifdef _WIN32
+#include <direct.h>
+#include <io.h>
+#define mkdir(path, mode) _mkdir(path)
+#define fsync(fd) _commit(fd)
+#define localtime_r(tp, tm) localtime_s((tm), (tp))
+#define gmtime_r(tp, tm) gmtime_s((tm), (tp))
+#endif
+
 #define ENV_SEG 0x00F0
 #define MAX_HANDLES 40
 #define MAX_SEARCH 16
