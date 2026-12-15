@@ -14,6 +14,8 @@
  * all.
  */
 #include "machine.h"
+#include "hwmap.h"
+#include "hal.h"
 #include "ops.h"
 
 #include <stdarg.h>
@@ -279,6 +281,7 @@ void port_register(uint16_t first, uint16_t last, PortIn in, PortOut out)
 
 static uint8_t port_in8(uint16_t port)
 {
+	HWMAP('I', port);
 	if (port < PORTS && port_in_tab[port])
 		return port_in_tab[port](port);
 	if (mcfg.log_io)
@@ -288,6 +291,7 @@ static uint8_t port_in8(uint16_t port)
 
 static void port_out8(uint16_t port, uint8_t v)
 {
+	HWMAP('O', (uint32_t)port << 8 | v);
 	if (port < PORTS && port_out_tab[port]) {
 		port_out_tab[port](port, v);
 		return;
@@ -589,6 +593,8 @@ void run_until(uint16_t cs, uint16_t ip, uint16_t sp_min)
 			cpu.bail = 0;
 			continue;
 		}
+		if (unlikely(hal_on) && hal_interp(sCS, cpu.ip))
+			continue;
 		if (interp_xfer_kind == 1 || (interp_xfer_kind == 2 && note_returns))
 			uncompiled_note(sCS, cpu.ip);
 		/* interpret up to the next control transfer, then look again */
@@ -661,6 +667,7 @@ void machine_init(void)
 {
 	memset(mem, 0, sizeof(mem));
 	memset(&cpu, 0, sizeof(cpu));
+	hwmap_init();
 	port_register(0x20, 0x21, pic_in, pic_out);
 	port_register(0xA0, 0xA1, NULL, NULL);
 	bios_init();

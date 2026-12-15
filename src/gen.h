@@ -16,6 +16,7 @@
 #include "cpu.h"
 #include "insn.h"
 #include "ops.h"
+#include "hal.h"
 
 typedef void (*CompiledFn)(void);
 

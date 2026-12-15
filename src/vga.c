@@ -13,6 +13,7 @@
  */
 #include "machine.h"
 #include "ops.h"
+#include "hwmap.h"
 
 #include <stdlib.h>
 
@@ -125,6 +126,8 @@ uint8_t vga_mem_read8(uint32_t addr)
 {
 	int32_t off;
 
+	HWMAP('R', addr >> 16);
+
 	if (vga.kind == KIND_VESA) {
 		if (addr >= 0xB0000)
 			return mem[addr];
@@ -166,6 +169,7 @@ void vga_mem_write8(uint32_t addr, uint8_t v)
 	int p, mode;
 
 	vga_write_count++;
+	HWMAP('W', addr >> 16);
 	if (vga.kind == KIND_VESA) {
 		if (addr >= 0xB0000) {
 			mem[addr] = v;
@@ -1251,4 +1255,135 @@ void vga_init(void)
 		memcpy(mem + LIN(VBIOS_SEG, VBE_OEM_OFF), oem, sizeof(oem));
 	}
 	set_mode(3, 1);
+}
+
+/* ---- native drawing (hal.c) ------------------------------------------------------------
+ *
+ * The replaced drawing and palette routines work on the picture memory and the
+ * colour table directly, without going through the ports, the plane latches
+ * and the write pipeline. The memory layout is the one the renderer reads:
+ * in the unchained 256-colour modes (Mode X) byte offset o, plane p is
+ * vram[o * 4 + p], so a row of pixels is contiguous; in VESA modes it is linear.
+ */
+
+/* Mode X in its plain state (write mode 0, no set/reset, rotate or logic,
+ * all bits, read mode 0) with the window at A0000: the planes, else NULL */
+uint8_t *vga_native_modex(void)
+{
+	if (vga.kind != KIND_PLANAR || chain4() || (vga.gc[5] & 0x0B) || (vga.gc[3] & 0x1F) || vga.gc[1] ||
+	    vga.gc[8] != 0xFF || ((vga.gc[6] >> 2) & 3) > 1)
+		return NULL;
+	return vga.vram;
+}
+
+/* a VESA mode: the picture memory and the window's position, else NULL */
+uint8_t *vga_native_vesa(uint32_t *bank)
+{
+	if (vga.kind != KIND_VESA)
+		return NULL;
+	*bank = vga.bank;
+	return vga.vram;
+}
+
+uint32_t vga_native_vram_mask(void)
+{
+	return VRAM_SIZE - 1;
+}
+
+/* the window function's "set window A" (DX in 64 KB units) */
+void vga_native_set_bank(uint16_t dx)
+{
+	vga.bank = ((uint32_t)dx << 16) & (VRAM_SIZE - 1);
+}
+
+/* a sequencer / graphics register as an OUT of index and value leaves it */
+void vga_native_seq(uint8_t index, uint8_t v)
+{
+	vga.seq_index = index;
+	vga.seq[index] = v;
+}
+
+void vga_native_gc(uint8_t index, uint8_t v)
+{
+	vga.gc_index = index;
+	vga.gc[index] = v;
+}
+
+/* a planar read loads the latches */
+void vga_native_latch(uint32_t off)
+{
+	memcpy(vga.latch, &vga.vram[(off & 0xFFFF) * 4], 4);
+}
+
+/* after native writes: what the writes through the memory path would have
+ * left (the picture changed; the retrace-wait detector saw the writes) */
+void vga_native_drawn(uint32_t writes)
+{
+	if (writes) {
+		vga.dirty = 1;
+		vga_write_count += writes;
+	}
+}
+
+void vga_native_dac_get(int i, uint8_t rgb[3])
+{
+	memcpy(rgb, vga.dac[i & 255], 3);
+}
+
+void vga_native_dac_set(int i, const uint8_t rgb[3])
+{
+	vga.dac[i & 255][0] = rgb[0] & 63;
+	vga.dac[i & 255][1] = rgb[1] & 63;
+	vga.dac[i & 255][2] = rgb[2] & 63;
+	vga.pal_dirty = 1;
+	vga.dirty = 1;
+}
+
+/* when a wait for the start of the vertical retrace ends: the loops the game
+ * uses first wait out a retrace in progress, then wait for the next one */
+uint64_t vga_native_next_retrace_ns(void)
+{
+	uint64_t t = time_ns();
+	uint32_t period = frame_period_ns();
+	uint32_t phase = (uint32_t)(t % period);
+	uint32_t vr_start = period - period / 12;
+	uint64_t frame0 = t - phase;
+	if (phase < vr_start)
+		return frame0 + vr_start;
+	return frame0 + period + vr_start;
+}
+
+/* when a wait for the vertical retrace that does not first wait out one in
+ * progress ends: now during a retrace (status bit 3), else at the next one's
+ * start */
+uint64_t vga_native_retrace_ns(void)
+{
+	uint64_t t = time_ns();
+	uint32_t period = frame_period_ns();
+	uint32_t phase = (uint32_t)(t % period);
+	uint32_t vr_start = period - period / 12, vr_len = period / 40;
+	if (phase >= vr_start && phase < vr_start + vr_len)
+		return t;
+	return t - phase + vr_start + (phase >= vr_start ? period : 0);
+}
+
+/* where the DAC's read or write pointer is left after the replaced routine's
+ * port accesses (index at the next entry, first component) */
+void vga_native_dac_ptr(int write, uint8_t index)
+{
+	vga.dac_comp = 0;
+	if (write) {
+		vga.dac_write = index;
+		vga.dac_state = 3;
+	} else {
+		vga.dac_read = index;
+		vga.dac_state = 0;
+	}
+}
+
+/* the whole picture state, for comparing a native routine with the original */
+void *vga_native_state(size_t *n)
+{
+	*n = sizeof(vga);
+	return &vga;
 }

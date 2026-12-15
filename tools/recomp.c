@@ -89,6 +89,48 @@ static uint32_t image_checksum(void)
 	return hsh;
 }
 
+/* ---- native routines (src/hal_list.h) ---------------------------------------------------- */
+
+static const struct {
+	const char *name;
+	uint16_t cs, ip, resume;
+	const char *sig;
+} hals[] = {
+#define HAL(name, cs, ip, resume, sig) { #name, cs, ip, resume, sig },
+#include "../src/hal_list.h"
+#undef HAL
+};
+#define NHAL ((int)(sizeof(hals) / sizeof(hals[0])))
+
+/* the image has the listed bytes at the routine's address */
+static int hal_matches(int h)
+{
+	uint32_t a = LIN(hals[h].cs, hals[h].ip);
+	const char *s = hals[h].sig;
+	char *end;
+	while (*s) {
+		unsigned long b = strtoul(s, &end, 16);
+		if (end == s || a < img_lo || a >= img_hi || img[a++] != (uint8_t)b)
+			return 0;
+		s = end;
+		while (*s == ' ')
+			s++;
+	}
+	return 1;
+}
+
+static int hal_hooks;
+
+/* at a native routine's address: try it first, and carry on after it */
+static void emit_hal_hook(FILE *o, int h)
+{
+	if (hals[h].resume)
+		fprintf(o, "\tif (unlikely(hal_on) && hal_run(HAL_%s))\n\t\tgoto L_%04x;\n", hals[h].name, hals[h].resume);
+	else
+		fprintf(o, "\tif (unlikely(hal_on) && hal_run(HAL_%s))\n\t\treturn;\n", hals[h].name);
+	hal_hooks++;
+}
+
 static int decode_at(uint16_t cs, uint16_t ip, Insn *in)
 {
 	uint32_t a = LIN(cs, ip);
@@ -1349,6 +1391,17 @@ static void emit_function(FILE *o, Func *f)
 		}
 	}
 
+	/* native routines: hooks at their addresses, labels where they resume */
+	for (i = 0; i < NHAL; i++) {
+		if (hals[i].cs != f->cs || node_at[hals[i].ip] < 0 || !hal_matches(i))
+			continue;
+		if (hals[i].resume && node_at[hals[i].resume] < 0)
+			continue;
+		nodes[node_at[hals[i].ip]].label = 1;
+		if (hals[i].resume)
+			nodes[node_at[hals[i].resume]].label = 1;
+	}
+
 	flag_liveness(f);
 
 	fname(fn, sizeof(fn), f->cs, f->ip);
@@ -1366,8 +1419,20 @@ static void emit_function(FILE *o, Func *f)
 	for (i = 0; i < nnodes; i++) {
 		const Node *n = &nodes[i];
 		uint16_t nx = (uint16_t)(n->ip + n->in.len);
-		if (n->label)
+		if (n->label) {
+			int h;
 			fprintf(o, "L_%04x:;\n", n->ip);
+			for (h = 0; h < NHAL; h++) {
+				if (hals[h].cs != f->cs || !hal_matches(h))
+					continue;
+				if (hals[h].ip == n->ip && (!hals[h].resume || node_at[hals[h].resume] >= 0))
+					emit_hal_hook(o, h);
+				/* checking mode: the original got here */
+				if (hals[h].resume == n->ip && node_at[hals[h].ip] >= 0)
+					fprintf(o, "\tif (unlikely(hal_checking))\n\t\thal_check_done(HAL_%s);\n",
+						hals[h].name);
+			}
+		}
 		emit_node(o, f, n);
 		if (!falls_through(n)) {
 			pending = 0;
@@ -1575,6 +1640,7 @@ int main(int argc, char **argv)
 	        "\t}\n\treturn NULL;\n}\n",
 	        table_size);
 	fclose(idx);
-	fprintf(stderr, "wrote %d functions to %s (image checksum %08x)\n", nfuncs, argv[2], sum);
+	fprintf(stderr, "wrote %d functions to %s (image checksum %08x), %d native hooks\n", nfuncs, argv[2], sum,
+		hal_hooks);
 	return 0;
 }
