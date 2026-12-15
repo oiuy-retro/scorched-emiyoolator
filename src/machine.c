@@ -45,6 +45,7 @@ static uint64_t host_t0;
 static uint64_t time_offset_ns; /* virtual mode: time spent waiting */
 uint64_t slept_us, sleeps, sleep_max_us; /* real time spent sleeping (statistics) */
 uint64_t sleep_step_us;         /* real time: what a short sleep really takes here */
+int time_paced;                 /* real time on game time: see pace_cpu() */
 
 static uint64_t host_ns(void)
 {
@@ -59,7 +60,7 @@ static uint64_t v_ipus = 25;
 
 uint64_t time_ns(void)
 {
-	if (mcfg.realtime)
+	if (mcfg.realtime && !time_paced)
 		return host_ns() - host_t0;
 	return cpu.icount * 1000 / v_ipus + time_offset_ns;
 }
@@ -76,6 +77,12 @@ static uint64_t icount_at(uint64_t t_us)
 uint64_t time_us(void)
 {
 	return time_ns() / 1000;
+}
+
+/* the wall clock, whatever the game's clock is doing (the audio thread) */
+uint64_t wall_ns(void)
+{
+	return host_ns() - host_t0;
 }
 
 /* real time: sleep about d microseconds; the kernel may give far more (the
@@ -115,7 +122,7 @@ static void host_sleep(useconds_t d)
 
 void time_sleep_until_us(uint64_t t)
 {
-	if (mcfg.realtime) {
+	if (mcfg.realtime && !time_paced) {
 		uint64_t now = time_us();
 		if (t > now) {
 			useconds_t d = (useconds_t)(t - now > 20000 ? 20000 : t - now);
@@ -315,7 +322,7 @@ void port_out(uint16_t port, uint32_t v, int size)
 #define POLL_US 4000u     /* input */
 #define RT_QUANTUM 4000u  /* real time: most instructions between host clock reads */
 
-static uint64_t next_frame_us, next_poll_us;
+static uint64_t next_frame_us, frame_tick_us, next_poll_us;
 static uint32_t frame_us = 16667;
 
 /* real time: instructions per microsecond, measured, to aim the next check
@@ -337,7 +344,7 @@ static void schedule(uint64_t now)
 		cpu.deadline = cpu.icount + (mcfg.realtime ? 64 : 1);
 		return;
 	}
-	if (mcfg.realtime) {
+	if (mcfg.realtime && !time_paced) {
 		if (now - rt_t0 >= 50000) {
 			double ipus = (double)(cpu.icount - rt_icount0) / (double)(now - rt_t0);
 			if (ipus > 0.5)
@@ -369,8 +376,10 @@ static void deliver_irq(void)
 	if (!cpu.ifl)
 		return;
 	vec = pic_ack();
-	if (vec == 8)
+	if (vec == 8) {
 		irq0_count++;
+		pit_tick_taken();
+	}
 	if (vec < 0) {
 		int mouse_waiting(void);
 		if (mouse_waiting()) {
@@ -407,54 +416,54 @@ static void trace_event(void)
 	        flags_get() & 0x700, h); /* status flags may differ where they are dead */
 }
 
-/* Real time on a PC otherwise runs the recompiled game as fast as the host.
- * A retrace wait must not bank unused instructions: the next burst would
- * spend them at the host's full speed, and the PC speaker's edges (stamped
- * from the wall clock) would pile into a short click. Debt is how far this
- * stretch ran ahead of mcfg.mips. Sleep only once that is past 2 ms, because
- * a shorter sleep on Windows rounds up to a whole millisecond. */
-static uint64_t pace_icount, pace_stamp, pace_debt_us;
+/*
+ * Paced real time (the Windows build): the game runs on its own clock, the
+ * instruction count at mcfg.mips plus the time it spent waiting, exactly as
+ * in the reproducible test runs. Timer ticks, the speaker's edges, retraces
+ * and frames all happen on that clock, so they keep their spacing whatever
+ * the host is doing. This ties that clock to the wall clock: the game sleeps
+ * when it is ahead, and when it falls behind (the screen or Windows held it
+ * up) it runs flat out until it has caught up. Further behind than
+ * PACE_BEHIND_NS, it lets the difference go, as a slow 1995 PC would have.
+ *
+ * Before, real time on a PC counted instructions against the wall clock,
+ * forgave every stall (the game simply lost that time, so it ran slower
+ * whenever the screen made it wait), and the speaker's edges were stamped
+ * from the wall clock, so the bursts between naps squeezed tones together.
+ */
+#define PACE_AHEAD_NS 3000000ull    /* sleep once this far ahead (Windows sleeps whole ms) */
+#define PACE_BEHIND_NS 100000000ull
+uint64_t pace_lost_ns;              /* time let go (statistics) */
 
-static void pace_cpu(uint64_t now)
+static void pace_cpu(void)
 {
-	uint64_t di, elapsed, allowed, nap, slept;
+	uint64_t v, w;
 
-	if (!mcfg.realtime || !mcfg.cpu_pace || mcfg.mips < 1.0)
+	if (!time_paced)
 		return;
-	if (!pace_stamp) {
-		pace_stamp = now;
-		pace_icount = cpu.icount;
-		return;
+	v = time_ns();
+	w = host_ns() - host_t0;
+	if (v > w + PACE_AHEAD_NS) {
+		uint64_t d = (v - w) / 1000;
+		if (d > 20000)
+			d = 20000;
+		host_sleep((useconds_t)d);
+		slept_us += d;
+		if (d > sleep_max_us)
+			sleep_max_us = d;
+		sleeps++;
+	} else if (w > v + PACE_BEHIND_NS) {
+		pace_lost_ns += w - v - PACE_BEHIND_NS;
+		time_offset_ns += w - v - PACE_BEHIND_NS;
 	}
-	di = cpu.icount - pace_icount;
-	elapsed = now - pace_stamp;
-	allowed = (uint64_t)((double)di / mcfg.mips);
-	if (allowed > elapsed)
-		pace_debt_us += allowed - elapsed;
-	else if (pace_debt_us > elapsed - allowed)
-		pace_debt_us -= elapsed - allowed;
-	else
-		pace_debt_us = 0;
-	pace_icount = cpu.icount;
-	if (pace_debt_us > 2000) {
-		nap = pace_debt_us > 20000 ? 20000 : pace_debt_us;
-		time_sleep_until_us(now + nap);
-		slept = time_us() - now;
-		if (slept >= pace_debt_us)
-			pace_debt_us = 0;
-		else
-			pace_debt_us -= slept;
-		pace_stamp = time_us();
-	} else {
-		pace_stamp = now;
-	}
+	pit_clock_now();
 }
 
 void machine_event(void)
 {
-	uint64_t now = time_us();
+	uint64_t now;
 
-	pace_cpu(now);
+	pace_cpu();
 	now = time_us();
 	pit_update(now);
 	if (now >= next_poll_us) {
@@ -467,9 +476,14 @@ void machine_event(void)
 	kbd_poll();
 	if (now >= next_frame_us) {
 		frontend_frame();
-		next_frame_us += frame_us;
-		if (next_frame_us < now)
-			next_frame_us = now + frame_us;
+		frame_tick_us += frame_us;
+		if (frame_tick_us < now)
+			frame_tick_us = now + frame_us;
+		/* on the game's clock, show the picture as the retrace begins: the
+		 * game waits for it, so the frame it drew is complete then */
+		next_frame_us = time_paced ? vga_retrace_at_or_after_us(frame_tick_us) : frame_tick_us;
+		if (time_paced && next_frame_us <= now)
+			next_frame_us = now + 1;
 	}
 	deliver_irq();
 	schedule(now);
@@ -593,7 +607,7 @@ void machine_run(void)
 	if (mcfg.fps > 0)
 		frame_us = 1000000u / (uint32_t)mcfg.fps;
 	v_ipus = mcfg.mips >= 1.0 ? (uint64_t)(mcfg.mips + 0.5) : 1;
-	next_frame_us = frame_us;
+	next_frame_us = frame_tick_us = frame_us;
 	next_poll_us = 0;
 	schedule(0);
 	/* never returns: the program ends through INT 21h, AH=4Ch */
@@ -654,7 +668,7 @@ void machine_init(void)
 	kbd_init();
 	vga_init();
 	mouse_init();
-	pace_icount = pace_stamp = pace_debt_us = 0;
+	time_paced = mcfg.realtime && mcfg.cpu_pace && mcfg.mips >= 1.0;
 	if (mcfg.realtime) {
 		/* how long a short sleep really takes on this kernel: the idle code
 		 * plans its sleeps with it */
@@ -671,5 +685,8 @@ void machine_init(void)
 			sleep_step_us = 1000;
 #endif
 		LOG("timer: a 200 us sleep takes %llu us", (unsigned long long)sleep_step_us);
+		/* the game's own waits are exact on its own clock */
+		if (time_paced)
+			sleep_step_us = 0;
 	}
 }
