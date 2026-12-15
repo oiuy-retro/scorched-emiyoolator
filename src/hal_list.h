@@ -34,3 +34,14 @@ HAL(rect_v, 0x4a7d, 0x029a, 0x04a5, "8b c6 8b df 8b 16 64 b9 f7 e2 03 f8 12 16 f
  * ax = the upper end's y and si = the rows between the ends */
 HAL(line_x, 0x4770, 0x0d7e, 0x1491, "f7 26 64 b9 8b 3e fe 99 8b cf d1 ef d1 ef 03 f8")
 HAL(line_v, 0x4770, 0x0f38, 0x1491, "8b 3e 64 b9 f7 e7 8b f8 a1 fe 99 03 f8 12 16 f0")
+/* getimage(buf, width, height) and putimage(buf, width, height) at the
+ * current position: the copy loops between the picture and a buffer */
+HAL(getimage_x, 0x48bd, 0x02cb, 0x0590, "8b 56 0a 89 56 dc 8b 16 64 b9 42 89 56 f0 4a f7")
+HAL(getimage_v, 0x48bd, 0x033d, 0x0590, "8b 0e 64 b9 f7 e1 03 d8 12 16 f0 9f 88 56 f4 8b")
+HAL(putimage_x, 0x4a0b, 0x043b, 0x06e2, "8b 56 0a 89 56 e2 8b 16 64 b9 89 56 f6 f7 e2 d1")
+HAL(putimage_v, 0x4a0b, 0x04b6, 0x06e2, "8b 0e 64 b9 f7 e1 03 d8 12 16 f0 9f 88 56 f2 8b")
+
+/* mode changes and start-up probes */
+HAL(dac_load, 0x4adc, 0x0533, 0x0552, "ba da 03 80 3e fc 99 00 74 05 ec a8 08 74 fb fa")
+HAL(modex_clear, 0x4adc, 0x0108, 0x011c, "b2 c4 b8 02 0f ef b8 00 a0 8e c0 33 c0 8b f8 b9")
+HAL(joy_probe, 0x494d, 0x003e, 0x009c, "fa ee ec 83 c1 08 72 56 32 c4 84 c4 74 f4 fb 83")

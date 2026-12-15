@@ -1353,6 +1353,20 @@ uint64_t vga_native_next_retrace_ns(void)
 	return frame0 + period + vr_start;
 }
 
+/* when a wait for the vertical retrace that does not first wait out one in
+ * progress ends: now during a retrace (status bit 3), else at the next one's
+ * start */
+uint64_t vga_native_retrace_ns(void)
+{
+	uint64_t t = time_ns();
+	uint32_t period = frame_period_ns();
+	uint32_t phase = (uint32_t)(t % period);
+	uint32_t vr_start = period - period / 12, vr_len = period / 40;
+	if (phase >= vr_start && phase < vr_start + vr_len)
+		return t;
+	return t - phase + vr_start + (phase >= vr_start ? period : 0);
+}
+
 /* where the DAC's read or write pointer is left after the replaced routine's
  * port accesses (index at the next entry, first component) */
 void vga_native_dac_ptr(int write, uint8_t index)

@@ -127,15 +127,20 @@ about 9 ms there), to check that nothing timed depends on short sleeps.
 ### Native routines
 
 With `--native` the game's sound, timer, palette and drawing routines (PC speaker tone,
-delay, palette reads and writes, pixel, pixel read, box fill and line) run as C code that
-works on the picture and the speaker directly, instead of the translated code driving the
-simulated ports, planes and banks one access at a time. The game's own logic is untouched.
+delay, palette reads and writes, pixel, pixel read, box fill, line, saving and restoring
+screen areas, the colour table and clearing the screen on a mode change, and the joystick
+check) run as C code that works on the picture and the speaker directly, instead of the
+translated code driving the simulated ports, planes and banks one access at a time. The
+mouse, video BIOS, keyboard BIOS and DOS calls were already answered by C code. The game's
+own logic is untouched.
 It is on by default when the game runs in real time on its own clock (the Windows build, or
 `--pace`) and off otherwise, so the Miyoo build and the test runs are unchanged; `--no-native` (or
 `SCORCH_NATIVE=0`) turns it off. A routine that meets a case it does not cover leaves it to
 the original code. `SCORCH_NATIVE_CHECK=N` runs every Nth call both ways and logs any
 difference in registers, memory or picture state (`SCORCH_NATIVE_CHECK_ONLY=line` limits it
-to routines whose name contains the text); the counts are in the log at exit.
+to routines whose name contains the text); the counts are in the log at exit. A routine that
+waits for the retrace shows the timer ticks of its wait as a difference there, because the
+checked original runs with interrupts held.
 
 ## Windows
 
