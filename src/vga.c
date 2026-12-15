@@ -1266,35 +1266,63 @@ void vga_init(void)
  * vram[o * 4 + p], so a row of pixels is contiguous; in VESA modes it is linear.
  */
 
-uint8_t *vga_native_vram(void)
+/* Mode X in its plain state (write mode 0, no set/reset, rotate or logic,
+ * all bits, read mode 0) with the window at A0000: the planes, else NULL */
+uint8_t *vga_native_modex(void)
 {
+	if (vga.kind != KIND_PLANAR || chain4() || (vga.gc[5] & 0x0B) || (vga.gc[3] & 0x1F) || vga.gc[1] ||
+	    vga.gc[8] != 0xFF || ((vga.gc[6] >> 2) & 3) > 1)
+		return NULL;
 	return vga.vram;
 }
 
-/* unchained 256-colour mode with the write pipeline in its plain state:
- * a native plane write then means exactly what the CPU write would */
-int vga_native_unchained(void)
+/* a VESA mode: the picture memory and the window's position, else NULL */
+uint8_t *vga_native_vesa(uint32_t *bank)
 {
-	return vga.kind == KIND_PLANAR && !chain4() && (vga.gc[5] & 0x0B) == 0 && (vga.gc[3] & 0x1F) == 0 &&
-	       vga.gc[1] == 0 && vga.gc[8] == 0xFF;
+	if (vga.kind != KIND_VESA)
+		return NULL;
+	*bank = vga.bank;
+	return vga.vram;
 }
 
-int vga_native_vesa(void)
+uint32_t vga_native_vram_mask(void)
 {
-	return vga.kind == KIND_VESA;
+	return VRAM_SIZE - 1;
 }
 
-/* CPU address -> byte offset in the planes, or -1 if the window does not map it */
-int32_t vga_native_window(uint32_t addr)
+/* the window function's "set window A" (DX in 64 KB units) */
+void vga_native_set_bank(uint16_t dx)
 {
-	int32_t off = window_offset(addr);
-	return off < 0 ? -1 : off & 0xFFFF;
+	vga.bank = ((uint32_t)dx << 16) & (VRAM_SIZE - 1);
 }
 
-void vga_native_touched(void)
+/* a sequencer / graphics register as an OUT of index and value leaves it */
+void vga_native_seq(uint8_t index, uint8_t v)
 {
-	vga.dirty = 1;
-	vga_write_count++;
+	vga.seq_index = index;
+	vga.seq[index] = v;
+}
+
+void vga_native_gc(uint8_t index, uint8_t v)
+{
+	vga.gc_index = index;
+	vga.gc[index] = v;
+}
+
+/* a planar read loads the latches */
+void vga_native_latch(uint32_t off)
+{
+	memcpy(vga.latch, &vga.vram[(off & 0xFFFF) * 4], 4);
+}
+
+/* after native writes: what the writes through the memory path would have
+ * left (the picture changed; the retrace-wait detector saw the writes) */
+void vga_native_drawn(uint32_t writes)
+{
+	if (writes) {
+		vga.dirty = 1;
+		vga_write_count += writes;
+	}
 }
 
 void vga_native_dac_get(int i, uint8_t rgb[3])
@@ -1337,4 +1365,11 @@ void vga_native_dac_ptr(int write, uint8_t index)
 		vga.dac_read = index;
 		vga.dac_state = 0;
 	}
+}
+
+/* the whole picture state, for comparing a native routine with the original */
+void *vga_native_state(size_t *n)
+{
+	*n = sizeof(vga);
+	return &vga;
 }

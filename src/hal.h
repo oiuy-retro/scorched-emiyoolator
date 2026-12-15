@@ -16,6 +16,22 @@
 #include <stdint.h>
 
 extern int hal_on;
+extern int hal_checking;
+
+enum {
+#define HAL(name, cs, ip, resume, sig) HAL_##name,
+#include "hal_list.h"
+#undef HAL
+	HAL_COUNT
+};
+
+/* run native routine id at its address (compiled code and the interpreter);
+ * 0: the original code runs */
+int hal_run(int id);
+/* SCORCH_NATIVE_CHECK=N: every Nth call of a drawing routine runs both the
+ * native routine and the original, and compares what they leave; this is
+ * where the original reaches the routine's resume address */
+void hal_check_done(int id);
 
 /* after the game is loaded: check the code at every listed address */
 void hal_init(int on);
@@ -23,9 +39,5 @@ void hal_init(int on);
  * (returns 1 and leaves CS:IP where the code carries on) */
 int hal_interp(uint16_t cs, uint16_t ip);
 void hal_stats(void);
-
-#define HAL(name, cs, ip, resume, sig) int hal_##name(void);
-#include "hal_list.h"
-#undef HAL
 
 #endif

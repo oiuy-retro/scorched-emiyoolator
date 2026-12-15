@@ -125,9 +125,9 @@ static int hal_hooks;
 static void emit_hal_hook(FILE *o, int h)
 {
 	if (hals[h].resume)
-		fprintf(o, "\tif (unlikely(hal_on) && hal_%s())\n\t\tgoto L_%04x;\n", hals[h].name, hals[h].resume);
+		fprintf(o, "\tif (unlikely(hal_on) && hal_run(HAL_%s))\n\t\tgoto L_%04x;\n", hals[h].name, hals[h].resume);
 	else
-		fprintf(o, "\tif (unlikely(hal_on) && hal_%s())\n\t\treturn;\n", hals[h].name);
+		fprintf(o, "\tif (unlikely(hal_on) && hal_run(HAL_%s))\n\t\treturn;\n", hals[h].name);
 	hal_hooks++;
 }
 
@@ -1422,10 +1422,16 @@ static void emit_function(FILE *o, Func *f)
 		if (n->label) {
 			int h;
 			fprintf(o, "L_%04x:;\n", n->ip);
-			for (h = 0; h < NHAL; h++)
-				if (hals[h].cs == f->cs && hals[h].ip == n->ip && hal_matches(h) &&
-				    (!hals[h].resume || node_at[hals[h].resume] >= 0))
+			for (h = 0; h < NHAL; h++) {
+				if (hals[h].cs != f->cs || !hal_matches(h))
+					continue;
+				if (hals[h].ip == n->ip && (!hals[h].resume || node_at[hals[h].resume] >= 0))
 					emit_hal_hook(o, h);
+				/* checking mode: the original got here */
+				if (hals[h].resume == n->ip && node_at[hals[h].ip] >= 0)
+					fprintf(o, "\tif (unlikely(hal_checking))\n\t\thal_check_done(HAL_%s);\n",
+						hals[h].name);
+			}
 		}
 		emit_node(o, f, n);
 		if (!falls_through(n)) {
