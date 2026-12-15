@@ -539,3 +539,130 @@ void pit_init(void)
 	port_register(0x61, 0x61, pit_in, pit_out);
 }
 
+
+/* ---- native sound and timing (hal.c) ---------------------------------------------------
+ *
+ * The replaced sound(), nosound() and delay() set the tone and read the clock
+ * here directly instead of through ports 42h, 43h and 61h. The speaker state
+ * below is kept as the port writes would have left it, so code that still
+ * reads port 61h sees the same thing.
+ */
+
+/* sound(): tone on at PIT_HZ / reload, as one change (the port writes made
+ * up to three, the first with the old count). Returns 0, changing nothing,
+ * when channel 2 is in a state the port writes would treat differently. */
+int speaker_native_on(uint16_t reload)
+{
+	if (port61 & 3) {
+		if (ch[2].rw != 3 || ch[2].write_hi)
+			return 0;
+	} else {
+		port61 |= 3;
+		ch[2].rw = 3;
+		ch[2].mode = 3;
+		ch[2].bcd = 0;
+		ch[2].latched = 0;
+		ch[2].read_hi = 0;
+	}
+	ch[2].write_hi = 0;
+	ch[2].reload = reload;
+	ch[2].start_ns = time_ns();
+	speaker_changed();
+	return 1;
+}
+
+/* nosound() */
+void speaker_native_off(void)
+{
+	port61 &= (uint8_t)~3;
+	speaker_changed();
+}
+
+/* channel 0's count as the game reads it for delay(): latched, both bytes,
+ * inverted so that it counts up */
+uint16_t pit_native_ch0_up(void)
+{
+	return (uint16_t)~current_count(0);
+}
+
+/* the count (inverted, as above) after e input clocks of channel 0 */
+static uint16_t ch0_up_at(uint64_t e)
+{
+	uint32_t r = ch[0].reload ? ch[0].reload : 65536u;
+	uint32_t ph = (uint32_t)(e % r);
+	if (ch[0].mode == 3) {
+		uint32_t half = r / 2 ? r / 2 : 1;
+		return (uint16_t)~((r - 2 * (ph % half)) & ~1u);
+	}
+	return (uint16_t)~(r - ph);
+}
+
+/* the next clock after e where the count may jump back up: the start of the
+ * next half (square wave: halves of r / 2 clocks, plus one clock when r is
+ * odd) or of the next period */
+static uint64_t ch0_next_run(uint64_t e)
+{
+	uint32_t r = ch[0].reload ? ch[0].reload : 65536u;
+	uint32_t ph = (uint32_t)(e % r);
+	uint64_t base = e - ph;
+	if (ch[0].mode == 3) {
+		uint32_t half = r / 2 ? r / 2 : 1;
+		if (ph < half)
+			return base + half;
+		if (ph < 2 * half && 2 * half < r)
+			return base + 2 * half;
+	}
+	return base + r;
+}
+
+/*
+ * When Borland's delay() returns, on the game's clock. It reads the counter
+ * (inverted, so counting up) in a loop; the target is 32 bits, the high word
+ * counting the wraps still to come. With hi = 0 it stops once the count
+ * reaches lo, or at the next wrap. Between wraps the count climbs steadily
+ * (by 2 a clock in the square-wave mode), so this goes from wrap to wrap
+ * instead of reading the counter for every clock. prev is the count the
+ * routine read first.
+ */
+uint64_t pit_native_delay_end_ns(uint16_t hi, uint16_t lo, uint16_t prev)
+{
+	uint32_t step = ch[0].mode == 3 ? 2 : 1;
+	uint64_t now = time_ns(), e, end;
+	int guard = 0;
+
+	e = now > ch[0].start_ns ? (uint64_t)((double)(now - ch[0].start_ns) * PIT_HZ / 1e9) : 0;
+	for (;;) {
+		uint16_t c = ch0_up_at(e);
+		uint64_t next;
+		if (hi == 0 && c >= lo)
+			break;
+		if (c < prev) {
+			if (hi == 0)
+				break;
+			hi--;
+			if (hi == 0 && c >= lo) {
+				e++; /* the next read ends it */
+				break;
+			}
+		}
+		prev = c;
+		next = ch0_next_run(e);
+		if (e + 1 < next && ch0_up_at(e + 1) < c)
+			next = e + 1; /* a count of 65536 reads as 0, then falls */
+		if (hi == 0) {
+			uint64_t k = ((uint64_t)(lo - c) + step - 1) / step;
+			if (e + k < next) {
+				e += k;
+				break;
+			}
+		}
+		if (next - 1 > e)
+			prev = ch0_up_at(next - 1);
+		e = next;
+		if (++guard > 10000000)
+			break;
+	}
+	end = ch[0].start_ns + (uint64_t)ceil((double)e * 1e9 / PIT_HZ);
+	return end > now ? end : now;
+}
+

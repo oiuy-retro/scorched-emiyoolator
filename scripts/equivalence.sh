@@ -2,6 +2,8 @@
 # Equivalence check: the recompiled build and the interpreter must produce
 # byte-identical event traces (state at every interrupt delivery) for each
 # test session in tests/, and the result must not depend on the frame rate.
+# The same holds with the native routines on (--native, hal.c): there the
+# recompiled build is compared with the interpreter running them too.
 # Usage: scripts/equivalence.sh [arm]   (arm: also run the Miyoo build under
 # QEMU via docker --platform linux/arm/v7 and compare it with the PC)
 set -u
@@ -28,6 +30,8 @@ for t in cover mouse walkfire mod2 rounds weapons; do
 	run scorch $t c_$t "" &
 	run scorch-interp $t i_$t "" &
 	run scorch $t f30_$t "--fps 30" &
+	run scorch $t n_$t "--native" &
+	run scorch-interp $t ni_$t "--native" &
 done
 wait
 fail=0
@@ -36,7 +40,9 @@ for t in cover mouse walkfire mod2 rounds weapons; do
 		if cmp -s "$OUT/${v}_$t.txt" "$OUT/i_$t.txt"; then r=identical; else r=DIFFERENT; fail=1; fi
 		echo "$t: $v vs interpreter: $r ($(wc -l < "$OUT/i_$t.txt") events)"
 	done
-	grep -h "^exit" "$OUT/c_$t.log"
+	if cmp -s "$OUT/n_$t.txt" "$OUT/ni_$t.txt"; then r=identical; else r=DIFFERENT; fail=1; fi
+	echo "$t: native vs interpreter native: $r ($(wc -l < "$OUT/ni_$t.txt") events)"
+	grep -h "^exit" "$OUT/c_$t.log" "$OUT/n_$t.log"
 done
 
 if [ "${1:-}" = arm ]; then

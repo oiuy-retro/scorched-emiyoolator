@@ -4,6 +4,7 @@
  * find, and serves as the reference the compiled code is tested against.
  */
 #include "machine.h"
+#include "hwmap.h"
 #include "ops.h"
 
 
@@ -67,6 +68,12 @@ int interp_step(void)
 	if (unlikely(mcfg.trace) && (mcfg.trace == 1 || sCS == mcfg.trace))
 		trace(in, ip);
 	cpu.ip = next;
+	if (unlikely(hwmap_on)) {
+		hwmap_cs = sCS;
+		hwmap_ip = ip;
+		if (in->op == OP_INT)
+			HWMAP('N', (uint32_t)in->a.imm << 8 | (rAX >> 8));
+	}
 	switch (in->op) {
 	case OP_ADD: case OP_OR: case OP_ADC: case OP_SBB: case OP_AND:
 	case OP_SUB: case OP_XOR: case OP_CMP: case OP_TEST:
@@ -179,6 +186,8 @@ int interp_step(void)
 		sCS = in->a.disp;
 		cpu.ip = (uint16_t)in->a.imm;
 		cpu.icount++;
+		if (unlikely(hwmap_on))
+			hwmap_call(sCS, cpu.ip);
 		return 1;
 	case OP_JMP_IND:
 		interp_xfer_kind = 1;
@@ -224,6 +233,8 @@ int interp_step(void)
 		sCS = seg;
 		cpu.ip = off;
 		cpu.icount++;
+		if (unlikely(hwmap_on))
+			hwmap_call(sCS, cpu.ip);
 		return 1;
 	}
 	case OP_RET:

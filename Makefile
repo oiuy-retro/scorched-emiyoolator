@@ -11,7 +11,7 @@
 
 EXE ?= Original_EXE/SCORCH.EXE
 
-RUNTIME := machine interp decode ops fpu dos bios vga pit kbd mouse ui script main
+RUNTIME := machine interp decode ops fpu dos bios vga pit kbd mouse ui script main hwmap hal
 GEN_FONT := build/gen/vgafont.c
 
 CFLAGS_COMMON := -std=gnu99 -O2 -g -Wall -Wextra -Wno-unused-parameter -fno-strict-aliasing \
@@ -89,12 +89,12 @@ build/fonts.bin:
 	scripts/make-fonts.sh
 
 # the recompiler is a host tool sharing the decoder
-build/tools/recomp: tools/recomp.c src/decode.c src/insn.h src/cpu.h
+build/tools/recomp: tools/recomp.c src/decode.c src/insn.h src/cpu.h src/hal_list.h
 	@mkdir -p $(dir $@)
 	$(HOST_CC) $(CFLAGS_COMMON) -o $@ tools/recomp.c src/decode.c
 
 # regenerate when the exe, the entry list or the recompiler changed
-build/gen/index.c: $(EXE) $(wildcard tools/entries.txt) tools/recomp.c src/decode.c src/insn.h
+build/gen/index.c: $(EXE) $(wildcard tools/entries.txt) tools/recomp.c src/decode.c src/insn.h src/hal_list.h
 	$(MAKE) build/tools/recomp
 	@mkdir -p build/gen
 	rm -f build/gen/seg_*.c build/gen/index.c

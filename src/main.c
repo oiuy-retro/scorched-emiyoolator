@@ -16,11 +16,16 @@
  *     --shot-at MS:FILE  screenshot at a time (repeatable)
  *     --pad            desktop: the keyboard acts as the Miyoo's buttons
  *     --interp         interpreter only (no compiled code)
+ *     --native         run the game's sound, timer, palette and drawing routines as
+ *                      native code (default with --pace); --no-native: simulate
+ *                      the hardware under them (SCORCH_NATIVE=0/1 does the same)
  *     --trace          log every interpreted instruction
  *     --log FILE       log file (default stderr)
  *     --entries-out F  write the entry points the interpreter ran to F
  */
 #include "machine.h"
+#include "hwmap.h"
+#include "hal.h"
 #include "platform.h"
 #include "ui.h"
 
@@ -220,6 +225,8 @@ void machine_exit(int code)
 	if (exiting)
 		_exit(code);
 	exiting = 1;
+	hwmap_write();
+	hal_stats();
 	LOG("exit %d after %llu instructions (%lld interpreted), %.1f s emulated, %llu frames, at %04x:%04x",
 	    code, (unsigned long long)cpu.icount, machine_interp_count(), time_us() / 1e6,
 	    (unsigned long long)frames, sCS, cpu.ip);
@@ -336,7 +343,7 @@ static int exe_dir_game(char *dir_out, size_t dir_n)
 int main(int argc, char **argv)
 {
 	const char *dir = ".", *exe = NULL, *script = NULL;
-	int i, dir_set = 0, mips_set = 0, pace_set = 0;
+	int i, dir_set = 0, mips_set = 0, pace_set = 0, native_opt = -1;
 #ifdef _WIN32
 	static char auto_dir[1024];
 #endif
@@ -384,6 +391,10 @@ int main(int argc, char **argv)
 			i++;
 		} else if (!strcmp(a, "--pad")) {
 			pad_mode = 1;
+		} else if (!strcmp(a, "--native")) {
+			native_opt = 1;
+		} else if (!strcmp(a, "--no-native")) {
+			native_opt = 0;
 		} else if (!strcmp(a, "--interp")) {
 			mcfg.no_compiled = 1;
 		} else if (!strcmp(a, "--trace")) {
@@ -467,6 +478,12 @@ int main(int argc, char **argv)
 		    "running it in the interpreter", dos_image_checksum(), compiled_image_sum);
 		compiled_disable();
 	}
+	/* native routines in place of the simulated hardware: on by default when
+	 * the game runs on its own clock (the Windows build), where it changes
+	 * nothing about the pace; SCORCH_NATIVE=0/1 or --native/--no-native */
+	if (native_opt < 0 && getenv("SCORCH_NATIVE"))
+		native_opt = atoi(getenv("SCORCH_NATIVE")) != 0;
+	hal_init(native_opt < 0 ? time_paced : native_opt);
 	ui_init(pad_mode || PLATFORM_IS_HANDHELD);
 	if (script)
 		script_load(script);
