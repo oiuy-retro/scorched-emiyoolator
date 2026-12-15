@@ -11,7 +11,7 @@
 
 EXE ?= Original_EXE/SCORCH.EXE
 
-RUNTIME := machine interp decode ops fpu dos bios vga pit kbd mouse ui script main hwmap hal
+RUNTIME := machine interp decode ops fpu dos bios vga pit kbd mouse ui script main hwmap hal settings
 GEN_FONT := build/gen/vgafont.c
 
 CFLAGS_COMMON := -std=gnu99 -O2 -g -Wall -Wextra -Wno-unused-parameter -fno-strict-aliasing \

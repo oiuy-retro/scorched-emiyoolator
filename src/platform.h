@@ -33,7 +33,7 @@ typedef void (*AudioCallback)(int16_t *out, int frames, void *user);
 /* desktop input goes straight to the emulated PC */
 typedef struct {
 	void (*key)(int xt_scancode, int down);  /* 0xE0xx for extended keys */
-	void (*mouse_abs)(int x, int y);         /* framebuffer pixels */
+	void (*mouse_abs)(int x, int y, int w, int h); /* pixel (x, y) of a w x h game picture */
 	void (*mouse_buttons)(int mask);
 } PlatInput;
 
@@ -43,6 +43,10 @@ void plat_alert(const char *msg);
 Framebuffer *plat_framebuffer(void);
 int plat_resize(int w, int h); /* 1 if the framebuffer size changed. Windows keeps a 4:3 window. */
 void plat_present(void);
+/* desktop window: a display thread shows the frames, at its own rate. The
+ * emulation hands it each finished picture and never waits for the screen. */
+int plat_display_threaded(void);
+void plat_publish_frame(int picture_changed, int ui_changed);
 /* returns the held pad buttons (Miyoo, or the desktop's pad emulation) */
 uint32_t plat_poll(const PlatInput *in);
 int plat_quit_requested(void);

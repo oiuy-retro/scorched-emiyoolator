@@ -210,6 +210,18 @@ int plat_resize(int w, int h)
 	return 0;
 }
 
+/* the Mini has its own render thread in main.c */
+int plat_display_threaded(void)
+{
+	return 0;
+}
+
+void plat_publish_frame(int picture_changed, int ui_changed)
+{
+	(void)picture_changed;
+	(void)ui_changed;
+}
+
 void plat_present(void)
 {
 	int target = pages == 2 ? page ^ 1 : 0;

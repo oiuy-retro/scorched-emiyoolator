@@ -144,7 +144,26 @@ checked original runs with interrupts held.
 
 ## Windows
 
-Build `scorch.exe` as a Windows GUI program (no console). Put it next to a `game` folder that holds `SCORCH.EXE`, `SCORCH.CFG` and the `.MTN` files, then double-click the exe. The window uses the Windows cursor; the game's own arrow is not drawn. A 360x480 picture fills the 4:3 window, because those pixels are wide on a CRT. Alt+Enter toggles fullscreen. The CPU is capped around 20 MIPS so the game and the PC speaker stay at a 1995 pace. `--mips N` changes that cap (`0` leaves it uncapped). `--dir` still selects another game folder.
+Build `scorch.exe` as a Windows GUI program (no console). Put it next to a `game` folder that holds `SCORCH.EXE`, `SCORCH.CFG` and the `.MTN` files, then double-click the exe. The window uses the Windows cursor; the game's own arrow is not drawn. A 360x480 picture fills the 4:3 window, because those pixels are wide on a CRT. Alt+Enter toggles fullscreen (see Display settings below). The CPU is capped around 20 MIPS so the game and the PC speaker stay at a 1995 pace. `--mips N` changes that cap (`0` leaves it uncapped). `--dir` still selects another game folder.
+
+### Display settings
+
+On Windows and Linux desktops the window is drawn by its own thread, so how often the screen is redrawn no longer depends on the game. Press F12 for the display settings menu (Up/Down pick, Left/Right change, F12 or Esc close). Changes take effect at once and are saved in `scorch-display.ini` next to `scorch.exe` (in the game folder on Linux). The same names work on the command line, for example `--vsync off --max-fps 144`, and `--settings FILE` picks another file. Command line values are not saved.
+
+| Setting | Values | What it changes |
+|---|---|---|
+| `display` | `windowed`, `borderless`, `fullscreen` | Window, borderless window covering the screen, or exclusive fullscreen. Alt+Enter switches between windowed and the last fullscreen kind. |
+| `window_size` | `WxH` | Window size. Dragging the window edge also changes it. |
+| `fullscreen_mode` | `desktop` or `WxH[@Hz]` | Screen resolution and refresh rate used by exclusive fullscreen. |
+| `vsync` | `on`, `off` | Wait for the monitor's refresh before showing a frame (no tearing). |
+| `max_fps` | `0` (no limit) or a number | Frame rate limit. With vsync off and no limit, frames are shown as fast as the computer can. |
+| `scaling` | `fit`, `integer`, `stretch` | Fill the window keeping the shape, use whole-number sizes only, or fill it completely. |
+| `aspect` | `4:3`, `square` | Show the picture with the 4:3 shape of a CRT, or with square pixels. |
+| `filter` | `sharp`, `smooth`, `blocky` | Crisp pixels with smooth edges, soft blending, or hard pixel blocks. |
+| `show_fps` | `on`, `off` | Shows frames a second and new game pictures a second in the top left corner. |
+| `monitor` | number | Which monitor to use, counting from 0. |
+
+What these settings cannot change: the game itself still draws its own pictures at the speed it always did, one per screen refresh of the original PC (60 a second in the 480-line and SVGA modes, 70 in the 400-line modes). A higher frame rate shows the newest picture more often, which lowers delay and smooths the mouse arrow, but it cannot add frames in between, because the game has no positions to blend between. The game's own picture size (its detail) is set in the game's Hardware menu, Graphics Mode, then save and restart; options there run from 320x200 up to 1024x768, and 800x600 and 1024x768 are now shown at full detail instead of squeezed into 640x480. F12 is used by the menu and is no longer passed to the game. The Miyoo build is unchanged.
 
 ## License
 

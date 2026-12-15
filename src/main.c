@@ -22,12 +22,25 @@
  *     --trace          log every interpreted instruction
  *     --log FILE       log file (default stderr)
  *     --entries-out F  write the entry points the interpreter ran to F
+ *
+ *   Display (desktop window; saved in scorch-display.ini, F12 in the game):
+ *     --display windowed|borderless|fullscreen
+ *     --window-size WxH        window size
+ *     --fullscreen-mode desktop|WxH[@HZ]   screen mode for exclusive fullscreen
+ *     --vsync on|off           in step with the monitor, or frames at once
+ *     --max-fps N              frames shown per second at most (0: no limit)
+ *     --scaling fit|integer|stretch
+ *     --aspect 4:3|square
+ *     --filter sharp|smooth|blocky
+ *     --show-fps on|off
+ *     --settings FILE          another settings file
  */
 #include "machine.h"
 #include "hwmap.h"
 #include "hal.h"
 #include "platform.h"
 #include "ui.h"
+#include "settings.h"
 
 #include <signal.h>
 #include <stdlib.h>
@@ -61,9 +74,15 @@ static void on_key(int xt, int down)
 	kbd_key(xt, down);
 }
 
-static void on_mouse_abs(int x, int y)
+/* the window gives pixel (x, y) of the w x h picture it shows */
+static void on_mouse_abs(int x, int y, int w, int h)
 {
-	ui_pointer_from_screen(x, y);
+	int gw = vga_mode_width(), gh = vga_mode_height();
+	if (w > 0 && h > 0 && gw > 0 && gh > 0 && (w != gw || h != gh)) {
+		x = x * gw / w;
+		y = y * gh / h;
+	}
+	mouse_set_pos(x, y);
 }
 
 static void on_mouse_buttons(int mask)
@@ -201,6 +220,11 @@ void frontend_frame(void)
 	frames++;
 	if (!changed && !uidirty && !resized)
 		return;
+	if (plat_display_threaded()) {
+		/* the desktop window: hand the picture over, do not wait for the screen */
+		plat_publish_frame(changed || resized, uidirty);
+		return;
+	}
 	if (!render_threaded) {
 		vga_render(fb->pixels, fb->w, fb->h, fb->pitch);
 		ui_draw(fb);
@@ -340,10 +364,48 @@ static int exe_dir_game(char *dir_out, size_t dir_n)
 }
 #endif
 
+/* the display options take the settings file's names with - for _ */
+static int display_option(const char *name)
+{
+	static const char *const names[] = { "display", "window-size", "fullscreen-mode", "vsync", "max-fps",
+	                                     "scaling", "aspect", "filter", "show-fps", "monitor" };
+	unsigned i;
+	for (i = 0; i < sizeof(names) / sizeof(names[0]); i++)
+		if (!strcmp(name, names[i]))
+			return 1;
+	return 0;
+}
+
+/* the settings file: next to the program on Windows, else in the game folder */
+static void settings_setup(const char *file, const char *dir)
+{
+	char p[1100];
+	if (file) {
+		snprintf(p, sizeof(p), "%s", file);
+	} else {
+#ifdef _WIN32
+		char exe[1024], *slash;
+		(void)dir;
+		if (GetModuleFileNameA(NULL, exe, sizeof(exe)) && (slash = strrchr(exe, '\\')) != NULL) {
+			*slash = 0;
+			snprintf(p, sizeof(p), "%s\\scorch-display.ini", exe);
+		} else {
+			snprintf(p, sizeof(p), "scorch-display.ini");
+		}
+#else
+		snprintf(p, sizeof(p), "%s/scorch-display.ini", dir);
+#endif
+	}
+	settings_set_path(p);
+	settings_load();
+}
+
 int main(int argc, char **argv)
 {
 	const char *dir = ".", *exe = NULL, *script = NULL;
 	int i, dir_set = 0, mips_set = 0, pace_set = 0, native_opt = -1;
+	const char *settings_file = NULL, *display_opts[32][2];
+	int n_display_opts = 0;
 #ifdef _WIN32
 	static char auto_dir[1024];
 #endif
@@ -417,6 +479,16 @@ int main(int argc, char **argv)
 		} else if (!strcmp(a, "--log") && v) {
 			log_file = fopen(v, "w");
 			i++;
+		} else if (!strcmp(a, "--settings") && v) {
+			settings_file = v;
+			i++;
+		} else if (!strncmp(a, "--", 2) && v && display_option(a + 2)) {
+			if (n_display_opts < 32) {
+				display_opts[n_display_opts][0] = a + 2;
+				display_opts[n_display_opts][1] = v;
+				n_display_opts++;
+			}
+			i++;
 		} else {
 			fprintf(stderr, "unknown option %s\n", a);
 			return 2;
@@ -458,6 +530,21 @@ int main(int argc, char **argv)
 	}
 	mcfg.exe = exe;
 	mcfg.headless = headless;
+	settings_defaults();
+	if (!headless)
+		settings_setup(settings_file, dir);
+	for (i = 0; i < n_display_opts; i++) {
+		char key[32];
+		char *k;
+		snprintf(key, sizeof(key), "%s", display_opts[i][0]);
+		for (k = key; *k; k++)
+			if (*k == '-')
+				*k = '_';
+		if (!settings_apply(key, display_opts[i][1])) {
+			fprintf(stderr, "bad value for --%s: %s\n", display_opts[i][0], display_opts[i][1]);
+			return 2;
+		}
+	}
 
 	signal(SIGINT, on_signal);
 	signal(SIGTERM, on_signal);
