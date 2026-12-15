@@ -6,8 +6,12 @@
  * game's tick counters keep pace with real time.
  *
  * The speaker is channel 2's square wave gated by port 61h bits 0-1. Every
- * change is time-stamped and queued; the audio thread replays the queue a
- * fixed latency behind the emulation, so even short clicks keep their length.
+ * change is time-stamped on the game's clock (the timer ticks it has been
+ * given) and queued; the audio thread plays the queue back on its own steady
+ * clock a fixed latency behind. So when the emulation falls behind and then
+ * catches up in a burst of owed ticks, the sound keeps its tempo instead of
+ * rushing and stalling with the bursts, and the audio clock only leans a few
+ * percent towards the game's to stay in step (pitch never changes).
  */
 #include "machine.h"
 
@@ -53,10 +57,80 @@ static uint16_t current_count(int c)
 	return (uint16_t)(r - ph);
 }
 
+/* ---- the game's clock --------------------------------------------------------------- */
+
+/*
+ * Game time, as the audio thread follows it. Paced (the Windows build): the
+ * game's own clock (machine.c), published as it goes. Otherwise: one timer
+ * period for every IRQ 0 the game has taken, so ticks owed after a stall and
+ * taken back to back still space what the game did between them as the game
+ * saw it. Either way the audio thread adds the wall time since the last
+ * update, but only a little (`ahead_ns`): a game held up longer than that
+ * has stalled, and the audio waits for it. Written by the emulation thread,
+ * read by the audio thread (seqlock).
+ */
+static uint64_t gclk_ns, gclk_wall_ns, gclk_ahead_ns = 2 * 54925400ull;
+static volatile unsigned gclk_seq;
+
+static uint64_t gclk_at(uint64_t g, uint64_t wall_at, uint64_t ahead, uint64_t wall_now)
+{
+	uint64_t d = wall_now > wall_at ? wall_now - wall_at : 0;
+	return g + (d < ahead ? d : ahead);
+}
+
+static void gclk_set(uint64_t g, uint64_t ahead)
+{
+	__atomic_add_fetch(&gclk_seq, 1, __ATOMIC_SEQ_CST);
+	gclk_ns = g;
+	gclk_wall_ns = wall_ns();
+	gclk_ahead_ns = ahead;
+	__atomic_add_fetch(&gclk_seq, 1, __ATOMIC_SEQ_CST);
+}
+
+/* the emulation thread: IRQ 0 was delivered to the game */
+void pit_tick_taken(void)
+{
+	uint64_t p = (uint64_t)period_ns(0);
+
+	if (time_paced)
+		pit_clock_now();
+	else
+		gclk_set(gclk_ns + p, 2 * p);
+}
+
+/* paced: the game's clock is time_ns(); between updates it runs at most
+ * 5 ms on (the game naps about 3 ms at a time when it is ahead) */
+void pit_clock_now(void)
+{
+	gclk_set(time_ns(), 5000000ull);
+}
+
+/* the game's clock for a speaker edge (emulation thread) */
+static uint64_t game_clock_emu(void)
+{
+	if (time_paced)
+		return time_ns();
+	return gclk_at(gclk_ns, gclk_wall_ns, gclk_ahead_ns, wall_ns());
+}
+
+static uint64_t game_clock_audio(void)
+{
+	uint64_t g, w, a;
+	unsigned s1, s2;
+	do {
+		s1 = __atomic_load_n(&gclk_seq, __ATOMIC_SEQ_CST);
+		g = gclk_ns;
+		w = gclk_wall_ns;
+		a = gclk_ahead_ns;
+		s2 = __atomic_load_n(&gclk_seq, __ATOMIC_SEQ_CST);
+	} while ((s1 & 1) || s1 != s2);
+	return gclk_at(g, w, a, wall_ns());
+}
+
 /* ---- speaker events --------------------------------------------------------------- */
 
 typedef struct {
-	uint64_t t;
+	uint64_t t;      /* game clock */
 	uint16_t reload;
 	uint8_t on;
 } SpkEvent;
@@ -66,6 +140,7 @@ static SpkEvent spk_q[SPK_Q];
 static volatile unsigned spk_head, spk_tail; /* written by emulation / audio thread */
 static uint16_t spk_reload = 0;
 static uint8_t spk_on;
+static uint64_t spk_last_t, spk_on_t;
 uint64_t spk_drops; /* edges that could not be queued */
 uint64_t spk_queued;
 uint64_t spk_samples, spk_audible; /* audio thread: samples played, of which non-zero */
@@ -79,6 +154,7 @@ uint8_t spk_port61_last, spk_ch2_mode;
 
 static FILE *spk_wav;
 
+/* SCORCH_WAV=file: also write what the audio thread plays (raw 16-bit stereo) */
 static void spk_wav_write(const int16_t *out, int frames)
 {
 	const char *p;
@@ -97,35 +173,41 @@ static void spk_wav_write(const int16_t *out, int frames)
 	fwrite(out, 4, (size_t)frames, spk_wav);
 }
 
+/*
+ * The game makes some sounds last exactly as long as its own drawing takes:
+ * the explosion crackle turns the speaker on for a few microseconds (5 us at
+ * 25 MIPS, 3 us on the Mini, under 1 us on a desktop), shorter than one
+ * sample, so how loud it came out, or whether it came out at all, depended
+ * on the speed of the machine. Every pulse lasts at least this long.
+ */
+#define MIN_PULSE_NS 40000ull
+
 static void speaker_changed(void)
 {
 	uint8_t on = (port61 & 3) == 3 && ch[2].mode == 3;
 	uint16_t r = ch[2].reload;
 	unsigned next;
-	int waits = 0;
-	static int pushing;
+	uint64_t t;
 
 	spk_port61_last = port61;
 	spk_ch2_mode = ch[2].mode;
 	if (on == spk_on && (!on || r == spk_reload))
 		return;
-	if (pushing)
-		return;
-	/* A fast CPU bit-bangs the speaker faster than the audio thread drains.
-	 * Wait a little, and do not remember the new state until it is queued,
-	 * so the next edge retries instead of vanishing. */
-	pushing = 1;
+	/* Never wait for the audio thread here: it plays on the game's clock
+	 * now, so the queue only fills if the audio stopped. A wait would stall
+	 * the game, and the stall is what made the sound stutter. */
 	next = (spk_head + 1) % SPK_Q;
-	while (next == spk_tail && mcfg.realtime && waits < 4) {
-		time_sleep_until_us(time_us() + 5000);
-		waits++;
-		next = (spk_head + 1) % SPK_Q;
-	}
-	pushing = 0;
 	if (next == spk_tail) {
 		spk_drops++;
 		return;
 	}
+	t = game_clock_emu();
+	if (t < spk_last_t)
+		t = spk_last_t;
+	if (!on && spk_on && t < spk_on_t + MIN_PULSE_NS)
+		t = spk_on_t + MIN_PULSE_NS;
+	if (on && !spk_on)
+		spk_on_t = t;
 	spk_on = on;
 	spk_reload = r;
 	spk_queued++;
@@ -135,10 +217,11 @@ static void speaker_changed(void)
 		if (r > spk_reload_max)
 			spk_reload_max = r;
 	}
-	spk_q[spk_head].t = time_ns();
 	if (!spk_edge_first)
-		spk_edge_first = spk_q[spk_head].t;
-	spk_edge_last = spk_q[spk_head].t;
+		spk_edge_first = t;
+	spk_edge_last = t;
+	spk_last_t = t;
+	spk_q[spk_head].t = t;
 	spk_q[spk_head].reload = r;
 	spk_q[spk_head].on = on;
 	__atomic_store_n(&spk_head, next, __ATOMIC_RELEASE);
@@ -146,57 +229,104 @@ static void speaker_changed(void)
 
 /* audio thread state */
 static struct {
-	uint64_t t;      /* emulated ns at the next sample */
+	double t;        /* game clock (ns) the output has reached */
 	uint16_t reload;
 	uint8_t on;
-	double phase;
+	double phase;    /* square wave phase, 0..1 */
 	double lp;       /* low-pass state */
 } aud;
 
-#define LATENCY_NS 50000000ull
+#define LATENCY_NS 50e6   /* behind the game clock */
+#define HOLD_NS 10e6      /* stop this close to the game clock (the game stalled) */
+#define LEAN_NS 500e6     /* 5% faster when 25 ms behind, slower when ahead */
+#define RESYNC_NS 250e6   /* further off than this: jump */
+#define LEAN 0.05         /* at most 5% faster or slower to stay in step */
+
+/* integral of the square wave (+1 then -1) over phase 0..x, x in [0,1) */
+static double sq_int(double x)
+{
+	return x < 0.5 ? x : 1.0 - x;
+}
+
+/* the speaker's average over `out_ns` of real output time, from the
+ * current state; advances the phase */
+static double segment(double out_ns)
+{
+	double f, d, p0, p1, v;
+
+	if (!aud.on || out_ns <= 0)
+		return 0.0;
+	f = PIT_HZ / (aud.reload ? aud.reload : 65536);
+	if (f >= 18000)
+		return 0.0; /* inaudible: the cone just sits there */
+	d = f * out_ns / 1e9; /* periods */
+	p0 = aud.phase;
+	p1 = p0 + d;
+	/* whole periods average to nothing */
+	v = sq_int(p1 - floor(p1)) - sq_int(p0);
+	aud.phase = p1 - floor(p1);
+	return v / f * 1e9; /* ns-weighted level */
+}
+
+static void apply_event(const SpkEvent *e)
+{
+	/* writing the count or raising the gate restarts channel 2 with its
+	 * output high, so every tone starts the same way */
+	if (e->on)
+		aud.phase = 0.0;
+	aud.reload = e->reload;
+	aud.on = e->on;
+}
 
 void speaker_render(int16_t *out, int frames, int rate)
 {
-	double dt = 1e9 / rate;
-	uint64_t now = time_ns();
-	uint64_t target = now > LATENCY_NS ? now - LATENCY_NS : 0;
-	uint64_t span = (uint64_t)(dt * frames);
+	double dt = 1e9 / rate, target, err, speed, gnow = 0;
+	unsigned tail = spk_tail;
 	int i;
 
-	/* If the callback fell behind, play queued edges from their own
-	 * timestamps instead of applying them all to one sample. Jump the
-	 * clock only across silence. */
-	{
-		unsigned head = __atomic_load_n(&spk_head, __ATOMIC_ACQUIRE);
-		if (spk_tail != head) {
-			uint64_t ft = spk_q[spk_tail].t;
-			if (ft + 1000000ull < aud.t || aud.t + span < ft)
-				aud.t = ft;
-		} else if (aud.t + span + 200000000ull < target || aud.t > target + 200000000ull) {
-			aud.t = target > span ? target - span : 0;
-		}
-	}
-	for (i = 0; i < frames; i++) {
-		double s = 0, f;
-		unsigned tail = spk_tail;
-		int ate = 0;
-		while (tail != __atomic_load_n(&spk_head, __ATOMIC_ACQUIRE) && spk_q[tail].t <= aud.t) {
-			aud.reload = spk_q[tail].reload;
-			aud.on = spk_q[tail].on;
+	target = (double)game_clock_audio() - LATENCY_NS;
+	err = target - aud.t;
+	if (err > RESYNC_NS || err < -RESYNC_NS) {
+		/* far off (start, or a long stall): jump, keeping the state */
+		while (tail != __atomic_load_n(&spk_head, __ATOMIC_ACQUIRE) && (double)spk_q[tail].t <= target) {
+			apply_event(&spk_q[tail]);
 			tail = (tail + 1) % SPK_Q;
-			ate++;
 		}
-		if (ate > 1)
-			spk_collapsed++;
-		spk_tail = tail;
-		if (aud.on) {
-			f = PIT_HZ / (aud.reload ? aud.reload : 65536);
-			if (f < 18000) {
-				aud.phase += f / rate;
-				aud.phase -= floor(aud.phase);
-				s = aud.phase < 0.5 ? 1.0 : -1.0;
+		aud.t = target;
+		err = 0;
+	}
+	/* lean towards the game clock; hold when about to pass it */
+	speed = 1.0 + err / LEAN_NS;
+	if (speed > 1.0 + LEAN)
+		speed = 1.0 + LEAN;
+	if (speed < 1.0 - LEAN)
+		speed = 1.0 - LEAN;
+	for (i = 0; i < frames; i++) {
+		double s = 0, t1, cur = aud.t;
+		int ate = 0;
+		if ((i & 31) == 0)
+			gnow = (double)game_clock_audio();
+		if (aud.t + HOLD_NS >= gnow) {
+			/* the game stalled: keep sounding what it last set */
+			s = segment(dt);
+		} else {
+			t1 = aud.t + dt * speed;
+			while (tail != __atomic_load_n(&spk_head, __ATOMIC_ACQUIRE) && (double)spk_q[tail].t <= t1) {
+				double et = (double)spk_q[tail].t;
+				if (et > cur) {
+					s += segment((et - cur) / speed);
+					cur = et;
+				}
+				apply_event(&spk_q[tail]);
+				tail = (tail + 1) % SPK_Q;
+				ate++;
 			}
+			if (ate > 1)
+				spk_collapsed++;
+			s += segment((t1 - cur) / speed);
+			aud.t = t1;
 		}
+		s /= dt;
 		/* the speaker cone is no brick wall: soften the edges a little */
 		aud.lp += (s - aud.lp) * 0.45;
 		{
@@ -211,8 +341,8 @@ void speaker_render(int16_t *out, int frames, int rate)
 			if ((uint32_t)(v < 0 ? -v : v) > spk_peak)
 				spk_peak = (uint32_t)(v < 0 ? -v : v);
 		}
-		aud.t += (uint64_t)dt;
 	}
+	spk_tail = tail;
 	spk_wav_write(out, frames);
 }
 

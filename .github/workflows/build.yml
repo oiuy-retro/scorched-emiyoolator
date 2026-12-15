@@ -1,0 +1,36 @@
+# Compile check for Windows and Linux. The game itself is never in this
+# repository, so this builds the runtime with the interpreter only (no
+# recompiled game code) and a blank font file; it is not a playable build.
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          install: make python mingw-w64-x86_64-gcc mingw-w64-x86_64-SDL2
+      - name: blank fonts (the real ones come from DOSBox)
+        run: mkdir -p build && head -c 9728 /dev/zero > build/fonts.bin
+      - name: interpreter build (scorch-interp.exe)
+        run: >
+          make interp
+          HOST_LIBS="$(sdl2-config --libs) -lm -lpthread -lwinmm -lshell32 -mwindows"
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libsdl2-dev
+      - run: mkdir -p build && head -c 9728 /dev/zero > build/fonts.bin
+      - run: make interp

@@ -8,7 +8,9 @@
  *     --args "..."     DOS command line (e.g. a config file name)
  *     --headless       no window (tests); implies --virtual
  *     --virtual        deterministic virtual time (25 MIPS) instead of the clock
- *     --mips N         virtual CPU speed
+ *     --mips N         virtual CPU speed (with --pace: the real-time speed)
+ *     --pace           real time on the game's own clock at --mips N (default 20;
+ *                      always on in the Windows build)
  *     --ms N           stop after N ms of emulated time
  *     --script FILE    timed input (see script.c)
  *     --shot-at MS:FILE  screenshot at a time (repeatable)
@@ -224,6 +226,7 @@ void machine_exit(int code)
 	if (mcfg.realtime && time_us() > 0) {
 		extern uint64_t slept_us, sleeps, sleep_max_us;
 		double secs = time_us() / 1e6, busy = secs - slept_us / 1e6;
+		extern uint64_t pace_lost_ns;
 		extern uint64_t irq0_count, pit_dropped, spk_drops, spk_queued, spk_samples, spk_audible, spk_loud;
 		extern uint64_t spk_edge_first, spk_edge_last, spk_w61, spk_w42, spk_w43;
 		extern uint32_t spk_peak, spk_collapsed;
@@ -236,10 +239,10 @@ void machine_exit(int code)
 		    (unsigned long long)sleep_max_us, irq0_count / secs, (unsigned long long)pit_dropped,
 		    (unsigned long long)spk_queued, (unsigned long long)spk_drops,
 		    (unsigned long long)spk_audible, (unsigned long long)spk_samples);
-		LOG("speaker peak %u loud %llu span %.0f ms reload %u..%u collapsed %u",
+		LOG("speaker peak %u loud %llu span %.0f ms reload %u..%u collapsed %u, pace let go %.0f ms",
 		    spk_peak, (unsigned long long)spk_loud,
 		    spk_edge_last > spk_edge_first ? (spk_edge_last - spk_edge_first) / 1e6 : 0.0,
-		    spk_reload_min, spk_reload_max, spk_collapsed);
+		    spk_reload_min, spk_reload_max, spk_collapsed, pace_lost_ns / 1e6);
 		LOG("speaker ports 61=%llu 42=%llu 43=%llu last61=%02x ch2mode=%u",
 		    (unsigned long long)spk_w61, (unsigned long long)spk_w42, (unsigned long long)spk_w43,
 		    spk_port61_last, spk_ch2_mode);
@@ -333,7 +336,7 @@ static int exe_dir_game(char *dir_out, size_t dir_n)
 int main(int argc, char **argv)
 {
 	const char *dir = ".", *exe = NULL, *script = NULL;
-	int i, dir_set = 0, mips_set = 0;
+	int i, dir_set = 0, mips_set = 0, pace_set = 0;
 #ifdef _WIN32
 	static char auto_dir[1024];
 #endif
@@ -374,6 +377,8 @@ int main(int argc, char **argv)
 			i++;
 		} else if (!strcmp(a, "--realtime")) {
 			mcfg.realtime = 2; /* even when headless */
+		} else if (!strcmp(a, "--pace")) {
+			pace_set = 1;
 		} else if (!strcmp(a, "--fps") && v) {
 			mcfg.fps = atoi(v);
 			i++;
@@ -423,6 +428,12 @@ int main(int argc, char **argv)
 	if (!pad_mode)
 		mouse_use_os_cursor(1);
 #endif
+	/* --pace: real time on the game's own clock at --mips (the Windows default) */
+	if (pace_set && mcfg.realtime) {
+		mcfg.cpu_pace = 1;
+		if (!mips_set)
+			mcfg.mips = 20.0;
+	}
 	mcfg.game_dir = dir;
 #ifdef PLATFORM_MIYOO
 	if (!mcfg.fps)

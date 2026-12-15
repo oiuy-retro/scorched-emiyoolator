@@ -114,6 +114,11 @@ void pit_init(void);
 uint64_t pit_next_irq_us(void);
 void pit_update(uint64_t now);
 void pit_update_slept(uint64_t now);
+void pit_tick_taken(void);
+void pit_clock_now(void);               /* paced real time: tell the audio thread the game's clock */
+uint64_t wall_ns(void);                 /* the host's clock, even when the game runs on its own */
+extern int time_paced;                  /* real time, but the game runs on its own clock (paced) */
+uint64_t vga_retrace_at_or_after_us(uint64_t t_us);
 void speaker_render(int16_t *out, int frames, int rate);
 
 void kbd_init(void);

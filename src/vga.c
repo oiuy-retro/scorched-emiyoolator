@@ -267,6 +267,18 @@ static uint32_t frame_period_ns(void)
 	return 14268607u;
 }
 
+/* the first moment at or after t (game clock, us) when a vertical retrace begins */
+uint64_t vga_retrace_at_or_after_us(uint64_t t_us)
+{
+	uint64_t t = t_us * 1000, period = frame_period_ns();
+	uint64_t vr_start = period - period / 12;
+	uint64_t r = t - t % period + vr_start;
+
+	if (r < t)
+		r += period;
+	return (r + 999) / 1000;
+}
+
 /*
  * In play the game spends about 90% of every frame in a tight loop on 3DAh,
  * waiting for the vertical retrace. Sleep through most of that wait, never so
