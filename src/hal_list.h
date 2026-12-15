@@ -30,3 +30,7 @@ HAL(getpixel_x, 0x4925, 0x0145, 0x01b7, "8b da 8b ca 8b 16 64 b9 f7 e2 d1 eb d1 
 HAL(getpixel_v, 0x4925, 0x0182, 0x01b7, "8b da 8b 16 64 b9 f7 e2 03 d8 12 16 f0 9f ff 1e")
 HAL(rect_x, 0x4a7d, 0x022c, 0x04a5, "8b c6 8b df f7 26 64 b9 d1 eb d1 eb 03 d8 53 ba")
 HAL(rect_v, 0x4a7d, 0x029a, 0x04a5, "8b c6 8b df 8b 16 64 b9 f7 e2 03 f8 12 16 f0 9f")
+/* line from the current position to (x, y): the drawing loops, entered with
+ * ax = the upper end's y and si = the rows between the ends */
+HAL(line_x, 0x4770, 0x0d7e, 0x1491, "f7 26 64 b9 8b 3e fe 99 8b cf d1 ef d1 ef 03 f8")
+HAL(line_v, 0x4770, 0x0f38, 0x1491, "8b 3e 64 b9 f7 e7 8b f8 a1 fe 99 03 f8 12 16 f0")

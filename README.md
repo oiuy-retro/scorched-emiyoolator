@@ -124,6 +124,19 @@ Script lines are `<ms> key <name> [down|up]`, `type <text>`, `mouse <x> <y>`,
 `SCORCH_SLEEPQ=6000` makes real-time sleeps as coarse as the Mini's (a 0.2 ms sleep takes
 about 9 ms there), to check that nothing timed depends on short sleeps.
 
+### Native routines
+
+With `--native` the game's sound, timer, palette and drawing routines (PC speaker tone,
+delay, palette reads and writes, pixel, pixel read, box fill and line) run as C code that
+works on the picture and the speaker directly, instead of the translated code driving the
+simulated ports, planes and banks one access at a time. The game's own logic is untouched.
+It is on by default when the game runs in real time on its own clock (the Windows build, or
+`--pace`) and off otherwise, so the Miyoo build and the test runs are unchanged; `--no-native` (or
+`SCORCH_NATIVE=0`) turns it off. A routine that meets a case it does not cover leaves it to
+the original code. `SCORCH_NATIVE_CHECK=N` runs every Nth call both ways and logs any
+difference in registers, memory or picture state (`SCORCH_NATIVE_CHECK_ONLY=line` limits it
+to routines whose name contains the text); the counts are in the log at exit.
+
 ## Windows
 
 Build `scorch.exe` as a Windows GUI program (no console). Put it next to a `game` folder that holds `SCORCH.EXE`, `SCORCH.CFG` and the `.MTN` files, then double-click the exe. The window uses the Windows cursor; the game's own arrow is not drawn. A 360x480 picture fills the 4:3 window, because those pixels are wide on a CRT. Alt+Enter toggles fullscreen. The CPU is capped around 20 MIPS so the game and the PC speaker stay at a 1995 pace. `--mips N` changes that cap (`0` leaves it uncapped). `--dir` still selects another game folder.

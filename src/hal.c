@@ -36,6 +36,7 @@ static uint64_t hal_runs[HAL_COUNT], hal_fallbacks[HAL_COUNT];
 /* checking mode (SCORCH_NATIVE_CHECK=N) */
 int hal_checking;
 static int check_every, check_id = -1;
+static const char *check_only; /* SCORCH_NATIVE_CHECK_ONLY: names containing this */
 static uint64_t check_n[HAL_COUNT], check_runs[HAL_COUNT], check_bad[HAL_COUNT];
 
 
@@ -90,6 +91,7 @@ void hal_init(int on)
 	bank_fn_ok = sig_matches(0x4b31, 0x10be, BANK_SIG);
 	if (getenv("SCORCH_NATIVE_CHECK"))
 		check_every = atoi(getenv("SCORCH_NATIVE_CHECK"));
+	check_only = getenv("SCORCH_NATIVE_CHECK_ONLY");
 	hal_on = on && n > 0;
 	LOG("native routines: %s (%d of %d usable)", hal_on ? "on" : "off", n, HAL_COUNT);
 }
@@ -179,7 +181,7 @@ void hal_check_done(int id)
 	for (i = 0; i < MEM_SIZE; i++)
 		if (mem[i] != mem_b[i]) {
 			if (check_bad[id] < 20)
-				LOG("native check %s: memory %05zx is %02x, native left %02x", hal_tab[id].name, i,
+				LOG("native check %s: memory %05lx is %02x, native left %02x", hal_tab[id].name, (unsigned long)i,
 				    mem[i], mem_b[i]);
 			bad = 1;
 			break;
@@ -187,8 +189,8 @@ void hal_check_done(int id)
 	for (i = 0; i < vn; i++)
 		if (vs[i] != vga_b[i]) {
 			if (check_bad[id] < 20)
-				LOG("native check %s: picture state byte %zu is %02x, native left %02x", hal_tab[id].name,
-				    i, vs[i], vga_b[i]);
+				LOG("native check %s: picture state byte %lu is %02x, native left %02x", hal_tab[id].name,
+				    (unsigned long)i, vs[i], vga_b[i]);
 			bad = 1;
 			break;
 		}
@@ -200,7 +202,8 @@ int hal_run(int id)
 {
 	if (!hal_ok[id])
 		return 0;
-	if (unlikely(check_every) && hal_tab[id].resume && !hal_checking && ++check_n[id] % check_every == 0) {
+	if (unlikely(check_every) && hal_tab[id].resume && !hal_checking &&
+	    (!check_only || strstr(hal_tab[id].name, check_only)) && ++check_n[id] % check_every == 0) {
 		check_start(id);
 		return 0;
 	}
@@ -652,4 +655,275 @@ static int hal_rect_v(void)
 	rDX = width;
 	cpu.icount += 25 + (uint64_t)rows * 13;
 	return DONE(rect_v);
+}
+
+/* Fastgraph's line: the two ends are sorted so the line runs downwards, from
+ * ([99fe], ax) to ([bp+6], ax + si). The loops below follow the original's
+ * step by step (Bresenham, stepping across when the error term is not
+ * negative), so the same pixels are drawn and the registers end the same. */
+#define FG_X0 0x99fe
+#define FG_PLANES 0xbb20 /* Mode X: map mask for each set of planes */
+
+static int hal_line_x(void)
+{
+	uint8_t *v = modex();
+	uint16_t pitch = DS16(FG_PITCH), x0 = DS16(FG_X0), x1, bx, cx, si = rSI, di, bp = rBP;
+	uint8_t color = DS8(FG_COLORW), ah, al, mask = 0;
+	uint32_t writes = 0;
+	uint64_t steps = 0;
+	int left;
+	RUN(line_x);
+	if (!v)
+		return DECLINE(line_x);
+	x1 = BP16(6);
+	/* out 3c5 with the map mask for planes m, then stosb with the colour */
+#define LX_MASK(m) (mask = DS8((uint16_t)(FG_PLANES + ((m) & 0xF))))
+#define LX_PUT()                                                \
+	do {                                                    \
+		for (int p_ = 0; p_ < 4; p_++)                  \
+			if (mask & (1 << p_))                   \
+				PLANE(v, di, p_) = color;       \
+		writes++;                                       \
+	} while (0)
+#define LX_WRITE(m) do { LX_MASK(m); LX_PUT(); } while (0)
+	di = (uint16_t)((x0 >> 2) + (uint16_t)(rAX * pitch));
+	ah = (uint8_t)(0x88 >> (x0 & 3));
+	bx = (uint16_t)(x1 - x0);
+	left = (int16_t)bx < 0;
+	if (left)
+		bx = (uint16_t)-bx;
+	/* the plane bit moves to the next (or previous) one, and to the next
+	 * byte when it wraps; returns that carry */
+#define LX_STEP() (left ? (ah = (uint8_t)(ah << 1 | ah >> 7), ah & 1) : (ah = (uint8_t)(ah >> 1 | ah << 7), ah >> 7))
+	if (bx >= si) {
+		/* mostly across: gather the planes of one byte, write them once */
+		al = ah;
+		cx = bx;
+		if (cx) {
+			si = (uint16_t)(si << 1);
+			bp = (uint16_t)(si - bx);
+			bx = (uint16_t)(bx << 1);
+			si = (uint16_t)(si - bx);
+			bx = (uint16_t)(bx + si);
+			do {
+				steps++;
+				if ((int16_t)bp >= 0) {
+					LX_WRITE(al);
+					di = (uint16_t)(di + pitch);
+					bp = (uint16_t)(bp + si);
+					if (LX_STEP())
+						di = (uint16_t)(left ? di - 1 : di + 1);
+					al = ah;
+				} else {
+					bp = (uint16_t)(bp + bx);
+					if (LX_STEP()) {
+						LX_WRITE(al);
+						di = (uint16_t)(left ? di - 1 : di + 1);
+						al = 0;
+					}
+					al |= ah;
+				}
+			} while (--cx);
+		}
+		al &= 0xF;
+		bx = al;
+		LX_WRITE(al);
+		di++;
+		al = color;
+	} else {
+		/* mostly down: one pixel per row */
+		LX_WRITE(ah);
+		cx = si;
+		if (cx) {
+			bx = (uint16_t)(bx << 1);
+			bp = (uint16_t)(bx - si);
+			si = (uint16_t)(si << 1);
+			bx = (uint16_t)(bx - si);
+			si = (uint16_t)(si + bx);
+			do {
+				steps++;
+				if ((int16_t)bp < 0) {
+					bp = (uint16_t)(bp + si);
+				} else {
+					if (LX_STEP())
+						di = (uint16_t)(left ? di - 1 : di + 1);
+					LX_MASK(ah);
+					bp = (uint16_t)(bp + bx);
+				}
+				di = (uint16_t)(di + pitch);
+				LX_PUT();
+			} while (--cx);
+		}
+		al = color;
+	}
+#undef LX_MASK
+#undef LX_PUT
+#undef LX_WRITE
+#undef LX_STEP
+	vga_native_seq(2, mask);
+	vga_native_drawn(writes);
+	rAH = ah;
+	rAL = al;
+	rBX = bx;
+	rCX = 0;
+	rDX = 0x3C5;
+	rSI = si;
+	rDI = di;
+	rBP = bp;
+	cpu.icount += 20 + steps * 14;
+	return DONE(line_x);
+}
+
+#define FG_LBANK 0xbb31 /* VESA: the line's current bank */
+
+static int hal_line_v(void)
+{
+	uint8_t *v = vesa();
+	uint16_t pitch = DS16(FG_PITCH), x0 = DS16(FG_X0), bx, cx, si = rSI, di, bp = rBP;
+	uint8_t color = DS8(FG_COLORW), ah;
+	uint32_t p, writes = 0, lb = LIN(sDS, FG_LBANK);
+	uint64_t steps = 0;
+	int c;
+	RUN(line_v);
+	if (!v || !bank_fn(FG_WBANK))
+		return DECLINE(line_v);
+	p = (uint32_t)rAX * pitch;
+	di = (uint16_t)((uint16_t)p + x0);
+	c = (uint32_t)(uint16_t)p + x0 > 0xFFFF;
+	wr8(lb, (uint8_t)((p >> 16) + DS8(FG_BANK0) + c));
+	vesa_bank(rd8(lb));
+	ah = rAH; /* what the bank switch left */
+	/* stosb, and the bank moving on or back while the line runs */
+#define LV_PUT() (v[vesa_addr(di)] = color, writes++)
+#define LV_NEXT() (wr8(lb, (uint8_t)(rd8(lb) + 1)), vesa_bank(rd8(lb)))
+#define LV_PREV() (wr8(lb, (uint8_t)(rd8(lb) - 1)), vesa_bank(rd8(lb)))
+#define ADD_DI(n) (c = (uint32_t)di + (n) > 0xFFFF, di = (uint16_t)(di + (n)), c)
+	bx = (uint16_t)(BP16(6) - x0);
+	if ((int16_t)bx >= 0) {
+		if (bx >= si) {
+			/* down and right, mostly across */
+			cx = bx;
+			if (cx) {
+				si = (uint16_t)(si << 1);
+				bp = (uint16_t)(si - bx);
+				bx = (uint16_t)(bx << 1);
+				si = (uint16_t)(si - bx);
+				bx = (uint16_t)(bx + si);
+				do {
+					steps++;
+					if ((int16_t)bp >= 0) {
+						LV_PUT();
+						if (ADD_DI(pitch))
+							LV_NEXT();
+						bp = (uint16_t)(bp + si);
+					} else {
+						bp = (uint16_t)(bp + bx);
+						LV_PUT();
+					}
+					if (!++di)
+						LV_NEXT();
+				} while (--cx);
+			}
+			LV_PUT();
+			di++;
+		} else {
+			/* down and right, mostly down */
+			LV_PUT();
+			cx = si;
+			if (cx) {
+				bx = (uint16_t)(bx << 1);
+				bp = (uint16_t)(bx - si);
+				si = (uint16_t)(si << 1);
+				bx = (uint16_t)(bx - si);
+				si = (uint16_t)(si + bx);
+				do {
+					steps++;
+					if ((int16_t)bp < 0) {
+						bp = (uint16_t)(bp + si);
+						if (ADD_DI(pitch))
+							LV_NEXT();
+					} else if (!++di) {
+						LV_NEXT();
+						bp = (uint16_t)(bp + bx);
+						di = (uint16_t)(di + pitch);
+					} else {
+						bp = (uint16_t)(bp + bx);
+						if (ADD_DI(pitch))
+							LV_NEXT();
+					}
+					LV_PUT();
+				} while (--cx);
+			}
+		}
+	} else {
+		bx = (uint16_t)-bx;
+		if (bx >= si) {
+			/* down and left, mostly across */
+			cx = bx;
+			if (cx) {
+				si = (uint16_t)(si << 1);
+				bp = (uint16_t)(si - bx);
+				bx = (uint16_t)(bx << 1);
+				si = (uint16_t)(si - bx);
+				bx = (uint16_t)(bx + si);
+				do {
+					steps++;
+					if ((int16_t)bp >= 0) {
+						LV_PUT();
+						if (ADD_DI(pitch))
+							LV_NEXT();
+						bp = (uint16_t)(bp + si);
+					} else {
+						bp = (uint16_t)(bp + bx);
+						LV_PUT();
+					}
+					if (!di--)
+						LV_PREV();
+				} while (--cx);
+			}
+			LV_PUT();
+			di++;
+		} else {
+			/* down and left, mostly down */
+			LV_PUT();
+			cx = si;
+			if (cx) {
+				bx = (uint16_t)(bx << 1);
+				bp = (uint16_t)(bx - si);
+				si = (uint16_t)(si << 1);
+				bx = (uint16_t)(bx - si);
+				si = (uint16_t)(si + bx);
+				do {
+					steps++;
+					if ((int16_t)bp < 0) {
+						bp = (uint16_t)(bp + si);
+						if (ADD_DI(pitch))
+							LV_NEXT();
+					} else {
+						if (!di--)
+							LV_PREV();
+						bp = (uint16_t)(bp + bx);
+						if (ADD_DI(pitch))
+							LV_NEXT();
+					}
+					LV_PUT();
+				} while (--cx);
+			}
+		}
+	}
+#undef LV_PUT
+#undef LV_NEXT
+#undef LV_PREV
+#undef ADD_DI
+	vga_native_drawn(writes);
+	rAH = ah;
+	rAL = color;
+	rBX = bx;
+	rCX = 0;
+	rDX = pitch;
+	rSI = si;
+	rDI = di;
+	rBP = bp;
+	cpu.icount += 22 + steps * 9;
+	return DONE(line_v);
 }
