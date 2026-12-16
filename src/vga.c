@@ -1173,8 +1173,7 @@ void vga_snapshot(Picture *p)
 /* scales a picture onto dst (w x h); touches no emulation state */
 void vga_render_picture(const Picture *p, uint32_t *dst, int w, int h, int pitch)
 {
-	static int xmap[2048];
-	static int xmap_sw, xmap_dw;
+	int xmap[2048]; /* not static: the display thread and a screenshot may render at once */
 	int sw = p->sw, sh = p->sh, ox, oy, dw, dh, x, y;
 	const uint32_t *pal = p->pal;
 	const uint8_t *pic_ = p->pic;
@@ -1206,12 +1205,8 @@ void vga_render_picture(const Picture *p, uint32_t *dst, int w, int h, int pitch
 		}
 		return;
 	}
-	if (xmap_sw != sw || xmap_dw != dw) {
-		for (x = 0; x < dw && x < 2048; x++)
-			xmap[x] = x * sw / dw;
-		xmap_sw = sw;
-		xmap_dw = dw;
-	}
+	for (x = 0; x < dw && x < 2048; x++)
+		xmap[x] = x * sw / dw;
 	for (y = 0; y < dh; y++) {
 		const uint8_t *s = pic_ + (size_t)(y * sh / dh) * sw;
 		uint32_t *d = dst + (size_t)(oy + y) * pitch;

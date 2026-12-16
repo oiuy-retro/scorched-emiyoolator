@@ -5,19 +5,25 @@
 #   make miyoo           ARM build for the Miyoo Mini (run inside the toolchain
 #                        container, or use scripts/build-miyoo.sh): build/miyoo/scorch
 #   make recompile       regenerate build/gen/*.c from $(EXE)
+#   make GAME=folder     desktop build with the game folder's files built in, so
+#                        the program runs on its own (see scripts/build-windows.sh
+#                        for one self-contained scorch.exe)
 #
 # The game's code is translated from the user's own SCORCH.EXE at build time;
 # nothing derived from it is part of the sources.
 
 EXE ?= Original_EXE/SCORCH.EXE
 
-RUNTIME := machine interp decode ops fpu dos bios vga pit kbd mouse ui script main hwmap hal
+RUNTIME := machine interp decode ops fpu dos bios vga pit kbd mouse ui script main hwmap hal settings gamemenu \
+	embedded
 GEN_FONT := build/gen/vgafont.c
 
 CFLAGS_COMMON := -std=gnu99 -O2 -g -Wall -Wextra -Wno-unused-parameter -fno-strict-aliasing \
 	-D_FILE_OFFSET_BITS=64 -Isrc
 
 HOST_CC ?= cc
+# compiler for the build's own tools (the recompiler, the file embedder)
+BUILD_CC ?= cc
 HOST_CFLAGS = $(CFLAGS_COMMON) $(shell sdl2-config --cflags)
 HOST_LIBS = $(shell sdl2-config --libs) -lm -lpthread
 
@@ -26,8 +32,17 @@ MIYOO_CFLAGS := $(CFLAGS_COMMON) -mcpu=cortex-a7 -mfpu=neon-vfpv4 -mfloat-abi=ha
 	-DPLATFORM_MIYOO
 MIYOO_LIBS := -lm -ldl -lpthread
 
-HOST_RT := $(patsubst %,build/host/%.o,$(RUNTIME)) build/host/vgafont.o build/host/platform_sdl.o
-MIYOO_RT := $(patsubst %,build/miyoo/%.o,$(RUNTIME)) build/miyoo/vgafont.o build/miyoo/platform_miyoo.o
+# the game files built into the desktop program (GAME=folder), or none
+GAME ?=
+ifneq ($(GAME),)
+HOST_DATA := build/host/gamedata.o
+else
+HOST_DATA := build/host/embedded_none.o
+endif
+
+HOST_RT := $(patsubst %,build/host/%.o,$(RUNTIME)) build/host/vgafont.o build/host/platform_sdl.o $(HOST_DATA)
+MIYOO_RT := $(patsubst %,build/miyoo/%.o,$(RUNTIME)) build/miyoo/vgafont.o build/miyoo/platform_miyoo.o \
+	build/miyoo/embedded_none.o
 
 # generated game code (one file per x86 code segment) and its index
 # (plain C from tools/recomp.c; -g0 keeps the build quick)
@@ -81,6 +96,16 @@ build/miyoo/gen/%.o: build/gen/%.c src/cpu.h src/ops.h src/insn.h src/gen.h
 	@mkdir -p $(dir $@)
 	$(MIYOO_CC) $(MIYOO_CFLAGS) $(GEN_OPT) -c -o $@ $<
 
+# the user's game files, from their folder (never part of the sources)
+build/gen/gamedata.c: $(wildcard $(GAME)/*) tools/embed.c
+	@mkdir -p build/tools build/gen
+	$(BUILD_CC) -O2 -o build/tools/embed tools/embed.c
+	build/tools/embed $@ "$(GAME)"
+
+build/host/gamedata.o: build/gen/gamedata.c src/embedded.h
+	@mkdir -p $(dir $@)
+	$(HOST_CC) $(HOST_CFLAGS) -O0 -g0 -c -o $@ $<
+
 $(GEN_FONT): build/fonts.bin scripts/bin2c.py
 	@mkdir -p $(dir $@)
 	python3 -I scripts/bin2c.py $< $@
@@ -91,7 +116,7 @@ build/fonts.bin:
 # the recompiler is a host tool sharing the decoder
 build/tools/recomp: tools/recomp.c src/decode.c src/insn.h src/cpu.h src/hal_list.h
 	@mkdir -p $(dir $@)
-	$(HOST_CC) $(CFLAGS_COMMON) -o $@ tools/recomp.c src/decode.c
+	$(BUILD_CC) $(CFLAGS_COMMON) -o $@ tools/recomp.c src/decode.c
 
 # regenerate when the exe, the entry list or the recompiler changed
 build/gen/index.c: $(EXE) $(wildcard tools/entries.txt) tools/recomp.c src/decode.c src/insn.h src/hal_list.h

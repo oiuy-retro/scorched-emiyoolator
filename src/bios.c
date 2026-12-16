@@ -9,6 +9,7 @@
  * into the program (INT 8 -> INT 1Ch) and the VESA window function.
  */
 #include "machine.h"
+#include "gamemenu.h"
 #include "ops.h"
 
 #include <stdlib.h>
@@ -350,6 +351,11 @@ void bios_dispatch(void)
 		return;
 	case MOUSE_CB_RET:
 		mouse_event_return();
+		return;
+	case DISPLAY_CB: /* the game's dialog toolkit calls handler(dialog, item) */
+		gamemenu_display();
+		rAX = 0;
+		retf();
 		return;
 	default:
 		LOG("bios: unknown entry F000:%04x", ip);

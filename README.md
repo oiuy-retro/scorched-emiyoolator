@@ -144,7 +144,35 @@ checked original runs with interrupts held.
 
 ## Windows
 
-Build `scorch.exe` as a Windows GUI program (no console). Put it next to a `game` folder that holds `SCORCH.EXE`, `SCORCH.CFG` and the `.MTN` files, then double-click the exe. The window uses the Windows cursor; the game's own arrow is not drawn. A 360x480 picture fills the 4:3 window, because those pixels are wide on a CRT. Alt+Enter toggles fullscreen. The CPU is capped around 20 MIPS so the game and the PC speaker stay at a 1995 pace. `--mips N` changes that cap (`0` leaves it uncapped). `--dir` still selects another game folder.
+Build `scorch.exe` as a Windows GUI program (no console). Put it next to a `game` folder that holds `SCORCH.EXE`, `SCORCH.CFG` and the `.MTN` files, then double-click the exe. The window uses the Windows cursor; the game's own arrow is not drawn. A 360x480 picture fills the 4:3 window, because those pixels are wide on a CRT. Alt+Enter toggles fullscreen (see Display settings below). The CPU is capped around 20 MIPS so the game and the PC speaker stay at a 1995 pace. `--mips N` changes that cap (`0` leaves it uncapped). `--dir` still selects another game folder.
+
+### One self-contained scorch.exe
+
+`scripts/build-windows.sh [GAME_FOLDER]`, run in an MSYS2 MINGW64 shell (packages `make python mingw-w64-x86_64-gcc mingw-w64-x86_64-SDL2`), builds `dist/scorch.exe` with everything inside: the recompiled game, SDL2 (linked statically, so no `SDL2.dll`), the VGA fonts and your game files. It needs only Windows' own DLLs, and the script checks that. On its first start it writes the game files to `%APPDATA%\Scorched eMiYoolator`, because the game writes its own settings (`SCORCH.CFG`) and saves next to its files; the display settings (`scorch-display.ini`) go there too. Later starts reuse that folder, keep the game's settings and saves, and only replace `SCORCH.EXE` if it differs. A `game` folder or a `SCORCH.EXE` next to the program still takes precedence, as before. The same works on Linux with `make GAME=folder` (the files go to `~/.local/share/scorched-emiyoolator`).
+
+The exe holds your copy of the game, so it is yours alone: do not share it. The repository's automatic builds never contain the game; they only check that the static link and the file embedding work.
+
+### Display settings
+
+On Windows and Linux desktops the window is drawn by its own thread, so how often the screen is redrawn does not depend on the game. The settings are in the game's own menu: **Hardware**, then **Display...** (or press Y in the Hardware dialog). That dialog is made with the game's own dialog code, so it works like the game's other options; changes take effect when it closes and are saved in `scorch-display.ini` next to `scorch.exe` (in the game folder on Linux, in the AppData folder for the self-contained exe). Ctrl+F12 opens the same settings as an overlay at any time, also during a round (Up/Down pick, Left/Right change, Esc close). F12 alone goes to the game again. The same names work on the command line, for example `--vsync on --max-fps 144`, and `--settings FILE` picks another file. Command line values are not saved.
+
+| Setting | Values | What it changes |
+|---|---|---|
+| `display` | `windowed`, `borderless`, `fullscreen` | Window, borderless window covering the screen, or exclusive fullscreen. Alt+Enter switches between windowed and the last fullscreen kind. |
+| `window_size` | `WxH` | Window size. The menu offers the usual 4:3 sizes and every resolution your screen reports, as long as it fits on the screen. Dragging the window edge also changes it. |
+| `fullscreen_mode` | `desktop` or `WxH[@Hz]` | Screen resolution and refresh rate used by exclusive fullscreen. The menu lists every mode the screen reports. |
+| `vsync` | `on`, `off` (default) | Wait for the monitor's refresh before showing a frame (no tearing). |
+| `max_fps` | `0` (no limit, default) or a number | Frame rate limit. With vsync off and no limit, frames are shown as fast as the computer can. |
+| `inbetween_frames` | `on`, `off` (default) | Also show the game's drawing between the original screen refreshes. See below. |
+| `scaling` | `fit`, `integer`, `stretch` | Fill the window keeping the shape, use whole-number sizes only, or fill it completely. |
+| `aspect` | `4:3`, `square` | Show the picture with the 4:3 shape of a CRT, or with square pixels. |
+| `filter` | `sharp`, `smooth`, `blocky` | Crisp pixels with smooth edges, soft blending, or hard pixel blocks. |
+| `show_fps` | `on`, `off` | Shows frames a second and new game pictures a second in the top left corner. |
+| `monitor` | number | Which monitor to use, counting from 0. |
+
+The frame rate is unlocked by default: vsync off and no limit. What these settings cannot change: the game finishes its own pictures at the pace it always did, one per screen refresh of the original PC (60 a second in the 480-line and SVGA modes, 70 in the 400-line modes). A higher frame rate shows the newest picture more often, which lowers delay and smooths the mouse arrow. Real in-between frames (interpolation) are not possible, because the game draws pixels straight into video memory and keeps no positions to blend between. What is possible is `inbetween_frames`: the window also takes the game's picture every millisecond between refreshes, so explosions, falling dirt and the landscape being drawn show more of their steps (in a test the game's new pictures went from 6 to about 90 a second over a round start). The catch is that some of those pictures are half drawn, so this is off by default.
+
+The game's own picture size (its detail) is set in the game's Hardware menu, Graphics Mode, then save and restart; options there run from 320x200 up to 1024x768, and 800x600 and 1024x768 are shown at full detail. The game's graphics library stops at 1024x768, so higher game resolutions are not possible; the window and fullscreen resolutions above can be anything the screen supports, and the picture is scaled to them. The Miyoo build is unchanged.
 
 ## License
 

@@ -26,6 +26,17 @@ jobs:
         run: >
           make interp
           HOST_LIBS="$(sdl2-config --libs) -lm -lpthread -lwinmm -lshell32 -mwindows"
+      - name: self-contained exe (SDL2 linked in; no game files here)
+        run: |
+          rm -f build/host/scorch-interp.exe
+          make interp HOST_LIBS="-static $(sdl2-config --static-libs) -lm -lpthread -lwinmm -lshell32 -mwindows"
+          objdump -p build/host/scorch-interp.exe | grep "DLL Name"
+          ! objdump -p build/host/scorch-interp.exe | grep -i "DLL Name: .*\(SDL2\|libgcc\|libwinpthread\|libstdc\)"
+      - name: game files built in (a stand-in folder, not the game)
+        run: |
+          mkdir -p /tmp/fake && head -c 64 /dev/zero > /tmp/fake/SCORCH.EXE && echo data > /tmp/fake/TEST.MTN
+          make build/host/gamedata.o GAME=/tmp/fake
+          grep -c '"TEST.MTN"' build/gen/gamedata.c
 
   linux:
     runs-on: ubuntu-latest
@@ -34,3 +45,8 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y libsdl2-dev
       - run: mkdir -p build && head -c 9728 /dev/zero > build/fonts.bin
       - run: make interp
+      - name: game files built in (a stand-in folder, not the game)
+        run: |
+          mkdir -p /tmp/fake && head -c 64 /dev/zero > /tmp/fake/SCORCH.EXE && echo data > /tmp/fake/TEST.MTN
+          make build/host/gamedata.o GAME=/tmp/fake
+          grep -c '"TEST.MTN"' build/gen/gamedata.c

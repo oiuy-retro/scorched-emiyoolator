@@ -5,6 +5,7 @@
  * roughly the original's instruction count, so the game keeps its pace.
  */
 #include "hal.h"
+#include "gamemenu.h"
 #include "machine.h"
 
 #include <stdlib.h>
@@ -1205,4 +1206,14 @@ static int hal_putimage_v(void)
 	rDI = di;
 	cpu.icount += 30 + (uint64_t)h * (12 + w / 2);
 	return DONE(putimage_v);
+}
+
+/* ---- the game's menus ------------------------------------------------------------------- */
+
+/* the dialog layout routine runs as it was; before it, gamemenu.c may add an item */
+static int hal_dlg_layout(void)
+{
+	RUN(dlg_layout);
+	gamemenu_layout_hook();
+	return 0;
 }

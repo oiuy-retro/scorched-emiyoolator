@@ -14,6 +14,8 @@
  * all.
  */
 #include "machine.h"
+#include "settings.h"
+#include "platform.h"
 #include "hwmap.h"
 #include "hal.h"
 #include "ops.h"
@@ -484,8 +486,17 @@ void machine_event(void)
 		if (frame_tick_us < now)
 			frame_tick_us = now + frame_us;
 		/* on the game's clock, show the picture as the retrace begins: the
-		 * game waits for it, so the frame it drew is complete then */
-		next_frame_us = time_paced ? vga_retrace_at_or_after_us(frame_tick_us) : frame_tick_us;
+		 * game waits for it, so the frame it drew is complete then. With a
+		 * display thread (desktop window) hand over every retrace's picture,
+		 * 70 a second in the 400-line modes, since handing it over is cheap.
+		 * With in-between frames on, also every millisecond in between: the
+		 * game's drawing as it goes (only pictures that changed are sent) */
+		if (time_paced && plat_display_threaded() && dset.inbetween)
+			next_frame_us = now + 1000;
+		else if (time_paced && plat_display_threaded())
+			next_frame_us = vga_retrace_at_or_after_us(now + 1);
+		else
+			next_frame_us = time_paced ? vga_retrace_at_or_after_us(frame_tick_us) : frame_tick_us;
 		if (time_paced && next_frame_us <= now)
 			next_frame_us = now + 1;
 	}
