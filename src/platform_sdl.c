@@ -102,9 +102,52 @@ static pthread_cond_t init_cv = PTHREAD_COND_INITIALIZER;
 static int init_state; /* 0 starting, 1 ready, -1 failed */
 static int settings_dirty;
 
+#define MAX_MODES 128
+#define MAX_WINS 160
+static int modes[MAX_MODES][3], n_modes;
+/* window sizes that fit the screen: the 4:3 steps and every mode size */
+static int wins[MAX_WINS][2], n_wins;
+/* copies for the game's own Display dialog, on the emulation thread */
+static pthread_mutex_t list_mx = PTHREAD_MUTEX_INITIALIZER;
+static int c_modes[MAX_MODES][3], c_nmodes, c_wins[MAX_WINS][2], c_nwins, c_desk_w, c_desk_h;
+static volatile int apply_req;
+
 int plat_display_threaded(void)
 {
 	return disp_running;
+}
+
+int plat_fullscreen_modes(int (*out)[3], int max)
+{
+	int n;
+	pthread_mutex_lock(&list_mx);
+	n = c_nmodes < max ? c_nmodes : max;
+	memcpy(out, c_modes, (size_t)n * sizeof(out[0]));
+	pthread_mutex_unlock(&list_mx);
+	return n;
+}
+
+int plat_window_sizes(int (*out)[2], int max)
+{
+	int n;
+	pthread_mutex_lock(&list_mx);
+	n = c_nwins < max ? c_nwins : max;
+	memcpy(out, c_wins, (size_t)n * sizeof(out[0]));
+	pthread_mutex_unlock(&list_mx);
+	return n;
+}
+
+void plat_desktop_size(int *w, int *h)
+{
+	pthread_mutex_lock(&list_mx);
+	*w = c_desk_w;
+	*h = c_desk_h;
+	pthread_mutex_unlock(&list_mx);
+}
+
+void plat_display_changed(void)
+{
+	apply_req = 1;
 }
 
 void plat_publish_frame(int picture_changed, int ui_changed)
@@ -451,9 +494,10 @@ static void otext(int x, int y, const char *s, uint32_t argb)
 	}
 }
 
-enum { M_DISPLAY, M_WINSIZE, M_FSMODE, M_VSYNC, M_MAXFPS, M_SCALING, M_ASPECT, M_FILTER, M_SHOWFPS, M_COUNT };
+enum { M_DISPLAY, M_WINSIZE, M_FSMODE, M_VSYNC, M_MAXFPS, M_INBETWEEN, M_SCALING, M_ASPECT, M_FILTER, M_SHOWFPS,
+       M_COUNT };
 static const char *const m_label[M_COUNT] = {
-	"Display", "Window size", "Fullscreen resolution", "VSync", "Frame rate limit",
+	"Display", "Window size", "Fullscreen resolution", "VSync", "Frame rate limit", "In-between frames",
 	"Scaling", "Aspect ratio", "Filter", "Show frame rate",
 };
 static const char *const m_help[M_COUNT][2] = {
@@ -461,7 +505,8 @@ static const char *const m_help[M_COUNT][2] = {
 	{ "The window's size when windowed. Dragging its edges works too.", "" },
 	{ "The monitor's mode in exclusive fullscreen. A higher one makes", "the picture bigger, not more detailed." },
 	{ "On: frames in step with the monitor, no tearing.", "Off: frames shown at once, a little less delay, may tear." },
-	{ "The most frames shown per second. The game itself draws at most", "60 or 70 new pictures a second; extra frames repeat them." },
+	{ "The most frames shown per second. The game finishes at most", "60 or 70 pictures a second; extra frames repeat them." },
+	{ "On: also show the game's drawing between screen refreshes,", "more steps when busy, but sometimes half-drawn pictures." },
 	{ "Fit: as big as fits. Whole multiples: every game pixel the", "same size, maybe smaller. Stretch: fills the screen." },
 	{ "4:3 shows the picture as a 1990s monitor did. Square pixels", "use the game's own pixel grid, so some modes look squashed." },
 	{ "Sharp: crisp, evenly sized pixels. Smooth: soft edges.", "Blocky: nearest pixel, can leave uneven rows and columns." },
@@ -478,8 +523,6 @@ static const int win_steps[][2] = {
 	{ 1600, 1200 }, { 1920, 1440 }, { 2560, 1920 }, { 2880, 2160 },
 };
 
-#define MAX_MODES 128
-static int modes[MAX_MODES][3], n_modes;
 
 static void list_modes(void)
 {
@@ -492,7 +535,7 @@ static void list_modes(void)
 	for (i = 0; i < n && n_modes < MAX_MODES; i++) {
 		SDL_DisplayMode m;
 		int dup = 0;
-		if (SDL_GetDisplayMode(d, i, &m) != 0 || m.w < 640 || m.h < 480)
+		if (SDL_GetDisplayMode(d, i, &m) != 0 || m.w < 320 || m.h < 200)
 			continue;
 		for (j = 1; j < n_modes; j++)
 			if (modes[j][0] == m.w && modes[j][1] == m.h && modes[j][2] == m.refresh_rate)
@@ -504,6 +547,51 @@ static void list_modes(void)
 		modes[n_modes][2] = m.refresh_rate;
 		n_modes++;
 	}
+}
+
+static void refresh_lists(void)
+{
+	int i, j, nsteps = (int)(sizeof(win_steps) / sizeof(win_steps[0]));
+	SDL_DisplayMode dm;
+	int d = SDL_GetWindowDisplayIndex(win);
+
+	if (d < 0)
+		d = 0;
+	list_modes();
+	n_wins = 0;
+	for (i = 0; i < nsteps + n_modes && n_wins < MAX_WINS; i++) {
+		int w = i < nsteps ? win_steps[i][0] : modes[i - nsteps][0];
+		int h = i < nsteps ? win_steps[i][1] : modes[i - nsteps][1];
+		int fw = w, fh = h, dup = 0;
+		if (!w)
+			continue;
+		clamp_window_size(&fw, &fh);
+		if (fw != w || fh != h)
+			continue;
+		for (j = 0; j < n_wins; j++)
+			dup |= wins[j][0] == w && wins[j][1] == h;
+		if (dup)
+			continue;
+		/* by size: insert in order of area, then width */
+		for (j = n_wins; j > 0 && (wins[j - 1][0] * wins[j - 1][1] > w * h ||
+		                           (wins[j - 1][0] * wins[j - 1][1] == w * h && wins[j - 1][0] > w)); j--) {
+			wins[j][0] = wins[j - 1][0];
+			wins[j][1] = wins[j - 1][1];
+		}
+		wins[j][0] = w;
+		wins[j][1] = h;
+		n_wins++;
+	}
+	pthread_mutex_lock(&list_mx);
+	memcpy(c_modes, modes, sizeof(modes));
+	c_nmodes = n_modes;
+	memcpy(c_wins, wins, sizeof(wins));
+	c_nwins = n_wins;
+	if (SDL_GetDesktopDisplayMode(d, &dm) == 0) {
+		c_desk_w = dm.w;
+		c_desk_h = dm.h;
+	}
+	pthread_mutex_unlock(&list_mx);
 }
 
 static void m_value(int item, char *s, size_t n)
@@ -539,6 +627,9 @@ static void m_value(int item, char *s, size_t n)
 		else
 			snprintf(s, n, "No limit");
 		break;
+	case M_INBETWEEN:
+		snprintf(s, n, "%s", dset.inbetween ? "On" : "Off");
+		break;
 	case M_SCALING:
 		snprintf(s, n, "%s", dset.scaling == SCALE_FIT ? "Fit" : dset.scaling == SCALE_INTEGER ?
 		         "Whole multiples" : "Stretch");
@@ -558,30 +649,21 @@ static void m_value(int item, char *s, size_t n)
 
 static void step_window_size(int dir)
 {
-	int fits[16][2], nf = 0, i, idx = 0, area = dset.win_w * dset.win_h;
-	for (i = 0; i < (int)(sizeof(win_steps) / sizeof(win_steps[0])); i++) {
-		int w = win_steps[i][0], h = win_steps[i][1];
-		clamp_window_size(&w, &h);
-		if (w != win_steps[i][0])
-			continue;
-		fits[nf][0] = w;
-		fits[nf][1] = h;
-		nf++;
-	}
-	if (!nf)
+	int i = 0, area = dset.win_w * dset.win_h;
+	if (!n_wins)
 		return;
-	while (idx < nf && fits[idx][0] * fits[idx][1] < area)
-		idx++;
+	while (i < n_wins && wins[i][0] * wins[i][1] < area)
+		i++;
 	if (dir > 0)
-		idx += idx < nf && fits[idx][0] == dset.win_w && fits[idx][1] == dset.win_h;
+		i += i < n_wins && wins[i][0] == dset.win_w && wins[i][1] == dset.win_h;
 	else
-		idx--;
-	if (idx < 0)
-		idx = 0;
-	if (idx >= nf)
-		idx = nf - 1;
-	dset.win_w = fits[idx][0];
-	dset.win_h = fits[idx][1];
+		i--;
+	if (i < 0)
+		i = 0;
+	if (i >= n_wins)
+		i = n_wins - 1;
+	dset.win_w = wins[i][0];
+	dset.win_h = wins[i][1];
 }
 
 static void menu_change(int dir)
@@ -598,7 +680,7 @@ static void menu_change(int dir)
 			apply_window();
 		break;
 	case M_FSMODE:
-		list_modes();
+		refresh_lists();
 		for (i = 0; i < n_modes; i++)
 			if (modes[i][0] == dset.fs_w && modes[i][1] == dset.fs_h && (!i || modes[i][2] == dset.fs_hz))
 				break;
@@ -624,6 +706,9 @@ static void menu_change(int dir)
 		else
 			i--;
 		dset.max_fps = fps_steps[(i + n) % n];
+		break;
+	case M_INBETWEEN:
+		dset.inbetween = !dset.inbetween;
 		break;
 	case M_SCALING:
 		dset.scaling = (dset.scaling + 3 + dir) % 3;
@@ -657,7 +742,7 @@ static void build_overlay(void)
 		ovl_used = 1;
 	}
 	if (hint_until_ms && SDL_GetTicks() < hint_until_ms && !menu_open) {
-		const char *h = "F12: display settings";
+		const char *h = "Display settings: Hardware, Display (or Ctrl+F12)";
 		int w = (int)strlen(h) * 8 + 16;
 		ofill((W - w) / 2, 6, w, 22, 0xC0000000);
 		otext((W - w) / 2 + 8, 9, h, 0xFFFFFFA0);
@@ -688,7 +773,7 @@ static void build_overlay(void)
 		snprintf(s, sizeof(s), "Game picture: %d x %d. More detail: the game's", pic_w, pic_h);
 		otext(x0 + 20, y, s, 0xFF90A090);
 		otext(x0 + 20, y + 18, "Hardware menu, Graphics Mode, then save and restart.", 0xFF90A090);
-		otext(x0 + 20, y0 + h - 26, "Up/Down pick   Left/Right change   F12 or Esc close", 0xFF808890);
+		otext(x0 + 20, y0 + h - 26, "Up/Down pick   Left/Right change   Esc close", 0xFF808890);
 		ovl_used = 1;
 	}
 	if (ovl_used) {
@@ -948,7 +1033,7 @@ static void handle_events(void)
 					menu_key(sc);
 				break;
 			}
-			if (sc == SDL_SCANCODE_F12) {
+			if (sc == SDL_SCANCODE_F12 && (e.key.keysym.mod & KMOD_CTRL)) {
 				if (down && !e.key.repeat)
 					toggle_menu();
 				break;
@@ -1035,6 +1120,7 @@ static void *disp_main(void *arg)
 		free(cur.pic);
 		return NULL;
 	}
+	refresh_lists();
 	freq = SDL_GetPerformanceFrequency();
 	mark = start = SDL_GetPerformanceCounter();
 	compose_canvas(&cur);
@@ -1043,6 +1129,15 @@ static void *disp_main(void *arg)
 		uint64_t now;
 
 		handle_events();
+		if (apply_req) {
+			/* the game's Display dialog changed the settings */
+			apply_req = 0;
+			apply_quiet_until = SDL_GetTicks() + 500;
+			apply_window();
+			apply_vsync();
+			refresh_lists();
+			ovl_dirty = 1;
+		}
 		if (textures_lost) {
 			drop_textures();
 			textures_lost = 0;

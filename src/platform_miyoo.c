@@ -222,6 +222,29 @@ void plat_publish_frame(int picture_changed, int ui_changed)
 	(void)ui_changed;
 }
 
+int plat_fullscreen_modes(int (*out)[3], int max)
+{
+	(void)out;
+	(void)max;
+	return 0;
+}
+
+int plat_window_sizes(int (*out)[2], int max)
+{
+	(void)out;
+	(void)max;
+	return 0;
+}
+
+void plat_desktop_size(int *w, int *h)
+{
+	*w = *h = 0;
+}
+
+void plat_display_changed(void)
+{
+}
+
 void plat_present(void)
 {
 	int target = pages == 2 ? page ^ 1 : 0;

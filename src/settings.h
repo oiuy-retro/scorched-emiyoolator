@@ -1,7 +1,8 @@
 /*
  * Display settings of the desktop build: window or fullscreen, output size,
  * scaling, vsync and a frame rate limit. Read from scorch-display.ini, changed
- * by command-line options and by the F12 menu, which saves them back.
+ * by command-line options, by the Display dialog in the game's own Hardware
+ * menu (gamemenu.c) and by the Ctrl+F12 overlay, which save them back.
  *
  * None of this reaches the game: it only changes how the finished picture is
  * shown. The game's own picture size is its Graphics Mode (Hardware menu).
@@ -20,6 +21,7 @@ typedef struct {
 	int fs_w, fs_h, fs_hz;  /* exclusive fullscreen mode; 0: the desktop's */
 	int vsync;              /* wait for the monitor's refresh */
 	int max_fps;            /* 0: no limit */
+	int inbetween;          /* show the game's drawing between its retraces too */
 	int scaling;            /* SCALE_* */
 	int aspect;             /* ASPECT_* */
 	int filter;             /* FILTER_* */

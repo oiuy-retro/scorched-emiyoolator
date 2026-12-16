@@ -41,6 +41,7 @@
 #include "platform.h"
 #include "ui.h"
 #include "settings.h"
+#include "embedded.h"
 
 #include <signal.h>
 #include <stdlib.h>
@@ -327,13 +328,20 @@ static void say(const char *msg)
 }
 
 #ifdef _WIN32
+/* a readable SCORCH.EXE that is not this program (which may be called scorch.exe too) */
+static int game_exe_at(const char *path, const char *self)
+{
+	return _stricmp(path, self) != 0 && access(path, R_OK) == 0;
+}
+
 static int exe_dir_game(char *dir_out, size_t dir_n)
 {
-	char exe[1024], *slash;
-	char probe[1024];
+	char self[1024], exe[1024], *slash;
+	char probe[1100];
 
-	if (!GetModuleFileNameA(NULL, exe, sizeof(exe)))
+	if (!GetModuleFileNameA(NULL, self, sizeof(self)))
 		return 0;
+	snprintf(exe, sizeof(exe), "%s", self);
 	slash = strrchr(exe, '\\');
 	if (!slash)
 		slash = strrchr(exe, '/');
@@ -341,22 +349,12 @@ static int exe_dir_game(char *dir_out, size_t dir_n)
 		return 0;
 	*slash = 0;
 	snprintf(probe, sizeof(probe), "%s\\game\\SCORCH.EXE", exe);
-	if (access(probe, R_OK) == 0) {
-		snprintf(dir_out, dir_n, "%s\\game", exe);
-		return 1;
-	}
-	snprintf(probe, sizeof(probe), "%s\\game\\scorch.exe", exe);
-	if (access(probe, R_OK) == 0) {
+	if (game_exe_at(probe, self)) {
 		snprintf(dir_out, dir_n, "%s\\game", exe);
 		return 1;
 	}
 	snprintf(probe, sizeof(probe), "%s\\SCORCH.EXE", exe);
-	if (access(probe, R_OK) == 0) {
-		snprintf(dir_out, dir_n, "%s", exe);
-		return 1;
-	}
-	snprintf(probe, sizeof(probe), "%s\\scorch.exe", exe);
-	if (access(probe, R_OK) == 0) {
+	if (game_exe_at(probe, self)) {
 		snprintf(dir_out, dir_n, "%s", exe);
 		return 1;
 	}
@@ -368,7 +366,7 @@ static int exe_dir_game(char *dir_out, size_t dir_n)
 static int display_option(const char *name)
 {
 	static const char *const names[] = { "display", "window-size", "fullscreen-mode", "vsync", "max-fps",
-	                                     "scaling", "aspect", "filter", "show-fps", "monitor" };
+	                                     "inbetween-frames", "scaling", "aspect", "filter", "show-fps", "monitor" };
 	unsigned i;
 	for (i = 0; i < sizeof(names) / sizeof(names[0]); i++)
 		if (!strcmp(name, names[i]))
@@ -376,12 +374,15 @@ static int display_option(const char *name)
 	return 0;
 }
 
-/* the settings file: next to the program on Windows, else in the game folder */
-static void settings_setup(const char *file, const char *dir)
+/* the settings file: next to the program on Windows, else in the game folder
+ * (also on Windows when the game files are built into the program) */
+static void settings_setup(const char *file, const char *dir, int in_dir)
 {
 	char p[1100];
 	if (file) {
 		snprintf(p, sizeof(p), "%s", file);
+	} else if (in_dir) {
+		snprintf(p, sizeof(p), "%s/scorch-display.ini", dir);
 	} else {
 #ifdef _WIN32
 		char exe[1024], *slash;
@@ -405,10 +406,8 @@ int main(int argc, char **argv)
 	const char *dir = ".", *exe = NULL, *script = NULL;
 	int i, dir_set = 0, mips_set = 0, pace_set = 0, native_opt = -1;
 	const char *settings_file = NULL, *display_opts[32][2];
-	int n_display_opts = 0;
-#ifdef _WIN32
+	int n_display_opts = 0, unpacked = 0;
 	static char auto_dir[1024];
-#endif
 
 	for (i = 1; i < argc; i++) {
 		const char *a = argv[i];
@@ -495,10 +494,14 @@ int main(int argc, char **argv)
 		}
 	}
 #ifdef _WIN32
-	if (!dir_set && exe_dir_game(auto_dir, sizeof(auto_dir)))
+	if (!dir_set && exe_dir_game(auto_dir, sizeof(auto_dir))) {
 		dir = auto_dir;
-	else if (!dir_set && !headless) {
-		say("Could not find SCORCH.EXE. Put the game files in a game folder next to this program.");
+	} else if (!dir_set && embedded_unpack(auto_dir, sizeof(auto_dir))) {
+		dir = auto_dir;
+		unpacked = 1;
+	} else if (!dir_set && !headless) {
+		say(embedded_count ? "Could not write the game files to the AppData folder."
+		                   : "Could not find SCORCH.EXE. Put the game files in a game folder next to this program.");
 		return 1;
 	}
 	/* A desktop PC runs the recompiled game far above a 1995 machine.
@@ -510,6 +513,14 @@ int main(int argc, char **argv)
 	}
 	if (!pad_mode)
 		mouse_use_os_cursor(1);
+#endif
+#ifndef _WIN32
+	/* game files built into the program: used when the folder has none */
+	if (!dir_set && embedded_count && access("SCORCH.EXE", R_OK) != 0 && access("scorch.exe", R_OK) != 0 &&
+	    embedded_unpack(auto_dir, sizeof(auto_dir))) {
+		dir = auto_dir;
+		unpacked = 1;
+	}
 #endif
 	/* --pace: real time on the game's own clock at --mips (the Windows default) */
 	if (pace_set && mcfg.realtime) {
@@ -532,7 +543,7 @@ int main(int argc, char **argv)
 	mcfg.headless = headless;
 	settings_defaults();
 	if (!headless)
-		settings_setup(settings_file, dir);
+		settings_setup(settings_file, dir, unpacked);
 	for (i = 0; i < n_display_opts; i++) {
 		char key[32];
 		char *k;

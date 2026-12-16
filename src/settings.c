@@ -20,7 +20,7 @@ void settings_defaults(void)
 	dset.display = DISP_WINDOWED;
 	dset.win_w = 1280;
 	dset.win_h = 960;
-	dset.vsync = 1;
+	dset.vsync = 0;
 	dset.max_fps = 0;
 	dset.scaling = SCALE_FIT;
 	dset.aspect = ASPECT_4_3;
@@ -96,6 +96,8 @@ int settings_apply(const char *key, const char *v)
 		if (x < 0 || x > 1000 || (x == 0 && strcmp(v, "0")))
 			return 0;
 		dset.max_fps = x;
+	} else if (is(key, "inbetween_frames")) {
+		return on_off(v, &dset.inbetween);
 	} else if (is(key, "scaling")) {
 		if (is(v, "fit"))
 			dset.scaling = SCALE_FIT;
@@ -157,6 +159,8 @@ void settings_value(const char *key, char *out, int n)
 		snprintf(out, (size_t)n, "%s", dset.vsync ? "on" : "off");
 	else if (is(key, "max_fps"))
 		snprintf(out, (size_t)n, "%d", dset.max_fps);
+	else if (is(key, "inbetween_frames"))
+		snprintf(out, (size_t)n, "%s", dset.inbetween ? "on" : "off");
 	else if (is(key, "scaling"))
 		snprintf(out, (size_t)n, "%s", scl[dset.scaling]);
 	else if (is(key, "aspect"))
@@ -215,6 +219,7 @@ static const struct {
 	{ "fullscreen_mode", "screen mode for exclusive fullscreen: desktop, or e.g. 1920x1080@144" },
 	{ "vsync", "on: show frames in step with the monitor; off: show them as soon as they are ready" },
 	{ "max_fps", "frames shown per second at most; 0 = no limit" },
+	{ "inbetween_frames", "on: also show the game's drawing between screen refreshes (more steps, may show half-drawn pictures)" },
 	{ "scaling", "fit (largest that fits), integer (whole multiples only) or stretch (fill the screen)" },
 	{ "aspect", "4:3 (as on a 1990s monitor) or square (one game pixel = one square block)" },
 	{ "filter", "sharp (crisp, even pixels), smooth (soft) or blocky (nearest pixel)" },
@@ -234,7 +239,8 @@ int settings_save(void)
 		LOG("cannot write %s", path);
 		return -1;
 	}
-	fprintf(f, "; Scorched Earth display settings. F12 in the game changes them too.\n"
+	fprintf(f, "; Scorched Earth display settings. The game's menu changes them too:\n"
+	           "; Hardware, then Display. Ctrl+F12 opens them at any time.\n"
 	           "; They only change how the picture is shown. The game's own picture size\n"
 	           "; is its Graphics Mode, in the game's Hardware menu (restart after saving).\n\n");
 	for (i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {

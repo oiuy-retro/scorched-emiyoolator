@@ -45,3 +45,7 @@ HAL(putimage_v, 0x4a0b, 0x04b6, 0x06e2, "8b 0e 64 b9 f7 e1 03 d8 12 16 f0 9f 88 
 HAL(dac_load, 0x4adc, 0x0533, 0x0552, "ba da 03 80 3e fc 99 00 74 05 ec a8 08 74 fb fa")
 HAL(modex_clear, 0x4adc, 0x0108, 0x011c, "b2 c4 b8 02 0f ef b8 00 a0 8e c0 33 c0 8b f8 b9")
 HAL(joy_probe, 0x494d, 0x003e, 0x009c, "fa ee ec 83 c1 08 72 56 32 c4 84 c4 74 f4 fb 83")
+
+/* the game's dialog layout routine: not replaced, but the Hardware dialog gets
+ * a Display button first (gamemenu.c; desktop window only) */
+HAL(dlg_layout, 0x4029, 0x36db, 0, "55 8b ec 56 57 33 c0 8b f8 8b c8 33 d2 eb 63 8b")
