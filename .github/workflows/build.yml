@@ -1,6 +1,7 @@
 # Compile check for Windows and Linux. The game itself is never in this
-# repository, so this builds the runtime with the interpreter only (no
-# recompiled game code) and a blank font file; it is not a playable build.
+# repository, so these builds have the interpreter only (no recompiled game
+# code) and a blank font file; they are not playable builds. The replays job
+# downloads the shareware game to recompile it and replay the recordings.
 name: build
 
 on:
@@ -56,3 +57,33 @@ jobs:
           mkdir -p /tmp/fake && head -c 64 /dev/zero > /tmp/fake/SCORCH.EXE && echo data > /tmp/fake/TEST.MTN
           make build/host/gamedata.o GAME=/tmp/fake
           grep -c '"TEST.MTN"' build/gen/gamedata.c
+
+  # The recorded sessions in tests/ replayed with the real game: the shareware
+  # Scorched Earth 1.5 is downloaded from the original port's release (checked
+  # against a fixed checksum), used here and never stored or uploaded.
+  replays:
+    runs-on: ubuntu-latest
+    env:
+      GAME_ZIP: https://github.com/uncannyowly/scorched-emiyoolator/releases/download/v0.3.4/scorched-emiyoolator-0.3.4.zip
+      GAME_ZIP_SHA256: e0d21fba9e688e5d8b74a7c669d320fee97b17cfa4f42927e013419efa5216f0
+      SCORCH_EXE_SHA256: 05e4a11643ec7055b1c811531a73c5b4f5c67c463612f3e4910e557301c3179f
+      SDL_VIDEODRIVER: dummy
+      SDL_AUDIODRIVER: dummy
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libsdl2-dev
+      - name: the shareware game
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/game.zip" "$GAME_ZIP"
+          echo "$GAME_ZIP_SHA256  $RUNNER_TEMP/game.zip" | sha256sum -c -
+          mkdir -p Original_EXE
+          unzip -p "$RUNNER_TEMP/game.zip" Roms/PORTS/Games/ScorchedEarth/SCORCH.EXE > Original_EXE/SCORCH.EXE
+          echo "$SCORCH_EXE_SHA256  Original_EXE/SCORCH.EXE" | sha256sum -c -
+      - name: blank fonts (the real ones come from DOSBox; both builds use the same)
+        run: mkdir -p build && head -c 9728 /dev/zero > build/fonts.bin
+      - name: recompile the game
+        run: make recompile && make -j4 host interp
+      - name: native heap checks
+        run: make test-nheap
+      - name: replays (compiled, interpreter, native routines, native heap)
+        run: scripts/equivalence.sh
