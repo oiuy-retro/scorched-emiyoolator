@@ -50,7 +50,7 @@ jobs:
       - name: native heap checks
         run: make test-nheap
       - name: native heap test build (reports addresses outside a heap block)
-        run: make -B interp HOST_DEFS=-DNHEAP_CHECK
+        run: rm -rf build/host && make interp HOST_DEFS=-DNHEAP_CHECK
       - name: game files built in (a stand-in folder, not the game)
         run: |
           mkdir -p /tmp/fake && head -c 64 /dev/zero > /tmp/fake/SCORCH.EXE && echo data > /tmp/fake/TEST.MTN
