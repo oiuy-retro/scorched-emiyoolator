@@ -112,6 +112,11 @@ make test-nheap              # native heap checks (no game files needed)
 scripts/equivalence.sh arm   # also the Miyoo build under QEMU (docker, linux/arm/v7)
 ```
 
+On GitHub Actions the `replays` job downloads the shareware game from the original port's
+v0.3.4 release (checked against a fixed checksum), recompiles it and runs
+`scripts/equivalence.sh` on every pull request. The game is only used there, never stored
+or uploaded.
+
 The sessions in `tests/` are scripted input on a virtual 25 MIPS clock, so every run is
 deterministic. The ARM runs need binfmt support for arm
 (`docker run --privileged --rm tonistiigi/binfmt --install arm`). A single run:
