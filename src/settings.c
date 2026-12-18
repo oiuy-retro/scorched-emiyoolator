@@ -134,6 +134,13 @@ int settings_apply(const char *key, const char *v)
 		if (x < 1 || x > 4 || v[1])
 			return 0;
 		dset.picture_scale = x;
+	} else if (is(key, "scale_style")) {
+		if (is(v, "picture"))
+			dset.scale_style = SCALE_STYLE_PICTURE;
+		else if (is(v, "pieces"))
+			dset.scale_style = SCALE_STYLE_PIECES;
+		else
+			return 0;
 	} else if (is(key, "monitor")) {
 		x = atoi(v);
 		if (x < 0 || x > 16)
@@ -180,6 +187,8 @@ void settings_value(const char *key, char *out, int n)
 		snprintf(out, (size_t)n, "%s", dset.show_fps ? "on" : "off");
 	else if (is(key, "monitor"))
 		snprintf(out, (size_t)n, "%d", dset.monitor);
+	else if (is(key, "scale_style"))
+		snprintf(out, (size_t)n, "%s", dset.scale_style == SCALE_STYLE_PIECES ? "pieces" : "picture");
 	else if (is(key, "picture_scale")) {
 		if (dset.picture_scale)
 			snprintf(out, (size_t)n, "%d", dset.picture_scale);
@@ -252,6 +261,7 @@ static const struct {
 	{ "show_fps", "on: frame rate in the top left corner" },
 	{ "monitor", "which monitor, 0 = the first" },
 	{ "picture_scale", "Graphics Modes above 1024x768: auto (the game draws at a share of the size and the picture is enlarged, so text and tanks stay big: 2 at 4K), 1 (every pixel, smallest text) or 2, 3, 4 (that share); restart the game after changing it" },
+	{ "scale_style", "what picture_scale enlarges: picture (the whole picture, the game as at the smaller size) or pieces (every pixel drawn, with the text, menus, tanks and weapons enlarged; tanks are bigger targets then)" },
 };
 
 int settings_save(void)

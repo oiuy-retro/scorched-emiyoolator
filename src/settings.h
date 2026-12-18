@@ -16,6 +16,9 @@ enum { DISP_WINDOWED, DISP_BORDERLESS, DISP_FULLSCREEN };
 enum { SCALE_FIT, SCALE_INTEGER, SCALE_STRETCH };
 enum { ASPECT_4_3, ASPECT_SQUARE };
 enum { FILTER_SHARP, FILTER_SMOOTH, FILTER_BLOCKY };
+/* the whole picture drawn at 1/n and enlarged, or every pixel drawn with the
+ * text, menus, tanks and weapons n times as big */
+enum { SCALE_STYLE_PICTURE, SCALE_STYLE_PIECES };
 
 typedef struct {
 	int display;            /* DISP_* */
@@ -29,7 +32,8 @@ typedef struct {
 	int filter;             /* FILTER_* */
 	int show_fps;
 	int monitor;            /* display index */
-	int picture_scale;      /* screens above 1024x768: 0 auto, else drawn at 1/n of the size and enlarged */
+	int picture_scale;      /* screens above 1024x768: 0 auto, else n (settings_picture_scale) */
+	int scale_style;        /* SCALE_STYLE_*: what picture_scale enlarges */
 } DisplaySettings;
 
 extern DisplaySettings dset;

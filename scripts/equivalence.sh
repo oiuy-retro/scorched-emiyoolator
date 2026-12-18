@@ -7,7 +7,8 @@
 # the native heap (nheap.c, on with --native) and without it.
 # A session at a screen mode bigger than 1024x768 (tests/big.txt, desktop
 # builds, native routines only) compares the recompiled build with the
-# interpreter too.
+# interpreter too, and so does the same session at 3840x2160 with the
+# pieces twice as big (--scale-style pieces --picture-scale 2).
 # Usage: scripts/equivalence.sh [arm]   (arm: also run the Miyoo build under
 # QEMU via docker --platform linux/arm/v7 and compare it with the PC)
 set -u
@@ -41,6 +42,8 @@ for t in cover mouse walkfire mod2 rounds weapons; do
 done
 run scorch big n_big "--native" 1920x1200 &
 run scorch-interp big ni_big "--native" 1920x1200 &
+run scorch big n_pieces "--native --scale-style pieces --picture-scale 2" 3840x2160 &
+run scorch-interp big ni_pieces "--native --scale-style pieces --picture-scale 2" 3840x2160 &
 wait
 fail=0
 for t in cover mouse walkfire mod2 rounds weapons; do
@@ -61,6 +64,13 @@ else
 fi
 echo "big (1920x1200): native vs interpreter native: $r ($(wc -l < "$OUT/ni_big.txt") events)"
 grep -h "^exit" "$OUT/n_big.log"
+if cmp -s "$OUT/n_pieces.txt" "$OUT/ni_pieces.txt" && grep -q "pieces 2 times as big" "$OUT/n_pieces.log"; then
+	r=identical
+else
+	r=DIFFERENT; fail=1
+fi
+echo "pieces (3840x2160, 2x): native vs interpreter native: $r ($(wc -l < "$OUT/ni_pieces.txt") events)"
+grep -h "^exit" "$OUT/n_pieces.log"
 
 if [ "${1:-}" = arm ]; then
 	[ -x build/miyoo/scorch ] || scripts/build-miyoo.sh >/dev/null

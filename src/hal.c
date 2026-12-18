@@ -10,6 +10,7 @@
 #include "machine.h"
 #include "platform.h"
 #include "settings.h"
+#include "ops.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -212,7 +213,7 @@ int hal_run(int id)
 {
 	if (!hal_ok[id])
 		return 0;
-	if (unlikely(check_every) && hal_tab[id].resume && !hal_checking && strncmp(hal_tab[id].name, "modes_", 6) && strncmp(hal_tab[id].name, "wide_", 5) &&
+	if (unlikely(check_every) && hal_tab[id].resume && !hal_checking && strncmp(hal_tab[id].name, "modes_", 6) && strncmp(hal_tab[id].name, "wide_", 5) && strncmp(hal_tab[id].name, "big_", 4) &&
 	    (!check_only || strstr(hal_tab[id].name, check_only)) && ++check_n[id] % check_every == 0) {
 		check_start(id);
 		return 0;
@@ -1495,6 +1496,7 @@ static const uint16_t fg_tab[] = {
 };
 static uint16_t fg_orig[6];
 static int fg_saved, fg_patched;
+static int pk = 1; /* the pieces' scale (scale style "pieces"), else 1 */
 
 static void fg_mode_size(int w, int h)
 {
@@ -1507,7 +1509,11 @@ static void fg_mode_size(int w, int h)
 	}
 	if (w) {
 		int n = settings_picture_scale(w, h);
-		if (n > 1) {
+		pk = 1;
+		if (n > 1 && dset.scale_style == SCALE_STYLE_PIECES) {
+			LOG("screen modes: %dx%d with the pieces %d times as big", w, h, n);
+			pk = n;
+		} else if (n > 1) {
 			LOG("screen modes: %dx%d drawn at 1/%d", w, h, n);
 			w = (w / n) & ~7;
 			h = (h / n) & ~1;
@@ -1524,6 +1530,7 @@ static void fg_mode_size(int w, int h)
 		machine_speed((double)w * h / (1024.0 * 768.0));
 	} else {
 		memcpy(v, fg_orig, sizeof(v));
+		pk = 1;
 		vga_big_mode(0, 0, 0);
 		machine_speed(1.0);
 	}
@@ -1675,6 +1682,372 @@ WIDE(wide_sky5)
 WIDE(wide_sky6)
 WIDE(wide_sky7)
 WIDE(wide_sky8)
+
+/* ---- bigger pieces: the text, menus, tanks and weapons pk times as big ----------------------- */
+
+/*
+ * With the scale style "pieces" a mode above 1024x768 is drawn every pixel,
+ * and the game's pieces are drawn pk times as big. They only change in such a
+ * mode (pk > 1); elsewhere the original code runs.
+ *
+ * The menus and dialogs: the game's dialog toolkit (segment 4029) works as if
+ * the screen were pk times smaller (W/pk x H/pk), with all its sizes as the
+ * game made them. Where the toolkit draws (the drawing driver's point, lines
+ * and boxes, the text printer, the screen saves under a dialog), what it asks
+ * for at (x, y) is drawn pk times as big at (pk x, pk y); where it reads the
+ * screen's size or the mouse it gets them divided by pk. So a dialog keeps its
+ * layout and only grows, and the clicks land where it is drawn.
+ */
+
+/* a box of colour c straight into the picture, clipped as Fastgraph clips */
+static void big_fill(int x, int y, int w, int h, uint8_t c)
+{
+	uint32_t bank, base, mask = vga_native_vram_mask();
+	uint8_t *v = vga_native_vesa(&bank);
+	int x1 = x, y1 = y, x2 = x + w - 1, y2 = y + h - 1, yy;
+	uint16_t pitch = DS16(FG_PITCH);
+	if (!v)
+		return;
+	if (x1 < (int16_t)DS16(0x9a06))
+		x1 = (int16_t)DS16(0x9a06);
+	if (x2 > (int16_t)DS16(0x9a08))
+		x2 = (int16_t)DS16(0x9a08);
+	if (y1 < (int16_t)DS16(0x9a0a))
+		y1 = (int16_t)DS16(0x9a0a);
+	if (y2 > (int16_t)DS16(0x9a0c))
+		y2 = (int16_t)DS16(0x9a0c);
+	if (x1 > x2 || y1 > y2)
+		return;
+	base = (uint32_t)DS8(FG_BANK0) << 16;
+	for (yy = y1; yy <= y2; yy++) {
+		uint32_t o = base + (uint32_t)yy * pitch + (uint32_t)x1;
+		if ((o & mask) + (uint32_t)(x2 - x1 + 1) <= mask + 1)
+			memset(v + (o & mask), c, (size_t)(x2 - x1 + 1));
+	}
+	vga_native_drawn((uint32_t)(x2 - x1 + 1) * (uint32_t)(y2 - y1 + 1));
+}
+
+/* the colour, as the driver's setcolor leaves it */
+static void big_color(uint8_t c)
+{
+	wr8(LIN(sDS, FG_COLOR), c);
+	wr8(LIN(sDS, FG_COLORW), c);
+	wr8(LIN(sDS, (uint16_t)(FG_COLORW + 1)), c);
+}
+
+#define SP16(d) rd16(LIN(sSS, (uint16_t)(rSP + (d))))
+#define SETSP16(d, v) wr16(LIN(sSS, (uint16_t)(rSP + (d))), (uint16_t)(v))
+#define SETBP16(d, v) wr16(LIN(sSS, (uint16_t)(rBP + (d))), (uint16_t)(v))
+
+/* the code segments of the game's helpers that draw for their caller: the
+ * boxes (3ebb), circles (3edc) and the text printer (4699) */
+static int big_helper(uint16_t cs)
+{
+	return cs == 0x3ebb || cs == 0x3edc || cs == 0x4699;
+}
+
+/* where the toolkit calls the game's own drawing for a dialog or an item (the
+ * dialog's and the items' draw routines): what they draw is the dialog's */
+static int big_draw_site(uint16_t ip)
+{
+	return ip == 0x0409 || ip == 0x0454 || ip == 0x16db || ip == 0x187a || ip == 0x18bf || ip == 0x37d7;
+}
+
+/* who drew, from a far return address cs (into the code that called) and
+ * that code's frame bp: past the helpers, the toolkit itself, or the game's
+ * code that the toolkit called to draw a dialog or item; then 1 */
+static int big_ui_from(uint16_t cs, uint16_t bp)
+{
+	int n;
+	for (n = 0; n < 8 && big_helper(cs); n++) {
+		cs = rd16(LIN(sSS, (uint16_t)(bp + 4)));
+		bp = rd16(LIN(sSS, bp));
+	}
+	if (cs == 0x4029)
+		return 1;
+	for (n = 0; n < 6 && bp; n++) {
+		uint16_t rcs = rd16(LIN(sSS, (uint16_t)(bp + 4))), rip = rd16(LIN(sSS, (uint16_t)(bp + 2)));
+		if (rcs == 0x4029)
+			return big_draw_site(rip);
+		bp = rd16(LIN(sSS, bp));
+	}
+	return 0;
+}
+
+/* at a far routine's first instruction: its caller */
+static int big_ui_entry(void)
+{
+	return pk > 1 && big_ui_from(SP16(2), rBP);
+}
+
+/* inside a far routine with a frame (bp set): its caller */
+static int big_ui_frame(void)
+{
+	return pk > 1 && big_ui_from(BP16(4), BP16(0));
+}
+
+static int big_k(int v)
+{
+	return v * pk;
+}
+
+/* the driver (3f8e, called through ds:eef4 and on): point(x, y, c),
+ * hline(x1, x2, y, c), vline(x, y1, y2, c), box(x1, y1, x2, y2, c) */
+static int hal_big_point(void)
+{
+	RUN(big_point);
+	if (!big_ui_entry())
+		return DECLINE(big_point);
+	big_color((uint8_t)SP16(8));
+	big_fill(big_k((int16_t)SP16(4)), big_k((int16_t)SP16(6)), pk, pk, (uint8_t)SP16(8));
+	ret_far();
+	cpu.icount += 20;
+	return DONE(big_point);
+}
+
+static int hal_big_hline(void)
+{
+	int x1 = (int16_t)SP16(4), x2 = (int16_t)SP16(6), t;
+	RUN(big_hline);
+	if (!big_ui_entry())
+		return DECLINE(big_hline);
+	if (x1 > x2)
+		t = x1, x1 = x2, x2 = t;
+	big_color((uint8_t)SP16(10));
+	big_fill(big_k(x1), big_k((int16_t)SP16(8)), big_k(x2 - x1 + 1), pk, (uint8_t)SP16(10));
+	ret_far();
+	cpu.icount += 40;
+	return DONE(big_hline);
+}
+
+static int hal_big_vline(void)
+{
+	int y1 = (int16_t)SP16(6), y2 = (int16_t)SP16(8), t;
+	RUN(big_vline);
+	if (!big_ui_entry())
+		return DECLINE(big_vline);
+	if (y1 > y2)
+		t = y1, y1 = y2, y2 = t;
+	big_color((uint8_t)SP16(10));
+	big_fill(big_k((int16_t)SP16(4)), big_k(y1), pk, big_k(y2 - y1 + 1), (uint8_t)SP16(10));
+	ret_far();
+	cpu.icount += 40;
+	return DONE(big_vline);
+}
+
+static int hal_big_box(void)
+{
+	int x1 = (int16_t)SP16(4), y1 = (int16_t)SP16(6), x2 = (int16_t)SP16(8), y2 = (int16_t)SP16(10), t;
+	RUN(big_box);
+	if (!big_ui_entry())
+		return DECLINE(big_box);
+	if (x1 > x2)
+		t = x1, x1 = x2, x2 = t;
+	if (y1 > y2)
+		t = y1, y1 = y2, y2 = t;
+	big_color((uint8_t)SP16(12));
+	big_fill(big_k(x1), big_k(y1), big_k(x2 - x1 + 1), big_k(y2 - y1 + 1), (uint8_t)SP16(12));
+	ret_far();
+	cpu.icount += 60;
+	return DONE(big_box);
+}
+
+/* the screen save under a dialog, save(x1, y1, x2, y2) (3fe0:000d): the area
+ * as drawn; its restore puts back what it saved */
+static int hal_big_save(void)
+{
+	RUN(big_save);
+	if (!big_ui_entry())
+		return DECLINE(big_save);
+	SETSP16(4, big_k((int16_t)SP16(4)));
+	SETSP16(6, big_k((int16_t)SP16(6)));
+	SETSP16(8, big_k((int16_t)SP16(8) + 1) - 1);
+	SETSP16(10, big_k((int16_t)SP16(10) + 1) - 1);
+	(void)DECLINE(big_save);
+	return 0;
+}
+
+/* the text printer's pixels (4699:0684, call far [eef4] with x, y, colour):
+ * for the toolkit, a block, and the call skipped */
+static int big_text_px(void)
+{
+	uint8_t c = (uint8_t)SP16(4);
+	if (!big_ui_frame())
+		return 0;
+	big_color(c);
+	big_fill(big_k((int16_t)SP16(0)), big_k((int16_t)SP16(2)), pk, pk, c);
+	rSP = (uint16_t)(rSP + 6);
+	cpu.icount += 20;
+	return 1;
+}
+
+static int hal_big_txpt1(void)
+{
+	RUN(big_txpt1);
+	return big_text_px() ? DONE(big_txpt1) : DECLINE(big_txpt1);
+}
+
+static int hal_big_txpt2(void)
+{
+	RUN(big_txpt2);
+	return big_text_px() ? DONE(big_txpt2) : DECLINE(big_txpt2);
+}
+
+/* TK_SHOW(dialog, x1, y1, x2, y2), the area to centre a dialog in: the
+ * screen's edges as the toolkit sees them */
+static int hal_big_show(void)
+{
+	int i;
+	RUN(big_show);
+	if (pk < 2 || SP16(2) == 0x4029)
+		return DECLINE(big_show);
+	for (i = 8; i <= 14; i += 2) {
+		uint16_t v = SP16(i);
+		if (v == DS16(0xef3e) || v == DS16(0xef3a))
+			SETSP16(i, v / pk);
+	}
+	(void)DECLINE(big_show);
+	return 0;
+}
+
+/* the mouse for the toolkit (45f7:0533 get, 0575 set) */
+static int hal_big_mouse_x(void)
+{
+	RUN(big_mouse_x);
+	if (!big_ui_frame())
+		return DECLINE(big_mouse_x);
+	rAX = (uint16_t)((int16_t)DS16(0x7036) / pk);
+	cpu.icount += 1;
+	return DONE(big_mouse_x);
+}
+
+static int hal_big_mouse_y(void)
+{
+	RUN(big_mouse_y);
+	if (!big_ui_frame())
+		return DECLINE(big_mouse_y);
+	rAX = (uint16_t)((int16_t)DS16(0x7038) / pk);
+	cpu.icount += 1;
+	return DONE(big_mouse_y);
+}
+
+static int hal_big_mouse_set(void)
+{
+	RUN(big_mouse_set);
+	if (!big_ui_frame())
+		return DECLINE(big_mouse_set);
+	wr16(LIN(sDS, 0x7036), (uint16_t)big_k((int16_t)BP16(6)));
+	wr16(LIN(sDS, 0x7038), (uint16_t)big_k((int16_t)BP16(8)));
+	rAX = DS16(0x7038);
+	cpu.icount += 4;
+	return DONE(big_mouse_set);
+}
+
+/* the main screen: the battlefield starts right of the menu (a toolkit
+ * dialog, so its edge is the toolkit's): mov [bp-58], ax */
+static int hal_big_menu_x(void)
+{
+	RUN(big_menu_x);
+	if (pk < 2)
+		return DECLINE(big_menu_x);
+	rAX = (uint16_t)big_k((int16_t)rAX);
+	SETBP16(-58, rAX);
+	cpu.icount += 1;
+	return DONE(big_menu_x);
+}
+
+/* the game's own code using a dialog's edges (the toolkit's) to draw: the
+ * four words x1, y1, x2, y2 at the stack's top, before a call */
+static int big_rect_args(void)
+{
+	if (pk < 2)
+		return 0;
+	SETSP16(0, big_k((int16_t)SP16(0)));
+	SETSP16(2, big_k((int16_t)SP16(2)));
+	SETSP16(4, big_k((int16_t)SP16(4) + 1) - 1);
+	SETSP16(6, big_k((int16_t)SP16(6) + 1) - 1);
+	return 0;
+}
+
+/* the player set-up repainting the background where its dialog was */
+static int hal_big_setup_bg(void)
+{
+	RUN(big_setup_bg);
+	big_rect_args();
+	return DECLINE(big_setup_bg);
+}
+
+/* the toolkit reading the screen's size: cmp word [ef3a], n; cmp ax, [m];
+ * mov ax, [m] */
+static uint16_t big_scr(uint16_t a)
+{
+	return (uint16_t)((int16_t)DS16(a) / pk);
+}
+
+static int big_cmp_mem_imm(uint16_t a, uint16_t imm)
+{
+	alu_sub(big_scr(a), imm, 0, 2, FM_ALL);
+	cpu.icount += 1;
+	return 1;
+}
+
+static int hal_big_scr1(void)
+{
+	RUN(big_scr1);
+	if (pk < 2)
+		return DECLINE(big_scr1);
+	big_cmp_mem_imm(0xef3a, 0x12c);
+	return DONE(big_scr1);
+}
+
+static int hal_big_scr2(void)
+{
+	RUN(big_scr2);
+	if (pk < 2)
+		return DECLINE(big_scr2);
+	big_cmp_mem_imm(0xef3a, 0xd2);
+	return DONE(big_scr2);
+}
+
+static int hal_big_scr3(void)
+{
+	RUN(big_scr3);
+	if (pk < 2)
+		return DECLINE(big_scr3);
+	alu_sub(rAX, big_scr(0xef3e), 0, 2, FM_ALL);
+	cpu.icount += 1;
+	return DONE(big_scr3);
+}
+
+static int hal_big_scr4(void)
+{
+	RUN(big_scr4);
+	if (pk < 2)
+		return DECLINE(big_scr4);
+	rAX = big_scr(0xef3e);
+	cpu.icount += 1;
+	return DONE(big_scr4);
+}
+
+static int hal_big_scr5(void)
+{
+	RUN(big_scr5);
+	if (pk < 2)
+		return DECLINE(big_scr5);
+	alu_sub(rAX, big_scr(0xef3a), 0, 2, FM_ALL);
+	cpu.icount += 1;
+	return DONE(big_scr5);
+}
+
+static int hal_big_scr6(void)
+{
+	RUN(big_scr6);
+	if (pk < 2)
+		return DECLINE(big_scr6);
+	rAX = big_scr(0xef3a);
+	cpu.icount += 1;
+	return DONE(big_scr6);
+}
 
 /* ---- the game's menus ------------------------------------------------------------------- */
 

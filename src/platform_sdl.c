@@ -496,10 +496,10 @@ static void otext(int x, int y, const char *s, uint32_t argb)
 }
 
 enum { M_DISPLAY, M_WINSIZE, M_FSMODE, M_VSYNC, M_MAXFPS, M_INBETWEEN, M_SCALING, M_ASPECT, M_FILTER, M_SHOWFPS,
-       M_PICSCALE, M_COUNT };
+       M_PICSCALE, M_SCALESTYLE, M_COUNT };
 static const char *const m_label[M_COUNT] = {
 	"Display", "Window size", "Fullscreen resolution", "VSync", "Frame rate limit", "In-between frames",
-	"Scaling", "Aspect ratio", "Filter", "Show frame rate", "Picture scale",
+	"Scaling", "Aspect ratio", "Filter", "Show frame rate", "Picture scale", "Scale style",
 };
 static const char *const m_help[M_COUNT][2] = {
 	{ "Borderless covers the desktop. Exclusive fullscreen sets the", "monitor to the resolution below. Alt+Enter also toggles." },
@@ -513,6 +513,7 @@ static const char *const m_help[M_COUNT][2] = {
 	{ "Sharp: crisp, evenly sized pixels. Smooth: soft edges.", "Blocky: nearest pixel, can leave uneven rows and columns." },
 	{ "Frames shown per second, and new pictures from the game.", "" },
 	{ "Modes above 1024x768: the game draws at a share of the size,", "so text and tanks stay big. Restart the game to apply." },
+	{ "Whole picture: drawn smaller and enlarged. Bigger pieces: every", "pixel drawn, menus and text enlarged. Restart to apply." },
 };
 static int menu_open, menu_sel;
 static uint64_t hint_until_ms;
@@ -646,6 +647,9 @@ static void m_value(int item, char *s, size_t n)
 	case M_SHOWFPS:
 		snprintf(s, n, "%s", dset.show_fps ? "On" : "Off");
 		break;
+	case M_SCALESTYLE:
+		snprintf(s, n, "%s", dset.scale_style == SCALE_STYLE_PIECES ? "Bigger pieces" : "Whole picture");
+		break;
 	case M_PICSCALE:
 		if (dset.picture_scale)
 			snprintf(s, n, "%dx%s", dset.picture_scale, dset.picture_scale == 1 ? ", every pixel" : "");
@@ -732,6 +736,9 @@ static void menu_change(int dir)
 		break;
 	case M_PICSCALE:
 		dset.picture_scale = (dset.picture_scale + 5 + dir) % 5;
+		break;
+	case M_SCALESTYLE:
+		dset.scale_style = !dset.scale_style;
 		break;
 	}
 	apply_quiet_until = SDL_GetTicks() + 500;
