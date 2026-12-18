@@ -108,8 +108,14 @@ The `VGA ROM fonts` (`build/fonts.bin`) are dumped from DOSBox by `scripts/make-
 
 ```sh
 scripts/equivalence.sh       # compiled vs interpreter, and compiled at 30 fps: traces must be identical
+make test-nheap              # native heap checks (no game files needed)
 scripts/equivalence.sh arm   # also the Miyoo build under QEMU (docker, linux/arm/v7)
 ```
+
+On GitHub Actions the `replays` job downloads the shareware game from the original port's
+v0.3.4 release (checked against a fixed checksum), recompiles it and runs
+`scripts/equivalence.sh` on every pull request. The game is only used there, never stored
+or uploaded.
 
 The sessions in `tests/` are scripted input on a virtual 25 MIPS clock, so every run is
 deterministic. The ARM runs need binfmt support for arm
@@ -141,6 +147,23 @@ difference in registers, memory or picture state (`SCORCH_NATIVE_CHECK_ONLY=line
 to routines whose name contains the text); the counts are in the log at exit. A routine that
 waits for the retrace shows the timer ticks of its wait as a difference there, because the
 checked original runs with interrupts held.
+
+### Native heap
+
+On Windows and Linux desktops (`NATIVE_HEAP`, `src/nheap.c`) the game's memory blocks
+(`malloc`, `farmalloc`, `new`, `free` and `realloc` of its C runtime) come from normal host
+memory instead of the 640 KB below the video memory, with up to 1 GB of address space
+(256 MB in a 32-bit build) and no ceiling of their own. The game's heap is what grows with the
+screen size (it keeps a block per screen column), so with it out of the way the game's DOS
+memory stays at the same 389 KB at every screen size (it reached 560 KB at 1024x768 before).
+Each block gets a segment of its own (D000-EFFF, which the game never uses otherwise), so the
+game keeps its far pointers; blocks are rounded as Borland's heap rounds them, and cleared.
+It is on with the native routines (`--native`, on by default on Windows) and
+`--no-native-heap` (or `SCORCH_NATIVE_HEAP=0`) turns it off. The Miyoo build keeps the game's
+own heap. `make test-nheap` runs checks that need no game files, and a test build with
+`make HOST_DEFS=-DNHEAP_CHECK` logs any read or write outside a heap block.
+`--frame-log FILE` writes a line for every picture that stays on screen, with a hash of it,
+to compare two runs picture by picture.
 
 ## Windows
 

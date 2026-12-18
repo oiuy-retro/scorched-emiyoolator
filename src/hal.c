@@ -6,6 +6,7 @@
  */
 #include "hal.h"
 #include "gamemenu.h"
+#include "nheap.h"
 #include "machine.h"
 
 #include <stdlib.h>
@@ -273,6 +274,109 @@ static void wait_until_ns(uint64_t t_ns, uint16_t ip)
 		time_sleep_until_us((stop + 999) / 1000);
 		compiled_checkpoint(ip);
 	}
+}
+
+/* ---- the far heap (nheap.c) ------------------------------------------------------------ */
+
+/* the runtime's heap routines keep the caller's DS at cs:30fc */
+static void heap_ret(uint16_t seg, uint16_t off, int icount)
+{
+	wr16(LIN(sCS, 0x30fc), sDS);
+	rDX = seg;
+	rAX = off;
+	cpu.icount += (uint64_t)icount;
+	ret_far();
+}
+
+/* a new block of size bytes for malloc, farmalloc and realloc: 0 when the
+ * native heap cannot give one (left to the runtime's own heap) */
+static int heap_new(uint32_t size, uint16_t *seg)
+{
+	return nheap_on && size > 0 && size <= NHEAP_MAX && nheap_alloc(size, seg);
+}
+
+/* void far *malloc(unsigned size) */
+static int hal_malloc(void)
+{
+	uint16_t seg;
+	RUN(malloc);
+	if (!heap_new(arg(0), &seg))
+		return DECLINE(malloc);
+	heap_ret(seg, 4, 60);
+	return DONE(malloc);
+}
+
+/* void far *farmalloc(unsigned long size) */
+static int hal_farmalloc(void)
+{
+	uint16_t seg;
+	RUN(farmalloc);
+	if (!heap_new(arg(0) | (uint32_t)arg(1) << 16, &seg))
+		return DECLINE(farmalloc);
+	heap_ret(seg, 4, 60);
+	return DONE(farmalloc);
+}
+
+/* void far free(void far *block): blocks from the DOS heap go to the runtime */
+static int hal_free(void)
+{
+	uint16_t seg = arg(1);
+	RUN(free);
+	if (!nheap_owns(seg))
+		return DECLINE(free);
+	nheap_free(seg);
+	wr16(LIN(sCS, 0x30fc), sDS);
+	rDX = seg;
+	cpu.icount += 40;
+	ret_far();
+	return DONE(free);
+}
+
+/* realloc and farrealloc: a new block, the old one's data, the old one freed */
+static int heap_realloc(int id, uint32_t size)
+{
+	uint16_t off = arg(0), seg = arg(1), nseg;
+	uint32_t n;
+
+	if (!nheap_on || (seg && !nheap_owns(seg)))
+		return 0; /* the runtime's own block */
+	if (!seg) { /* realloc(NULL, size) is malloc(size) */
+		if (!heap_new(size, &nseg))
+			return 0;
+		heap_ret(nseg, 4, 60);
+		return 1;
+	}
+	if (size == 0) { /* realloc(block, 0) frees it */
+		nheap_free(seg);
+		heap_ret(0, 0, 40);
+		return 1;
+	}
+	if (!heap_new(size, &nseg)) { /* no larger block: the old one stays */
+		heap_ret(0, 0, 40);
+		return 1;
+	}
+	n = nheap_size(seg) + 4 - off;
+	if (n > size)
+		n = size;
+	memcpy(mem + LIN(nseg, 4), mem + LIN(seg, off), n);
+	nheap_free(seg);
+	heap_ret(nseg, 4, 100 + n / 2);
+	return 1;
+}
+
+/* void far *realloc(void far *block, unsigned size) */
+static int hal_realloc(void)
+{
+	RUN(realloc);
+	return heap_realloc(HAL_realloc, arg(2)) ? DONE(realloc) : DECLINE(realloc);
+}
+
+/* void far *farrealloc(void far *block, unsigned long size) */
+static int hal_farrealloc(void)
+{
+	RUN(farrealloc);
+	return heap_realloc(HAL_farrealloc, arg(2) | (uint32_t)arg(3) << 16) ? DONE(farrealloc)
+	                                                                       : DECLINE(farrealloc);
 }
 
 /* ---- sound and the timer -------------------------------------------------------------- */

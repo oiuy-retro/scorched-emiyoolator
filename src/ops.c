@@ -4,7 +4,9 @@
 #include "ops.h"
 
 Cpu cpu;
+#ifndef NATIVE_HEAP
 uint8_t mem[MEM_SIZE + 16] __attribute__((aligned(64)));
+#endif
 
 const uint8_t parity_table[256] = {
 #define P2(n) n, n ^ 1, n ^ 1, n
@@ -71,7 +73,7 @@ void str_stos(int size, int rep)
 	/* fast path: forward fill of plain RAM within one segment */
 	if (step > 0 && size <= 2) {
 		uint32_t bytes = (uint32_t)rCX * size, a = LIN(sES, rDI);
-		if ((uint32_t)rDI + bytes <= 0x10000u && a + bytes <= 0xA0000u) {
+		if ((uint32_t)rDI + bytes <= 0x10000u && (a + bytes <= 0xA0000u || a >= 0xC0000u)) {
 			if (size == 1) {
 				memset(mem + a, (int)v, bytes);
 			} else {
