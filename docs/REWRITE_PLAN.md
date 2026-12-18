@@ -34,8 +34,9 @@ What they lack, and what the first chunk adds:
    data segment as bytes; once data moves into C structs, that hash means nothing.
 3. **Coverage.** The six recordings run 538 of the 1155 functions (47%). A function no
    recording reaches cannot be checked, so it cannot be rewritten yet.
-4. **Running on GitHub Actions.** The game is not in the repository, so Actions only
-   compiles. The replays run in a Claude session, where the game files are at hand.
+4. **Running on GitHub Actions**, now in place (PR 5): the `replays` job downloads the shareware
+   game from the original port's release (with a fixed checksum), recompiles it and runs
+   `scripts/equivalence.sh` on every pull request. Every chunk below adds its checks there.
 
 ## The chunks
 
@@ -139,11 +140,3 @@ Checks: as above, on the plain C build; the Windows build on Actions.
   blind. Any left at the end stay translated until a recording covers them.
 - **The Miyoo build**: it keeps the translated code throughout unless you ask otherwise,
   so it is never put at risk by this work.
-
-## A decision for you
-
-The replays need the game files. The upstream project's release zip on GitHub already
-carries the shareware game, so Actions could download it from there and run the whole
-replay suite on every push. Without that, I run the replays in my own session for every PR
-and post the results; Actions keeps checking that everything compiles and runs the checks
-that need no game files. Both work; downloading the game on Actions waits for your yes.
