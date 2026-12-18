@@ -190,7 +190,8 @@ void gamemenu_layout_hook(void)
 
 /* ---- the Display dialog --------------------------------------------------------------------- */
 
-enum { I_DISPLAY, I_WINDOW, I_FULL, I_VSYNC, I_MAXFPS, I_INBETWEEN, I_SCALING, I_ASPECT, I_FILTER, I_SHOWFPS, I_COUNT };
+enum { I_DISPLAY, I_WINDOW, I_FULL, I_VSYNC, I_MAXFPS, I_INBETWEEN, I_SCALING, I_ASPECT, I_FILTER, I_SHOWFPS, I_PICSCALE,
+       I_SCALESTYLE, I_COUNT };
 
 static const int fps_list[] = { 0, 30, 50, 60, 70, 72, 75, 90, 100, 120, 144, 165, 180, 200, 240, 280, 300, 360, 480, 500 };
 #define N_FPS ((int)(sizeof(fps_list) / sizeof(fps_list[0])))
@@ -321,6 +322,21 @@ void gamemenu_display(void)
 	counts[I_FILTER] = (uint16_t)k;
 	vals[I_FILTER] = (uint16_t)dset.filter;
 	vals[I_SHOWFPS] = (uint16_t)dset.show_fps;
+	k = 0;
+	snprintf(names[k++], 24, "Auto");
+	snprintf(names[k++], 24, "1x, Every Pixel");
+	snprintf(names[k++], 24, "2x");
+	snprintf(names[k++], 24, "3x");
+	snprintf(names[k++], 24, "4x");
+	lists[I_PICSCALE] = put_list(names, k);
+	counts[I_PICSCALE] = (uint16_t)k;
+	vals[I_PICSCALE] = (uint16_t)dset.picture_scale;
+	k = 0;
+	snprintf(names[k++], 24, "Whole Picture");
+	snprintf(names[k++], 24, "Bigger Pieces");
+	lists[I_SCALESTYLE] = put_list(names, k);
+	counts[I_SCALESTYLE] = (uint16_t)k;
+	vals[I_SCALESTYLE] = (uint16_t)dset.scale_style;
 
 	/* the dialog, as the main menu makes its own */
 	TK_CALL(TK_PRESS, p_off, p_seg, idx, 1);
@@ -338,7 +354,7 @@ void gamemenu_display(void)
 	{
 		static const char *const label[I_COUNT] = {
 			"~Display:", "~Window Size:", "~Full Screen:", "~VSync", "~Max Frame Rate:", "~In-between Frames",
-			"~Scaling:", "~Aspect:", "Fil~ter:", "Show Frame ~Rate",
+			"~Scaling:", "~Aspect:", "Fil~ter:", "Show Frame ~Rate", "~Picture Scale:", "Scale St~yle:",
 		};
 		for (i = 0; i < I_COUNT; i++) {
 			uint16_t l = put_str(label[i]), y = (uint16_t)(5 + i * ROW);
@@ -385,6 +401,10 @@ void gamemenu_display(void)
 	if (vals[I_FILTER] < 3)
 		dset.filter = vals[I_FILTER];
 	dset.show_fps = vals[I_SHOWFPS] != 0;
+	if (vals[I_PICSCALE] < 5)
+		dset.picture_scale = vals[I_PICSCALE];
+	if (vals[I_SCALESTYLE] < 2)
+		dset.scale_style = vals[I_SCALESTYLE];
 
 	changed = memcmp(&old, &dset, sizeof(dset)) != 0;
 	apply = old.display != dset.display || old.win_w != dset.win_w || old.win_h != dset.win_h ||

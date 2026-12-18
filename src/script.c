@@ -239,6 +239,10 @@ static void run(const Ev *e, uint64_t now)
 		vga_render(fb->pixels, fb->w, fb->h, fb->pitch);
 		ui_draw(fb);
 		write_ppm(e->arg);
+	} else if (!strcmp(e->cmd, "picshot")) {
+		/* the game's picture at its own size, not scaled to the window */
+		if (vga_write_picture(e->arg))
+			LOG("script: no picture for %s", e->arg);
 	} else if (!strcmp(e->cmd, "quit")) {
 		machine_exit(0);
 	} else {

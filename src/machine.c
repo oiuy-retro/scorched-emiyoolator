@@ -73,7 +73,7 @@ uint64_t time_ns(void)
 static uint64_t icount_at(uint64_t t_us)
 {
 	uint64_t t_ns = t_us * 1000;
-	if (t_ns <= time_offset_ns)
+	if ((int64_t)(t_ns - time_offset_ns) <= 0) /* the offset can be "negative": see machine_speed */
 		return 0;
 	return ((t_ns - time_offset_ns) * v_ipus + 999) / 1000;
 }
@@ -613,9 +613,31 @@ void run_until(uint16_t cs, uint16_t ip, uint16_t sp_min)
 			interp_count++;
 			if (cpu.ip == ip && sCS == cs && sSS == ss && rSP >= sp_min)
 				return;
+			/* a native routine that starts inside the block */
+			if (unlikely(hal_on) && hal_ip_maybe(cpu.ip) && hal_interp(sCS, cpu.ip))
+				goto look;
 		}
 		interp_count++;
+	look:;
 	}
+}
+
+/* The game's own speed (the instructions per microsecond of its clock) times f,
+ * from now on; the clock goes on from where it is. A bigger screen mode takes
+ * it (hal.c), so the game draws its many more pixels in the time it takes at
+ * 1024x768. */
+void machine_speed(double f)
+{
+	uint64_t now = time_ns(), v = (uint64_t)((mcfg.mips >= 1.0 ? mcfg.mips : 1.0) * f + 0.5);
+	if (v < 1)
+		v = 1;
+	if (v == v_ipus)
+		return;
+	v_ipus = v;
+	/* the same time now at the new speed (unsigned: it may wrap below zero) */
+	time_offset_ns = now - cpu.icount * 1000 / v_ipus;
+	cpu.deadline = cpu.icount + 1;
+	LOG("speed: %.1f MIPS for the game's clock", (double)v_ipus);
 }
 
 void machine_run(void)

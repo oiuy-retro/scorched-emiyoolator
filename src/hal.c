@@ -8,7 +8,11 @@
 #include "gamemenu.h"
 #include "nheap.h"
 #include "machine.h"
+#include "platform.h"
+#include "settings.h"
+#include "ops.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -30,6 +34,7 @@ static const struct {
 };
 
 static uint8_t hal_ok[HAL_COUNT];
+uint8_t hal_ips[0x10000 / 8];
 /* Fastgraph's VESA bank switch that the drawing code calls (see vesa_bank) */
 #define BANK_SIG "53 88 16 f3 9f 88 16 f4 9f a1 6c bc f6 e2 50 33"
 static int bank_fn_ok;
@@ -91,6 +96,9 @@ void hal_init(int on)
 			LOG("native: %s at %04x:%04x does not match this SCORCH.EXE, left to the original code",
 			    hal_tab[i].name, hal_tab[i].cs, hal_tab[i].ip);
 	}
+	for (i = 0; i < HAL_COUNT; i++)
+		if (hal_ok[i])
+			hal_ips[hal_tab[i].ip >> 3] |= (uint8_t)(1 << (hal_tab[i].ip & 7));
 	bank_fn_ok = sig_matches(0x4b31, 0x10be, BANK_SIG);
 	if (getenv("SCORCH_NATIVE_CHECK"))
 		check_every = atoi(getenv("SCORCH_NATIVE_CHECK"));
@@ -205,7 +213,7 @@ int hal_run(int id)
 {
 	if (!hal_ok[id])
 		return 0;
-	if (unlikely(check_every) && hal_tab[id].resume && !hal_checking &&
+	if (unlikely(check_every) && hal_tab[id].resume && !hal_checking && strncmp(hal_tab[id].name, "modes_", 6) && strncmp(hal_tab[id].name, "wide_", 5) && strncmp(hal_tab[id].name, "big_", 4) &&
 	    (!check_only || strstr(hal_tab[id].name, check_only)) && ++check_n[id] % check_every == 0) {
 		check_start(id);
 		return 0;
@@ -1310,6 +1318,1327 @@ static int hal_putimage_v(void)
 	rDI = di;
 	cpu.icount += 30 + (uint64_t)h * (12 + w / 2);
 	return DONE(putimage_v);
+}
+
+/* ---- screen modes above 1024x768 (desktop builds) ------------------------------------------- */
+
+/*
+ * The game keeps its screen modes in a list of nine records (DGROUP:6B66,
+ * 44h bytes each: a far pointer to the name, the size, the colours, the
+ * pixel shape, eleven far pointers to the drawing driver, Fastgraph's mode
+ * number), with the count at DGROUP:6DCA; its Graphics Mode choice takes up
+ * to 20. Fastgraph, its graphics library, stops at 1024x768 (mode 27, VESA
+ * 105h): the size of each of its modes is in its own tables (DGROUP:B926 ..
+ * BA9A, one word per mode).
+ *
+ * On the desktop the list goes on past the nine: the extra records live in
+ * free space of the fake BIOS ROM, copies of the 1024x768 record with another
+ * size and name, and the count says how many there are. The routines above
+ * read a record by its number; for a bigger mode they read the extra record
+ * instead, and for the game's own nine the original code runs. When the game
+ * starts a bigger mode, Fastgraph's mode 27 gets that size in its tables
+ * (width, height, bytes per row, text columns and rows, 64 KB banks per
+ * page) and the VESA BIOS offers 105h at that size, with picture memory for
+ * one page, as 1 MB was for 1024x768. Fastgraph then sets the mode, clips and
+ * draws exactly as it does at 1024x768, and the game reads the size back from
+ * Fastgraph as it always did.
+ *
+ * The picture scale setting (settings.c) can have the game draw a bigger mode
+ * at a share of its size, which the display then enlarges to the screen: at
+ * 3840x2160 and 2x the game draws 1920x1080, so its text, tanks and weapons
+ * are twice as big on the screen. The game only ever sees the size it draws.
+ */
+#define DG 0x5048          /* the game's data segment */
+#define MODES 0x6b66       /* its screen modes */
+#define MODE_LEN 0x44
+#define MODE_COUNT 0x6dca
+#define MODES_GAME 9       /* the game's own */
+#define MODES_MAX 20       /* what the Graphics Mode choice takes */
+#define XM_MAX (MODES_MAX - MODES_GAME)
+#define XM_REC 0xe800      /* the extra records, in the fake BIOS ROM */
+#define XM_NAME 0xed00     /* and their names */
+#define FG_MODE 27         /* Fastgraph's 1024x768 256-colour mode */
+#define XM_MAX_BANKS 255   /* Fastgraph keeps the bank in a byte */
+
+static int xm_n;
+static uint16_t xm_w[XM_MAX], xm_h[XM_MAX];  /* the size as the list names it */
+
+/* the extra mode for a record offset (number * 44h), or -1 */
+static int xm_of(uint16_t r)
+{
+	int k;
+	if (r % MODE_LEN)
+		return -1;
+	k = r / MODE_LEN;
+	return k >= MODES_GAME && k < MODES_GAME + xm_n ? k - MODES_GAME : -1;
+}
+
+static uint32_t xm_rec(int i)
+{
+	return LIN(BIOS_SEG, (uint16_t)(XM_REC + i * MODE_LEN));
+}
+
+static int xm_banks(int w, int h)
+{
+	return (int)(((uint32_t)w * (uint32_t)h + 0xFFFF) >> 16);
+}
+
+static inline int xm_valid(int w, int h)
+{
+	return w >= 1024 && h >= 576 && !(w == 1024 && h == 768) && w <= PIC_MAX_W && h <= PIC_MAX_H &&
+	       (w & 7) == 0 && (h & 1) == 0 && xm_banks(w, h) <= XM_MAX_BANKS;
+}
+
+#ifndef PLATFORM_MIYOO
+static void xm_add(int w, int h)
+{
+	int i;
+	if (!xm_valid(w, h) || xm_n >= XM_MAX)
+		return;
+	for (i = 0; i < xm_n; i++)
+		if (xm_w[i] == w && xm_h[i] == h)
+			return;
+	/* in order of size, then width, as the game's own list runs */
+	for (i = xm_n; i > 0 && ((long)xm_w[i - 1] * xm_h[i - 1] > (long)w * h ||
+	                         ((long)xm_w[i - 1] * xm_h[i - 1] == (long)w * h && xm_w[i - 1] > w)); i--) {
+		xm_w[i] = xm_w[i - 1];
+		xm_h[i] = xm_h[i - 1];
+	}
+	xm_w[i] = (uint16_t)w;
+	xm_h[i] = (uint16_t)h;
+	xm_n++;
+}
+
+/* the size in the game's settings file (GRAPHICS_MODE=WxH), so a mode chosen
+ * before stays in the list on another screen */
+static void xm_cfg_size(const char *dir, int *w, int *h)
+{
+	static const char *names[] = { "SCORCH.CFG", "scorch.cfg", "Scorch.cfg" };
+	char path[1100], line[256];
+	unsigned i;
+	*w = *h = 0;
+	for (i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+		FILE *f;
+		snprintf(path, sizeof(path), "%s/%s", dir ? dir : ".", names[i]);
+		f = fopen(path, "r");
+		if (!f)
+			continue;
+		while (fgets(line, sizeof(line), f))
+			if (!strncmp(line, "GRAPHICS_MODE=", 14) && sscanf(line + 14, "%dx%d", w, h) != 2)
+				*w = *h = 0;
+		fclose(f);
+		return;
+	}
+}
+
+#endif
+
+void hal_big_modes(const char *game_dir)
+{
+#ifndef PLATFORM_MIYOO
+	/* the usual sizes up to the screen's (all of them without a window) */
+	static const uint16_t sizes[][2] = {
+		{ 1152, 864 }, { 1280, 960 }, { 1280, 1024 }, { 1600, 900 }, { 1600, 1200 },
+		{ 1920, 1080 }, { 1920, 1200 }, { 2560, 1440 }, { 3840, 2160 },
+	};
+	int dw = 0, dh = 0, cw, ch, i;
+	uint32_t last = LIN(DG, MODES + (MODES_GAME - 1) * MODE_LEN), name;
+	char s[16];
+
+	xm_n = 0;
+	if (!hal_on || !hal_ok[HAL_modes_fgmode] || !hal_ok[HAL_modes_record])
+		return;
+	/* the game's list as this code knows it: nine, the last 1024x768 */
+	if (rd16(LIN(DG, MODE_COUNT)) != MODES_GAME || rd16(last + 0x42) != FG_MODE ||
+	    strcmp((const char *)mem + LIN(rd16(last + 2), rd16(last)), "1024x768")) {
+		LOG("screen modes: the game's list is not as expected, no bigger modes");
+		return;
+	}
+	xm_cfg_size(game_dir, &cw, &ch);
+	/* recorded sessions (virtual time) get them only for a bigger size in
+	 * SCORCH.CFG: the longer list changes the game's timing, so the other
+	 * replays stay exactly as they were */
+	if (!mcfg.realtime && !xm_valid(cw, ch))
+		return;
+	plat_desktop_size(&dw, &dh);
+	xm_add(cw, ch);
+	if (dw > 0 && dh > 0)
+		xm_add(dw & ~7, dh & ~1);
+	for (i = 0; i < (int)(sizeof(sizes) / sizeof(sizes[0])); i++)
+		if (dw <= 0 || dh <= 0 || (sizes[i][0] <= dw && sizes[i][1] <= dh))
+			xm_add(sizes[i][0], sizes[i][1]);
+	name = LIN(BIOS_SEG, XM_NAME);
+	for (i = 0; i < xm_n; i++) {
+		uint32_t r = xm_rec(i);
+		memcpy(mem + r, mem + last, MODE_LEN);
+		snprintf(s, sizeof(s), "%dx%d", xm_w[i], xm_h[i]);
+		memcpy(mem + name, s, strlen(s) + 1);
+		wr16(r, (uint16_t)(name - LIN(BIOS_SEG, 0)));
+		wr16(r + 2, BIOS_SEG);
+		name += 16;
+	}
+	if (xm_n)
+		wr16(LIN(DG, MODE_COUNT), (uint16_t)(MODES_GAME + xm_n));
+	LOG("screen modes: %d bigger than 1024x768 in the game's list", xm_n);
+#else
+	(void)game_dir;
+#endif
+}
+
+/* Fastgraph's mode 27 at w x h, or (w = 0) as it was */
+static const uint16_t fg_tab[] = {
+	0xb926, /* page size: 64 KB banks */
+	0xb964, /* bytes per row */
+	0xb9a2, /* text columns */
+	0xba1e, /* text rows */
+	0xba5c, /* width */
+	0xba9a, /* height */
+};
+static uint16_t fg_orig[6];
+static int fg_saved, fg_patched;
+static int pk = 1; /* the pieces' scale (scale style "pieces"), else 1 */
+static void big_tanks(int k);
+
+static void fg_mode_size(int w, int h)
+{
+	uint16_t v[6];
+	unsigned i;
+	if (!fg_saved) {
+		for (i = 0; i < 6; i++)
+			fg_orig[i] = DS16((uint16_t)(fg_tab[i] + 2 + 2 * FG_MODE));
+		fg_saved = 1;
+	}
+	if (w) {
+		int n = settings_picture_scale(w, h);
+		pk = 1;
+		if (n > 1 && dset.scale_style == SCALE_STYLE_PIECES) {
+			LOG("screen modes: %dx%d with the pieces %d times as big", w, h, n);
+			pk = n;
+		} else if (n > 1) {
+			LOG("screen modes: %dx%d drawn at 1/%d", w, h, n);
+			w = (w / n) & ~7;
+			h = (h / n) & ~1;
+		}
+		v[0] = (uint16_t)xm_banks(w, h);
+		v[1] = (uint16_t)w;
+		v[2] = (uint16_t)(w / 8);
+		v[3] = (uint16_t)(h / 16);
+		v[4] = (uint16_t)w;
+		v[5] = (uint16_t)h;
+		vga_big_mode(w, h, v[0]);
+		/* the game draws pixel by pixel at the CPU's pace: as fast as at
+		 * 1024x768 for the screen as a whole */
+		machine_speed((double)w * h / (1024.0 * 768.0));
+	} else {
+		memcpy(v, fg_orig, sizeof(v));
+		pk = 1;
+		vga_big_mode(0, 0, 0);
+		machine_speed(1.0);
+	}
+	for (i = 0; i < 6; i++)
+		wr16(LIN(sDS, (uint16_t)(fg_tab[i] + 2 + 2 * FG_MODE)), v[i]);
+	fg_patched = w != 0;
+	big_tanks(pk > 2 ? 2 : pk);
+	if (w)
+		LOG("screen modes: Fastgraph mode %d at %dx%d (%d banks)", FG_MODE, w, h, v[0]);
+}
+
+/* push word ds:[bx+6B68]; push word ds:[bx+6B66]: the name */
+static int push_name(uint16_t r)
+{
+	int i = xm_of(r);
+	if (i < 0)
+		return 0;
+	push16(rd16(xm_rec(i) + 2));
+	push16(rd16(xm_rec(i)));
+	cpu.icount += 2;
+	return 1;
+}
+
+static int hal_modes_names_cfg(void)
+{
+	RUN(modes_names_cfg);
+	return push_name(rBX) ? DONE(modes_names_cfg) : DECLINE(modes_names_cfg);
+}
+
+static int hal_modes_names_save(void)
+{
+	RUN(modes_names_save);
+	return push_name(rBX) ? DONE(modes_names_save) : DECLINE(modes_names_save);
+}
+
+static int hal_modes_names_arg(void)
+{
+	RUN(modes_names_arg);
+	return push_name(rBX) ? DONE(modes_names_arg) : DECLINE(modes_names_arg);
+}
+
+static int hal_modes_name_err1(void)
+{
+	RUN(modes_name_err1);
+	return push_name(rBX) ? DONE(modes_name_err1) : DECLINE(modes_name_err1);
+}
+
+static int hal_modes_name_err2(void)
+{
+	RUN(modes_name_err2);
+	return push_name(rBX) ? DONE(modes_name_err2) : DECLINE(modes_name_err2);
+}
+
+/* mov dx, ds:[si+6B68]; mov ax, ds:[si+6B66]: the names for the choice */
+static int hal_modes_names_menu(void)
+{
+	int i = xm_of(rSI);
+	RUN(modes_names_menu);
+	if (i < 0)
+		return DECLINE(modes_names_menu);
+	rDX = rd16(xm_rec(i) + 2);
+	rAX = rd16(xm_rec(i));
+	cpu.icount += 2;
+	return DONE(modes_names_menu);
+}
+
+/* mov di, ds:[bx+6BA8]: Fastgraph's mode number, as the driver starts the
+ * mode; here Fastgraph's mode 27 gets the size wanted */
+static int hal_modes_fgmode(void)
+{
+	int i = xm_of(rBX);
+	RUN(modes_fgmode);
+	if (i < 0) {
+		if (fg_patched)
+			fg_mode_size(0, 0);
+		return DECLINE(modes_fgmode);
+	}
+	fg_mode_size(xm_w[i], xm_h[i]);
+	rDI = rd16(xm_rec(i) + 0x42);
+	cpu.icount += 1;
+	return DONE(modes_fgmode);
+}
+
+/* mov ds:[bx+6B6A], ax and mov ds:[bx+6B6C], ax: the size Fastgraph reports */
+static int hal_modes_width(void)
+{
+	int i = xm_of(rBX);
+	RUN(modes_width);
+	if (i < 0)
+		return DECLINE(modes_width);
+	wr16(xm_rec(i) + 4, rAX);
+	cpu.icount += 1;
+	return DONE(modes_width);
+}
+
+static int hal_modes_height(void)
+{
+	int i = xm_of(rBX);
+	RUN(modes_height);
+	if (i < 0)
+		return DECLINE(modes_height);
+	wr16(xm_rec(i) + 6, rAX);
+	cpu.icount += 1;
+	return DONE(modes_height);
+}
+
+/* ax = 6B66 + number * 44h; mov [bp-2], ds; mov [bp-4], ax: a far pointer to
+ * the current record, which the game copies the driver from */
+static int hal_modes_record(void)
+{
+	int i = xm_of((uint16_t)(rAX - MODES));
+	RUN(modes_record);
+	if (i < 0)
+		return DECLINE(modes_record);
+	wr16(LIN(sSS, (uint16_t)(rBP - 2)), BIOS_SEG);
+	wr16(LIN(sSS, (uint16_t)(rBP - 4)), (uint16_t)(xm_rec(i) - LIN(BIOS_SEG, 0)));
+	cpu.icount += 2;
+	return DONE(modes_record);
+}
+
+/* imul ax, ax, n; cwd: the game multiplies a row count in 16 bits and
+ * divides; on a screen taller than the game knew the product no longer fits.
+ * Then the whole product goes to dx:ax for the idiv that follows, as a 32-bit
+ * multiply would leave it; while it fits, the original code runs. */
+static int wide_muldiv(int id)
+{
+	uint8_t n = rd8(LIN(hal_tab[id].cs, (uint16_t)(hal_tab[id].ip + 2)));
+	int32_t v = (int32_t)(int16_t)rAX * n;
+	if (v == (int16_t)v)
+		return 0;
+	rAX = (uint16_t)v;
+	rDX = (uint16_t)((uint32_t)v >> 16);
+	cpu.cf = 1;
+	cpu.of = 1;
+	cpu.icount += 2;
+	return 1;
+}
+
+#define WIDE(id)                                                     \
+	static int hal_##id(void)                                    \
+	{                                                            \
+		RUN(id);                                             \
+		return wide_muldiv(HAL_##id) ? DONE(id) : DECLINE(id);       \
+	}
+WIDE(wide_sky1)
+WIDE(wide_sky2)
+WIDE(wide_sky3)
+WIDE(wide_sky4)
+WIDE(wide_sky5)
+WIDE(wide_sky6)
+WIDE(wide_sky7)
+WIDE(wide_sky8)
+
+/* ---- bigger pieces: the text, menus, tanks and weapons pk times as big ----------------------- */
+
+/*
+ * With the scale style "pieces" a mode above 1024x768 is drawn every pixel,
+ * and the game's pieces are drawn pk times as big. They only change in such a
+ * mode (pk > 1); elsewhere the original code runs.
+ *
+ * The menus and dialogs: the game's dialog toolkit (segment 4029) works as if
+ * the screen were pk times smaller (W/pk x H/pk), with all its sizes as the
+ * game made them. Where the toolkit draws (the drawing driver's point, lines
+ * and boxes, the text printer, the screen saves under a dialog), what it asks
+ * for at (x, y) is drawn pk times as big at (pk x, pk y); where it reads the
+ * screen's size or the mouse it gets them divided by pk. So a dialog keeps its
+ * layout and only grows, and the clicks land where it is drawn.
+ */
+
+/* a box of colour c straight into the picture, clipped as Fastgraph clips */
+static void big_fill(int x, int y, int w, int h, uint8_t c)
+{
+	uint32_t bank, base, mask = vga_native_vram_mask();
+	uint8_t *v = vga_native_vesa(&bank);
+	int x1 = x, y1 = y, x2 = x + w - 1, y2 = y + h - 1, yy;
+	uint16_t pitch = DS16(FG_PITCH);
+	if (!v)
+		return;
+	if (x1 < (int16_t)DS16(0x9a06))
+		x1 = (int16_t)DS16(0x9a06);
+	if (x2 > (int16_t)DS16(0x9a08))
+		x2 = (int16_t)DS16(0x9a08);
+	if (y1 < (int16_t)DS16(0x9a0a))
+		y1 = (int16_t)DS16(0x9a0a);
+	if (y2 > (int16_t)DS16(0x9a0c))
+		y2 = (int16_t)DS16(0x9a0c);
+	if (x1 > x2 || y1 > y2)
+		return;
+	base = (uint32_t)DS8(FG_BANK0) << 16;
+	for (yy = y1; yy <= y2; yy++) {
+		uint32_t o = base + (uint32_t)yy * pitch + (uint32_t)x1;
+		if ((o & mask) + (uint32_t)(x2 - x1 + 1) <= mask + 1)
+			memset(v + (o & mask), c, (size_t)(x2 - x1 + 1));
+	}
+	vga_native_drawn((uint32_t)(x2 - x1 + 1) * (uint32_t)(y2 - y1 + 1));
+}
+
+/* the colour, as the driver's setcolor leaves it */
+static void big_color(uint8_t c)
+{
+	wr8(LIN(sDS, FG_COLOR), c);
+	wr8(LIN(sDS, FG_COLORW), c);
+	wr8(LIN(sDS, (uint16_t)(FG_COLORW + 1)), c);
+}
+
+#define SP16(d) rd16(LIN(sSS, (uint16_t)(rSP + (d))))
+#define SETSP16(d, v) wr16(LIN(sSS, (uint16_t)(rSP + (d))), (uint16_t)(v))
+#define SETBP16(d, v) wr16(LIN(sSS, (uint16_t)(rBP + (d))), (uint16_t)(v))
+
+/* the code segments of the game's helpers that draw for their caller: the
+ * boxes (3ebb), circles (3edc) and the text printer (4699) */
+static int big_helper(uint16_t cs)
+{
+	return cs == 0x3ebb || cs == 0x3edc || cs == 0x4699;
+}
+
+static const uint16_t big_virt_vars[] = { 0xef3e, 0xef3a, 0xef38, 0xef3c, 0xef40, 0xef42 };
+#define BIG_NVARS ((int)(sizeof(big_virt_vars) / sizeof(big_virt_vars[0])))
+static struct {
+	int on, all;
+	uint16_t real[BIG_NVARS], bp, v;
+	int16_t d;
+} big_virt;
+
+/* a screen variable's real value, also inside such a stretch */
+static uint16_t big_real(uint16_t a)
+{
+	int i;
+	if (big_virt.on)
+		for (i = 0; i < BIG_NVARS; i++)
+			if (big_virt_vars[i] == a)
+				return big_virt.real[i];
+	return DS16(a);
+}
+
+/* where the toolkit calls the game's own drawing for a dialog or an item (the
+ * dialog's and the items' draw routines): what they draw is the dialog's */
+static int big_draw_site(uint16_t ip)
+{
+	return ip == 0x0409 || ip == 0x0454 || ip == 0x16db || ip == 0x187a || ip == 0x18bf || ip == 0x37d7;
+}
+
+/* the game's routines that draw the status line above the battlefield; it
+ * is drawn as the toolkit draws, pk times as big (cs, first ip, end ip) */
+static const uint16_t big_status[][3] = {
+	{ 0x29c5, 0x0c62, 0x0fe1 }, /* the whole line */
+	{ 0x2b26, 0x0b6e, 0x0c71 }, /* power and angle */
+	{ 0x2b26, 0x0d78, 0x0f44 },
+	{ 0x2b26, 0x135d, 0x14e9 },
+	{ 0x3823, 0x0000, 0x0400 }, /* the second line */
+	{ 0x234a, 0x017d, 0x02bd }, /* the wind */
+	{ 0x35fd, 0x1ddb, 0x1fcf }, /* the main screen's title and footer */
+	{ 0x33d2, 0x0285, 0x0323 }, /* a message in a box */
+	{ 0x24b1, 0x045e, 0x04bb }, /* the start-up message */
+};
+
+static int big_in_status(uint16_t cs, uint16_t ip)
+{
+	unsigned i;
+	for (i = 0; i < sizeof(big_status) / sizeof(big_status[0]); i++)
+		if (cs == big_status[i][0] && ip > big_status[i][1] && ip <= big_status[i][2])
+			return 1;
+	return 0;
+}
+
+/* who drew, from a far return address cs:ip (into the code that called) and
+ * that code's frame bp: past the helpers, the toolkit itself, the game's code
+ * that the toolkit called to draw a dialog or item, or the status line;
+ * then 1 */
+static int big_ui_from(uint16_t cs, uint16_t ip, uint16_t bp)
+{
+	int n, field;
+	for (n = 0; n < 8 && big_helper(cs); n++) {
+		cs = rd16(LIN(sSS, (uint16_t)(bp + 4)));
+		ip = rd16(LIN(sSS, (uint16_t)(bp + 2)));
+		bp = rd16(LIN(sSS, bp));
+	}
+	if (cs == 0x4029 || big_in_status(cs, ip))
+		return 1;
+	/* the tanks' own drawing (3a22) that the status line's routines call
+	 * (as the turret turns) is the battle's, not the line's */
+	field = cs == 0x3a22;
+	for (n = 0; n < 7 && bp; n++) {
+		uint16_t rcs = rd16(LIN(sSS, (uint16_t)(bp + 4))), rip = rd16(LIN(sSS, (uint16_t)(bp + 2)));
+		if (rcs == 0x4029)
+			return big_draw_site(rip);
+		if (rcs == 0x3a22)
+			field = 1;
+		else if (!field && big_in_status(rcs, rip))
+			return 1;
+		bp = rd16(LIN(sSS, bp));
+	}
+	return 0;
+}
+
+/* at a far routine's first instruction: its caller */
+static int big_ui_entry(void)
+{
+	if (pk > 1 && big_virt.all && SP16(2) != 0x45f7)
+		return 1;
+	return pk > 1 && big_ui_from(SP16(2), SP16(0), rBP);
+}
+
+/* inside a far routine with a frame (bp set): its caller */
+static int big_ui_frame(void)
+{
+	if (pk > 1 && big_virt.all && BP16(4) != 0x45f7)
+		return 1;
+	return pk > 1 && big_ui_from(BP16(4), BP16(2), BP16(0));
+}
+
+static int big_k(int v)
+{
+	return v * pk;
+}
+
+/*
+ * The tanks and the weapons (stage 3). In such a mode the battle grows with
+ * the pieces: the game's own tank shapes and sizes, its turrets, its shots'
+ * icons, its shields and its blasts are tk_k times as big, so what the game
+ * draws is also what it plays with (it finds a hit tank or shield by the
+ * colour of the pixel the shot meets). tk_k is pk, at most 2: the game's own
+ * routines that sit a tank on the ground keep a row of at most 21 pixels
+ * under it (5 a side at 1x).
+ */
+
+/* the screen's pixel at (x, y), or 0 outside it */
+static uint8_t *big_px(int x, int y)
+{
+	uint32_t bank, mask = vga_native_vram_mask();
+	uint8_t *v = vga_native_vesa(&bank);
+	if (!v || x < 0 || y < 0 || x > (int16_t)big_real(0xef3e) || y > (int16_t)big_real(0xef3a))
+		return NULL;
+	return v + ((((uint32_t)DS8(FG_BANK0) << 16) + (uint32_t)y * DS16(FG_PITCH) + (uint32_t)x) & mask);
+}
+
+/* the sky's colour at (x, y), as the game's sky pixel (33d2:1519) gives it
+ * for each kind of sky (ds:5110), or -1 where it draws nothing */
+static int big_sky_bit(int x, int y)
+{
+	uint32_t row = LIN(DS16(0x6248), (uint16_t)(DS16(0x6246) + x * 4));
+	return rd8(LIN(rd16(row + 2), (uint16_t)(rd16(row) + (y >> 3)))) & (1 << (y & 7));
+}
+
+static int big_sky_tab(uint16_t a, int y)
+{
+	return (int16_t)rd16(LIN(DS16((uint16_t)(a + 2)), (uint16_t)(DS16(a) + 2 * y)));
+}
+
+static int big_sky(int x, int y)
+{
+	int t;
+	switch (DS16(0x5110)) {
+	case 0:
+		return 0x78;
+	case 2:
+		if (!big_sky_bit(x, y))
+			return 0x78;
+		t = (int16_t)(uint16_t)(big_sky_tab(0x623e, y) * x) % 30;
+		if (t < 0)
+			t = -t;
+		t -= big_sky_tab(0x6242, y);
+		return t < 1 ? 0x78 : (uint8_t)(t + 0x78);
+	case 3:
+		if (!big_sky_bit(x, y))
+			return (uint8_t)big_sky_tab(0x6242, y);
+		t = (int16_t)DS16(0xecbe) ? (int16_t)(y - DS16(0xef40)) / (int16_t)DS16(0xecbe) : 0;
+		return (uint8_t)((t > 20 ? 20 : t) + 0x82);
+	case 4:
+		return big_sky_bit(x, y) ? 0x78 : (uint8_t)big_sky_tab(0x6242, y);
+	case 1:
+	case 5:
+	case 6:
+		return (uint8_t)big_sky_tab(0x6242, y);
+	}
+	return -1;
+}
+
+static void big_put_sky(int x, int y)
+{
+	int c = big_sky(x, y);
+	if (c >= 0)
+		big_fill(x, y, 1, 1, (uint8_t)c);
+}
+
+/* the game's seven kinds of tank (DGROUP:6734, 12h bytes each): the turret's
+ * length, its foot (x, y), the half width, the height, the shape (a far
+ * pointer to dx, dy, colour bytes, 63h at the end; (0, 0) is the middle of
+ * the bottom row) and the name; a tank takes its kind's sizes as it starts.
+ * Here the sizes are made tk_k times as big, and the battle's tanks take
+ * shapes tk_k times as big (each pixel a tk_k x tk_k block, kept in a block
+ * of the native heap) where the game reads a kind's shape; the dialogs,
+ * already drawn pk times as big, keep the original shapes. */
+#define TK_TAB 0x6734
+#define TK_KINDS 7
+static uint16_t tk_orig[TK_KINDS][7];
+static int tk_saved, tk_k = 1;
+static uint16_t tk_seg, tk_off[TK_KINDS];
+
+static void big_tanks(int k)
+{
+	int t, i, n, w, d;
+	uint32_t o;
+	if (k == tk_k)
+		return;
+	if (!tk_saved) {
+		for (t = 0; t < TK_KINDS; t++)
+			for (i = 0; i < 7; i++)
+				tk_orig[t][i] = DS16((uint16_t)(TK_TAB + t * 0x12 + 2 * i));
+		tk_saved = 1;
+	}
+	if (k > 1 && !tk_seg) {
+		/* room for every shape at 4x */
+		for (t = 0, n = 0; t < TK_KINDS; t++) {
+			uint32_t s = LIN(tk_orig[t][6], tk_orig[t][5]);
+			for (i = 0; i < 64 && rd8(s + 3 * i) != 0x63; i++)
+				;
+			n += i * 16 * 3 + 1;
+		}
+		if (!nheap_alloc((uint32_t)n, &tk_seg)) {
+			LOG("pieces: no room for the tanks' shapes, they keep their size");
+			tk_seg = 0;
+			return;
+		}
+	}
+	tk_k = k;
+	o = 4;
+	for (t = 0; t < TK_KINDS; t++) {
+		uint16_t a = (uint16_t)(TK_TAB + t * 0x12);
+		uint32_t s = LIN(tk_orig[t][6], tk_orig[t][5]);
+		if (k == 1) {
+			for (i = 0; i < 7; i++)
+				wr16(LIN(sDS, (uint16_t)(a + 2 * i)), tk_orig[t][i]);
+			continue;
+		}
+		for (i = 0; i < 5; i++)
+			wr16(LIN(sDS, (uint16_t)(a + 2 * i)), (uint16_t)((int16_t)tk_orig[t][i] * k));
+		tk_off[t] = (uint16_t)o;
+		for (i = 0; i < 64 && rd8(s + 3 * i) != 0x63; i++) {
+			int dx = (int8_t)rd8(s + 3 * i), dy = (int8_t)rd8(s + 3 * i + 1);
+			uint8_t c = rd8(s + 3 * i + 2);
+			for (d = 0; d < k; d++)
+				for (w = 0; w < k; w++) {
+					uint32_t q = LIN(tk_seg, (uint16_t)o);
+					wr8(q, (uint8_t)(dx * k - k / 2 + w));
+					wr8(q + 1, (uint8_t)(dy * k - d));
+					wr8(q + 2, c);
+					o += 3;
+				}
+		}
+		wr8(LIN(tk_seg, (uint16_t)o), 0x63);
+		o++;
+	}
+	LOG("pieces: the tanks %d times as big", k);
+}
+
+/* where the tank routines (3ae4) read a kind's shape (bx = kind * 12h):
+ * the battle's tanks get it tk_k times as big, a dialog the original */
+static void big_shape(uint16_t *seg, uint16_t *off)
+{
+	unsigned t = rBX / 0x12u;
+	*seg = DS16((uint16_t)(rBX + 0x6740));
+	*off = DS16((uint16_t)(rBX + 0x673e));
+	if (tk_k > 1 && t < TK_KINDS && rBX % 0x12u == 0 && !big_ui_frame()) {
+		*seg = tk_seg;
+		*off = tk_off[t];
+	}
+}
+
+#define BIG_SHAPE(id)                    \
+	static int hal_##id(void)            \
+	{                                    \
+		RUN(id);                         \
+		big_shape(&rDX, &rAX);           \
+		cpu.icount += 2;                 \
+		return DONE(id);                 \
+	}
+BIG_SHAPE(big_shape1)
+BIG_SHAPE(big_shape2)
+BIG_SHAPE(big_shape3)
+BIG_SHAPE(big_shape5)
+
+static int hal_big_shape4(void)
+{
+	uint16_t seg, off;
+	RUN(big_shape4);
+	big_shape(&seg, &off);
+	push16(seg);
+	push16(off);
+	cpu.icount += 2;
+	return DONE(big_shape4);
+}
+
+/* 24b1:10f7, as a round starts, past where the game sets its blasts' scale
+ * (ds:50da, a double, from the Explosion Scale setting): tk_k times that */
+static int hal_big_blast(void)
+{
+	uint32_t a = LIN(sDS, 0x50da);
+	uint64_t b;
+	double f;
+	RUN(big_blast);
+	if (tk_k > 1) {
+		b = (uint64_t)rd32(a) | ((uint64_t)rd32(a + 4) << 32);
+		memcpy(&f, &b, sizeof(f));
+		f *= tk_k;
+		memcpy(&b, &f, sizeof(b));
+		wr32(a, (uint32_t)b);
+		wr32(a + 4, (uint32_t)(b >> 32));
+	}
+	return DECLINE(big_blast);
+}
+
+/* the turret's pixel (3a22:03ed, called for each point of the line from its
+ * foot): a tk_k x tk_k block, so the turret is as thick as the tank is big;
+ * drawn where the original draws (not over the tanks or the ground), erased
+ * where it is the turret's colour */
+static int hal_big_turret(void)
+{
+	int x = (int16_t)SP16(4), y = (int16_t)SP16(6), i, j, h = tk_k / 2;
+	int x1 = (int16_t)DS16(0xef42), x2 = (int16_t)DS16(0xef3c);
+	uint16_t c = DS16(0xee50);
+	uint8_t *p;
+	RUN(big_turret);
+	if (tk_k < 2 || big_ui_entry())
+		return DECLINE(big_turret);
+	if (x < x1 || x > x2)
+		rAX = 0;
+	else {
+		for (j = 0; j < tk_k; j++)
+			for (i = 0; i < tk_k; i++) {
+				int px = x - h + i, py = y - h + j;
+				if (px < x1 || px > x2 || !(p = big_px(px, py)))
+					continue;
+				if (c == 0x78) {
+					if (*p == (uint8_t)DS16(0xee4e))
+						big_put_sky(px, py);
+				} else if (*p > 0x4f && (x != (int16_t)DS16(0xee4a) || y != (int16_t)DS16(0xee4c)))
+					big_fill(px, py, 1, 1, (uint8_t)c);
+			}
+		rAX = 1;
+	}
+	ret_far();
+	cpu.icount += 30;
+	return DONE(big_turret);
+}
+
+/* the line iterator (182b:0733: x1, y1, x2, y2, then the callback for each
+ * point) as it draws or erases a turret (callback 3a22:03ed) in a dialog,
+ * drawn pk times as big already: the turret of the original length */
+static int hal_big_turret_iter(void)
+{
+	int x1 = (int16_t)SP16(4), y1 = (int16_t)SP16(6);
+	RUN(big_turret_iter);
+	if (tk_k < 2 || SP16(14) != 0x3a22 || SP16(12) != 0x03ed || !big_ui_entry())
+		return DECLINE(big_turret_iter);
+	SETSP16(8, x1 + ((int16_t)SP16(8) - x1) / tk_k);
+	SETSP16(10, y1 + ((int16_t)SP16(10) - y1) / tk_k);
+	return DECLINE(big_turret_iter);
+}
+
+/* 3ae4:0113, the kind's picture (3ae4:0007: its shape at x = si, y = di,
+ * then the turret's line x1, y1, x2, y2 on the stack): in a dialog, the
+ * turret of the original size */
+static int hal_big_preview(void)
+{
+	int i;
+	RUN(big_preview);
+	if (tk_k < 2 || !big_ui_frame())
+		return DECLINE(big_preview);
+	for (i = 0; i < 4; i++) {
+		int a = (i & 1) ? (int16_t)rDI : (int16_t)rSI;
+		SETSP16(2 * i, a + ((int16_t)SP16(2 * i) - a) / tk_k);
+	}
+	return DECLINE(big_preview);
+}
+
+/* the shot's icon (1b5a): each of its pixels a tk_k x tk_k block. The pixel
+ * itself is drawn as the game asked; the rest of the block where it is sky
+ * (the icon) or where it is the icon (the trail's colour over it) */
+static int big_shot_point(void)
+{
+	int x = (int16_t)SP16(4), y = (int16_t)SP16(6), i, j, h = tk_k / 2;
+	uint8_t c = (uint8_t)SP16(8), *p;
+	for (j = 0; j < tk_k; j++)
+		for (i = 0; i < tk_k; i++) {
+			int px = x - h + i, py = y - h + j;
+			if (px == x && py == y)
+				big_fill(px, py, 1, 1, c);
+			else if ((p = big_px(px, py)) && (c == 0xff ? *p > 0x77 : *p == 0xff))
+				big_fill(px, py, 1, 1, c);
+		}
+	ret_far();
+	cpu.icount += 20;
+	return DONE(big_point);
+}
+
+/* the sky's pixel (33d2:1519) where the shot's icon is erased: the block */
+static int hal_big_sky(void)
+{
+	int x = (int16_t)SP16(4), y = (int16_t)SP16(6), i, j, h = tk_k / 2;
+	uint8_t *p;
+	RUN(big_sky);
+	if (tk_k < 2 || SP16(2) != 0x1b5a)
+		return DECLINE(big_sky);
+	for (j = 0; j < tk_k; j++)
+		for (i = 0; i < tk_k; i++) {
+			int px = x - h + i, py = y - h + j;
+			if ((px == x && py == y) || ((p = big_px(px, py)) && *p == 0xff))
+				big_put_sky(px, py);
+		}
+	ret_far();
+	cpu.icount += 30;
+	return DONE(big_sky);
+}
+
+/* the circle (3d80:026f: x, y, r, callback) where the tanks' shields are
+ * drawn and erased (3a22): around a tank tk_k times as big. A shield of two
+ * rings (r, then r - 1) keeps them side by side. */
+static int big_ring1;
+static int hal_big_shield(void)
+{
+	int r = (int16_t)SP16(8);
+	uint16_t rip = SP16(0);
+	RUN(big_shield);
+	if (tk_k < 2 || SP16(2) != 0x3a22 || big_ui_entry())
+		return DECLINE(big_shield);
+	if (rip == 0x0ac7 && big_ring1)
+		SETSP16(8, (r + 1) * tk_k - 1);
+	else
+		SETSP16(8, r * tk_k);
+	big_ring1 = rip == 0x0a93;
+	return DECLINE(big_shield);
+}
+
+/* 3a22:097a / 0989: the shield drawn only within 5 pixels of the tank's
+ * middle (x - 5, x + 5): tk_k times that */
+static int hal_big_shield_l(void)
+{
+	RUN(big_shield_l);
+	if (tk_k < 2)
+		return DECLINE(big_shield_l);
+	rAX = (uint16_t)(rAX - 5 * tk_k);
+	cpu.icount += 1;
+	return DONE(big_shield_l);
+}
+
+static int hal_big_shield_r(void)
+{
+	RUN(big_shield_r);
+	if (tk_k < 2)
+		return DECLINE(big_shield_r);
+	rAX = (uint16_t)(rAX + 5 * tk_k);
+	cpu.icount += 1;
+	return DONE(big_shield_r);
+}
+
+/* the driver (3f8e, called through ds:eef4 and on): point(x, y, c),
+ * hline(x1, x2, y, c), vline(x, y1, y2, c), box(x1, y1, x2, y2, c) */
+static int hal_big_point(void)
+{
+	RUN(big_point);
+	if (!big_ui_entry()) {
+		if (tk_k > 1 && SP16(2) == 0x1b5a)
+			return big_shot_point();
+		return DECLINE(big_point);
+	}
+	big_color((uint8_t)SP16(8));
+	big_fill(big_k((int16_t)SP16(4)), big_k((int16_t)SP16(6)), pk, pk, (uint8_t)SP16(8));
+	ret_far();
+	cpu.icount += 20;
+	return DONE(big_point);
+}
+
+static int hal_big_hline(void)
+{
+	int x1 = (int16_t)SP16(4), x2 = (int16_t)SP16(6), t;
+	RUN(big_hline);
+	if (!big_ui_entry())
+		return DECLINE(big_hline);
+	if (x1 > x2)
+		t = x1, x1 = x2, x2 = t;
+	big_color((uint8_t)SP16(10));
+	big_fill(big_k(x1), big_k((int16_t)SP16(8)), big_k(x2 - x1 + 1), pk, (uint8_t)SP16(10));
+	ret_far();
+	cpu.icount += 40;
+	return DONE(big_hline);
+}
+
+static int hal_big_vline(void)
+{
+	int y1 = (int16_t)SP16(6), y2 = (int16_t)SP16(8), t;
+	RUN(big_vline);
+	if (!big_ui_entry())
+		return DECLINE(big_vline);
+	if (y1 > y2)
+		t = y1, y1 = y2, y2 = t;
+	big_color((uint8_t)SP16(10));
+	big_fill(big_k((int16_t)SP16(4)), big_k(y1), pk, big_k(y2 - y1 + 1), (uint8_t)SP16(10));
+	ret_far();
+	cpu.icount += 40;
+	return DONE(big_vline);
+}
+
+static int hal_big_box(void)
+{
+	int x1 = (int16_t)SP16(4), y1 = (int16_t)SP16(6), x2 = (int16_t)SP16(8), y2 = (int16_t)SP16(10), t;
+	RUN(big_box);
+	if (!big_ui_entry())
+		return DECLINE(big_box);
+	if (x1 > x2)
+		t = x1, x1 = x2, x2 = t;
+	if (y1 > y2)
+		t = y1, y1 = y2, y2 = t;
+	big_color((uint8_t)SP16(12));
+	big_fill(big_k(x1), big_k(y1), big_k(x2 - x1 + 1), big_k(y2 - y1 + 1), (uint8_t)SP16(12));
+	ret_far();
+	cpu.icount += 60;
+	return DONE(big_box);
+}
+
+/* the screen save under a dialog, save(x1, y1, x2, y2) (3fe0:000d): the area
+ * as drawn; its restore puts back what it saved */
+static int hal_big_save(void)
+{
+	RUN(big_save);
+	if (!big_ui_entry())
+		return DECLINE(big_save);
+	SETSP16(4, big_k((int16_t)SP16(4)));
+	SETSP16(6, big_k((int16_t)SP16(6)));
+	SETSP16(8, big_k((int16_t)SP16(8) + 1) - 1);
+	SETSP16(10, big_k((int16_t)SP16(10) + 1) - 1);
+	(void)DECLINE(big_save);
+	return 0;
+}
+
+/* the text printer's pixels (4699:0684, call far [eef4] with x, y, colour):
+ * for the toolkit, a block, and the call skipped */
+static int big_text_px(void)
+{
+	uint8_t c = (uint8_t)SP16(4);
+	if (!big_ui_frame())
+		return 0;
+	big_color(c);
+	big_fill(big_k((int16_t)SP16(0)), big_k((int16_t)SP16(2)), pk, pk, c);
+	rSP = (uint16_t)(rSP + 6);
+	cpu.icount += 20;
+	return 1;
+}
+
+static int hal_big_txpt1(void)
+{
+	RUN(big_txpt1);
+	return big_text_px() ? DONE(big_txpt1) : DECLINE(big_txpt1);
+}
+
+static int hal_big_txpt2(void)
+{
+	RUN(big_txpt2);
+	return big_text_px() ? DONE(big_txpt2) : DECLINE(big_txpt2);
+}
+
+/* TK_SHOW(dialog, x1, y1, x2, y2), the area to centre a dialog in: the
+ * screen's edges as the toolkit sees them */
+static int hal_big_show(void)
+{
+	int i;
+	RUN(big_show);
+	if (pk < 2 || SP16(2) == 0x4029)
+		return DECLINE(big_show);
+	for (i = 8; i <= 14; i += 2) {
+		uint16_t v = SP16(i);
+		if (v == big_real(0xef3e) || v == big_real(0xef3a))
+			SETSP16(i, v / pk);
+	}
+	(void)DECLINE(big_show);
+	return 0;
+}
+
+/* the mouse for the toolkit (45f7:0533 get, 0575 set) */
+static int hal_big_mouse_x(void)
+{
+	RUN(big_mouse_x);
+	if (!big_ui_frame())
+		return DECLINE(big_mouse_x);
+	rAX = (uint16_t)((int16_t)DS16(0x7036) / pk);
+	cpu.icount += 1;
+	return DONE(big_mouse_x);
+}
+
+static int hal_big_mouse_y(void)
+{
+	RUN(big_mouse_y);
+	if (!big_ui_frame())
+		return DECLINE(big_mouse_y);
+	rAX = (uint16_t)((int16_t)DS16(0x7038) / pk);
+	cpu.icount += 1;
+	return DONE(big_mouse_y);
+}
+
+static int hal_big_mouse_set(void)
+{
+	RUN(big_mouse_set);
+	if (!big_ui_frame())
+		return DECLINE(big_mouse_set);
+	wr16(LIN(sDS, 0x7036), (uint16_t)big_k((int16_t)BP16(6)));
+	wr16(LIN(sDS, 0x7038), (uint16_t)big_k((int16_t)BP16(8)));
+	rAX = DS16(0x7038);
+	cpu.icount += 4;
+	return DONE(big_mouse_set);
+}
+
+/* the status line: the battlefield starts below it (mov [ef40], ax: its
+ * rows of 14 pixels and its margins), and the line reads the screen's width
+ * and that edge as the toolkit does */
+static int hal_big_field_top(void)
+{
+	RUN(big_field_top);
+	if (pk < 2)
+		return DECLINE(big_field_top);
+	wr16(LIN(sDS, 0xef40), (uint16_t)big_k((int16_t)rAX));
+	cpu.icount += 1;
+	return DONE(big_field_top);
+}
+
+static int hal_big_status_top(void)
+{
+	RUN(big_status_top);
+	if (pk < 2)
+		return DECLINE(big_status_top);
+	rAX = (uint16_t)((int16_t)big_real(0xef40) / pk);
+	cpu.icount += 1;
+	return DONE(big_status_top);
+}
+
+/*
+ * Stretches of the game's code that lay out text or a box from the screen's
+ * size: from the first instruction to the last, the screen's size (and the
+ * main screen's battlefield edge, a word of the frame) read as the toolkit
+ * reads it, divided by pk, and put back after.
+ */
+/* with n vars: the screen's size (2) or also the battlefield's edges (6) */
+static void big_virt_on(int16_t bp_off, int n)
+{
+	int i;
+	if (pk < 2 || big_virt.on)
+		return;
+	big_virt.on = 1;
+	for (i = 0; i < BIG_NVARS; i++)
+		big_virt.real[i] = DS16(big_virt_vars[i]);
+	for (i = 0; i < n; i++)
+		wr16(LIN(sDS, big_virt_vars[i]), (uint16_t)((int16_t)big_virt.real[i] / pk));
+	big_virt.d = bp_off;
+	if (bp_off) {
+		big_virt.bp = rBP;
+		big_virt.v = BP16(bp_off);
+		SETBP16(bp_off, (int16_t)big_virt.v / pk);
+	}
+}
+
+static void big_virt_off(void)
+{
+	int i;
+	if (!big_virt.on)
+		return;
+	big_virt.on = 0;
+	big_virt.all = 0;
+	for (i = 0; i < BIG_NVARS; i++)
+		wr16(LIN(sDS, big_virt_vars[i]), big_virt.real[i]);
+	if (big_virt.d)
+		wr16(LIN(sSS, (uint16_t)(big_virt.bp + big_virt.d)), big_virt.v);
+}
+
+#define BIG_VIRT(on_id, off_id, bp_off)            \
+	static int hal_##on_id(void)               \
+	{                                          \
+		RUN(on_id);                        \
+		big_virt_on(bp_off, 2);            \
+		return DECLINE(on_id);             \
+	}                                          \
+	static int hal_##off_id(void)              \
+	{                                          \
+		RUN(off_id);                       \
+		big_virt_off();                    \
+		return DECLINE(off_id);            \
+	}
+BIG_VIRT(big_title_on, big_title_off, -58)
+BIG_VIRT(big_msg_on, big_msg_off, 0)
+BIG_VIRT(big_start_on, big_start_off, 0)
+
+/* the shop (0ecc:01ca, from 2dd4:1308): a screen of its own, all of it drawn
+ * as the toolkit draws, with the battlefield's edges too as it sees them */
+static int hal_big_shop_on(void)
+{
+	RUN(big_shop_on);
+	big_virt_on(0, BIG_NVARS);
+	big_virt.all = big_virt.on;
+	return DECLINE(big_shop_on);
+}
+
+static int hal_big_shop_off(void)
+{
+	RUN(big_shop_off);
+	big_virt_off();
+	return DECLINE(big_shop_off);
+}
+
+/* the mouse module keeping the pointer on the screen: the real screen,
+ * also while the shop sees a smaller one (mov ax, [ef3e] / [ef3a]) */
+#define BIG_MOUSE(id, a)                                       \
+	static int hal_##id(void)                              \
+	{                                                      \
+		RUN(id);                                       \
+		if (!big_virt.on)                              \
+			return DECLINE(id);                    \
+		rAX = big_real(a);                             \
+		cpu.icount += 1;                               \
+		return DONE(id);                               \
+	}
+BIG_MOUSE(big_mclamp1, 0xef3e)
+BIG_MOUSE(big_mclamp2, 0xef3a)
+BIG_MOUSE(big_mclamp3, 0xef3e)
+BIG_MOUSE(big_mclamp4, 0xef3e)
+BIG_MOUSE(big_mclamp5, 0xef3a)
+BIG_MOUSE(big_mclamp6, 0xef3a)
+BIG_MOUSE(big_mclamp7, 0xef3e)
+BIG_MOUSE(big_mclamp8, 0xef3e)
+BIG_MOUSE(big_mclamp9, 0xef3a)
+BIG_MOUSE(big_mclamp10, 0xef3a)
+BIG_MOUSE(big_mclamp11, 0xef3e)
+BIG_MOUSE(big_mclamp12, 0xef3e)
+BIG_MOUSE(big_mclamp13, 0xef3a)
+BIG_MOUSE(big_mclamp14, 0xef3a)
+
+/* the wind, at the battlefield's top right: mov ax / dx, [ef3e] / [ef40] */
+#define BIG_READ(id, reg, a)                                   \
+	static int hal_##id(void)                              \
+	{                                                      \
+		RUN(id);                                       \
+		if (pk < 2)                                    \
+			return DECLINE(id);                    \
+		reg = (uint16_t)((int16_t)big_real(a) / pk);       \
+		cpu.icount += 1;                               \
+		return DONE(id);                               \
+	}
+BIG_READ(big_wind1, rDX, 0xef3e)
+BIG_READ(big_wind2, rAX, 0xef40)
+BIG_READ(big_wind3, rAX, 0xef3e)
+BIG_READ(big_wind4, rAX, 0xef40)
+BIG_READ(big_wind5, rAX, 0xef40)
+
+/* getpixel(x, y) (4925:0007, ds:eef8) for what is drawn pk times as big */
+static int hal_big_getpixel(void)
+{
+	uint32_t bank, mask = vga_native_vram_mask();
+	uint8_t *v;
+	int x, y;
+	RUN(big_getpixel);
+	if (!big_ui_entry() || !(v = vga_native_vesa(&bank)))
+		return DECLINE(big_getpixel);
+	x = big_k((int16_t)SP16(4));
+	y = big_k((int16_t)SP16(6));
+	if (x < 0 || y < 0 || x > (int16_t)big_real(0xef3e) || y > (int16_t)big_real(0xef3a))
+		rAX = 0;
+	else
+		rAX = v[(((uint32_t)DS8(FG_BANK0) << 16) + (uint32_t)y * DS16(FG_PITCH) + (uint32_t)x) & mask];
+	ret_far();
+	cpu.icount += 20;
+	return DONE(big_getpixel);
+}
+
+static int hal_big_status_w(void)
+{
+	RUN(big_status_w);
+	if (pk < 2)
+		return DECLINE(big_status_w);
+	rAX = (uint16_t)((int16_t)big_real(0xef3e) / pk);
+	cpu.icount += 1;
+	return DONE(big_status_w);
+}
+
+/* the main screen's footer (version and copyright, one or two rows): the
+ * battlefield's frame ends above it (sub dx, ax: its height), and whether it
+ * takes two rows (cmp ax, dx: the copyright's width) */
+static int hal_big_footer_h(void)
+{
+	RUN(big_footer_h);
+	if (pk < 2)
+		return DECLINE(big_footer_h);
+	rDX = (uint16_t)alu_sub(rDX, (uint16_t)big_k((int16_t)rAX), 0, 2, FM_ALL);
+	cpu.icount += 1;
+	return DONE(big_footer_h);
+}
+
+static int hal_big_footer_w(void)
+{
+	RUN(big_footer_w);
+	if (pk < 2)
+		return DECLINE(big_footer_w);
+	alu_sub((uint16_t)big_k((int16_t)rAX), rDX, 0, 2, FM_ALL);
+	cpu.icount += 1;
+	return DONE(big_footer_w);
+}
+
+/* the main screen: the battlefield starts right of the menu (a toolkit
+ * dialog, so its edge is the toolkit's): mov [bp-58], ax */
+static int hal_big_menu_x(void)
+{
+	RUN(big_menu_x);
+	if (pk < 2)
+		return DECLINE(big_menu_x);
+	rAX = (uint16_t)big_k((int16_t)rAX);
+	SETBP16(-58, rAX);
+	cpu.icount += 1;
+	return DONE(big_menu_x);
+}
+
+/* the game's own code using a dialog's edges (the toolkit's) to draw: the
+ * four words x1, y1, x2, y2 at the stack's top, before a call */
+static int big_rect_args(void)
+{
+	if (pk < 2)
+		return 0;
+	SETSP16(0, big_k((int16_t)SP16(0)));
+	SETSP16(2, big_k((int16_t)SP16(2)));
+	SETSP16(4, big_k((int16_t)SP16(4) + 1) - 1);
+	SETSP16(6, big_k((int16_t)SP16(6) + 1) - 1);
+	return 0;
+}
+
+/* the player set-up repainting the background where its dialog was */
+static int hal_big_setup_bg(void)
+{
+	RUN(big_setup_bg);
+	big_rect_args();
+	return DECLINE(big_setup_bg);
+}
+
+/* the toolkit reading the screen's size: cmp word [ef3a], n; cmp ax, [m];
+ * mov ax, [m] */
+static uint16_t big_scr(uint16_t a)
+{
+	return (uint16_t)((int16_t)big_real(a) / pk);
+}
+
+static int big_cmp_mem_imm(uint16_t a, uint16_t imm)
+{
+	alu_sub(big_scr(a), imm, 0, 2, FM_ALL);
+	cpu.icount += 1;
+	return 1;
+}
+
+static int hal_big_scr1(void)
+{
+	RUN(big_scr1);
+	if (pk < 2)
+		return DECLINE(big_scr1);
+	big_cmp_mem_imm(0xef3a, 0x12c);
+	return DONE(big_scr1);
+}
+
+static int hal_big_scr2(void)
+{
+	RUN(big_scr2);
+	if (pk < 2)
+		return DECLINE(big_scr2);
+	big_cmp_mem_imm(0xef3a, 0xd2);
+	return DONE(big_scr2);
+}
+
+static int hal_big_scr3(void)
+{
+	RUN(big_scr3);
+	if (pk < 2)
+		return DECLINE(big_scr3);
+	alu_sub(rAX, big_scr(0xef3e), 0, 2, FM_ALL);
+	cpu.icount += 1;
+	return DONE(big_scr3);
+}
+
+static int hal_big_scr4(void)
+{
+	RUN(big_scr4);
+	if (pk < 2)
+		return DECLINE(big_scr4);
+	rAX = big_scr(0xef3e);
+	cpu.icount += 1;
+	return DONE(big_scr4);
+}
+
+static int hal_big_scr5(void)
+{
+	RUN(big_scr5);
+	if (pk < 2)
+		return DECLINE(big_scr5);
+	alu_sub(rAX, big_scr(0xef3a), 0, 2, FM_ALL);
+	cpu.icount += 1;
+	return DONE(big_scr5);
+}
+
+static int hal_big_scr6(void)
+{
+	RUN(big_scr6);
+	if (pk < 2)
+		return DECLINE(big_scr6);
+	rAX = big_scr(0xef3a);
+	cpu.icount += 1;
+	return DONE(big_scr6);
 }
 
 /* ---- the game's menus ------------------------------------------------------------------- */

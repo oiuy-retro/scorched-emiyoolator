@@ -36,6 +36,8 @@
  *     --aspect 4:3|square
  *     --filter sharp|smooth|blocky
  *     --show-fps on|off
+ *     --picture-scale auto|1|2|3|4   modes above 1024x768: drawn at 1/n, enlarged
+ *     --scale-style picture|pieces   enlarge the whole picture, or the pieces
  *     --settings FILE          another settings file
  */
 #include "machine.h"
@@ -412,7 +414,8 @@ static int exe_dir_game(char *dir_out, size_t dir_n)
 static int display_option(const char *name)
 {
 	static const char *const names[] = { "display", "window-size", "fullscreen-mode", "vsync", "max-fps",
-	                                     "inbetween-frames", "scaling", "aspect", "filter", "show-fps", "monitor" };
+	                                     "inbetween-frames", "scaling", "aspect", "filter", "show-fps", "monitor",
+	                                     "picture-scale", "scale-style" };
 	unsigned i;
 	for (i = 0; i < sizeof(names) / sizeof(names[0]); i++)
 		if (!strcmp(name, names[i]))
@@ -635,6 +638,7 @@ int main(int argc, char **argv)
 	if (native_opt < 0 && getenv("SCORCH_NATIVE"))
 		native_opt = atoi(getenv("SCORCH_NATIVE")) != 0;
 	hal_init(native_opt < 0 ? time_paced : native_opt);
+	hal_big_modes(mcfg.game_dir);
 	if (getenv("SCORCH_NATIVE_HEAP"))
 		native_heap = atoi(getenv("SCORCH_NATIVE_HEAP")) != 0;
 	nheap_enable(hal_on && native_heap);

@@ -127,8 +127,17 @@ int kbd_bios_read(int peek, int extended, uint16_t *key); /* INT 16h */
 void kbd_bios_int9(void);
 uint8_t kbd_shift_flags(void);
 
-/* a picture of the screen: palette indices, for rendering elsewhere */
-#define PIC_MAX (1024 * 768)
+/* a picture of the screen: palette indices, for rendering elsewhere. The
+ * desktop builds offer screen modes up to 3840x2160 (hal.c, the bigger
+ * modes); the Miyoo keeps the game's own limit, 1024x768 */
+#ifdef PLATFORM_MIYOO
+#define PIC_MAX_W 1024
+#define PIC_MAX_H 768
+#else
+#define PIC_MAX_W 3840
+#define PIC_MAX_H 2160
+#endif
+#define PIC_MAX (PIC_MAX_W * PIC_MAX_H)
 typedef struct {
 	uint8_t *pic; /* PIC_MAX bytes */
 	uint32_t pal[256];
@@ -137,6 +146,12 @@ typedef struct {
 } Picture;
 void vga_snapshot(Picture *p);
 void vga_render_picture(const Picture *p, uint32_t *dst, int w, int h, int pitch);
+/* the bigger modes (hal.c): VESA mode 105h becomes w x h, with picture memory
+ * for one page (banks of 64 KB); w = 0 puts back 1024x768 */
+void vga_big_mode(int w, int h, int banks);
+int vga_big_active(void); /* a mode above 1024x768 is on: square pixels */
+int vga_write_picture(const char *path);
+void machine_speed(double f);
 
 void vga_init(void);
 void vga_int10(void);

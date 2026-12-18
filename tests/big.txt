@@ -1,0 +1,90 @@
+# big: a screen mode bigger than 1024x768 (1920x1200, SCORCH.CFG): the title
+# screen, then the rounds setup (player 1 against a computer player) and the
+# first shots. The sky on 1200 rows needs the 32-bit sky colours (hal.c).
+# Desktop builds with the native routines only (scripts/equivalence.sh).
+13500 pad SELECT
+13600 pad
+13800 pad DOWN
+13900 pad
+14000 pad DOWN
+14100 pad
+14200 pad RIGHT
+14300 pad
+14400 pad RIGHT
+14500 pad
+14600 pad A
+14700 pad
+14800 pad B
+14900 pad
+16000 pad SELECT
+16100 pad
+16300 pad A
+16400 pad
+16600 pad START
+16700 pad
+16900 pad START
+17000 pad
+17200 pad B
+17300 pad
+18000 pad B
+18100 pad
+18400 pad X
+18500 pad
+18800 pad SELECT
+18900 pad
+19100 pad DOWN
+19200 pad
+19300 pad RIGHT
+19400 pad
+19500 pad RIGHT
+19600 pad
+19700 pad RIGHT
+19800 pad
+19900 pad RIGHT
+20000 pad
+20100 pad RIGHT
+20200 pad
+20400 pad A
+20500 pad
+20700 pad START
+20800 pad
+21000 pad B
+21100 pad
+25500 pad UP
+26200 pad
+26500 pad A
+26600 pad
+32000 pad A
+32100 pad
+34000 pad B
+34100 pad
+36000 pad A
+36100 pad
+36300 pad UP
+36700 pad
+38000 pad B
+38100 pad
+40000 pad A
+40100 pad
+42000 pad B
+42100 pad
+44000 pad A
+44100 pad
+46000 pad B
+46100 pad
+48000 pad A
+48100 pad
+48300 pad UP
+48700 pad
+50000 pad B
+50100 pad
+52000 pad A
+52100 pad
+54000 pad B
+54100 pad
+56000 pad A
+56100 pad
+58000 pad B
+58100 pad
+60000 pad A
+59000 picshot build/shots/big.ppm
