@@ -676,7 +676,7 @@ long long machine_interp_count(void)
 
 void machine_init(void)
 {
-	memset(mem, 0, sizeof(mem));
+	memset(mem, 0, MEM_SIZE + 16);
 	memset(&cpu, 0, sizeof(cpu));
 	hwmap_init();
 	port_register(0x20, 0x21, pic_in, pic_out);

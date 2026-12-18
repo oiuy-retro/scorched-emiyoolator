@@ -14,7 +14,7 @@
 
 EXE ?= Original_EXE/SCORCH.EXE
 
-RUNTIME := machine interp decode ops fpu dos bios vga pit kbd mouse ui script main hwmap hal settings gamemenu \
+RUNTIME := machine interp decode ops fpu dos bios vga pit kbd mouse ui script main hwmap hal settings gamemenu nheap \
 	embedded
 GEN_FONT := build/gen/vgafont.c
 
@@ -24,7 +24,10 @@ CFLAGS_COMMON := -std=gnu99 -O2 -g -Wall -Wextra -Wno-unused-parameter -fno-stri
 HOST_CC ?= cc
 # compiler for the build's own tools (the recompiler, the file embedder)
 BUILD_CC ?= cc
-HOST_CFLAGS = $(CFLAGS_COMMON) $(shell sdl2-config --cflags)
+# desktop builds: the game's heap in host memory (src/nheap.c); HOST_DEFS=-DNHEAP_CHECK
+# makes a slower test build that reports any address outside a heap block
+HOST_DEFS ?=
+HOST_CFLAGS = $(CFLAGS_COMMON) -DNATIVE_HEAP $(HOST_DEFS) $(shell sdl2-config --cflags)
 HOST_LIBS = $(shell sdl2-config --libs) -lm -lpthread
 
 MIYOO_CC ?= arm-linux-gnueabihf-gcc
@@ -51,7 +54,7 @@ GEN_SRC = $(sort $(wildcard build/gen/seg_*.c)) build/gen/index.c
 HOST_GEN = $(patsubst build/gen/%.c,build/host/gen/%.o,$(GEN_SRC))
 MIYOO_GEN = $(patsubst build/gen/%.c,build/miyoo/gen/%.o,$(GEN_SRC))
 
-.PHONY: all host interp miyoo recompile gen clean tools
+.PHONY: all host interp miyoo recompile gen clean tools test-nheap
 
 all: host
 
@@ -71,6 +74,14 @@ build/host/scorch: $(HOST_RT) $(HOST_GEN)
 
 build/miyoo/scorch: $(MIYOO_RT) $(MIYOO_GEN)
 	$(MIYOO_CC) -o $@ $(MIYOO_RT) $(MIYOO_GEN) $(MIYOO_LIBS)
+
+# checks for the native heap that need no game files (tests/nheap_test.c)
+test-nheap: build/host/nheap_test
+	./build/host/nheap_test
+
+build/host/nheap_test: tests/nheap_test.c src/nheap.c src/nheap.h src/cpu.h
+	@mkdir -p $(dir $@)
+	$(HOST_CC) $(CFLAGS_COMMON) -DNATIVE_HEAP -Isrc -o $@ tests/nheap_test.c src/nheap.c
 
 build/host/%.o: src/%.c
 	@mkdir -p $(dir $@)

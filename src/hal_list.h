@@ -16,6 +16,16 @@ HAL(sound, 0x0110, 0xa281, 0, "55 8b ec 56 57 8b 5e 06 b8 dd 34 ba 12 00 3b d3")
 HAL(nosound, 0x4681, 0x0168, 0, "c8 02 00 00 ba 61 00 ec b4 00 89 46 fe 8a 46 fe")
 HAL(delay, 0x0110, 0x9af6, 0, "55 8b ec 83 ec 06 56 57 e8 a6 ff 89 46 fa 33 d2")
 
+/* Borland C runtime: the far heap (nheap.c). malloc(unsigned) and
+ * farmalloc(unsigned long), free/farfree(void far *), realloc(void far *,
+ * unsigned) and farrealloc(void far *, unsigned long); operator new and
+ * delete call these */
+HAL(malloc, 0x0110, 0x3340, 0, "55 8b ec 33 d2 8b 46 06 eb 09 55 8b ec 8b 56 08")
+HAL(farmalloc, 0x0110, 0x334a, 0, "55 8b ec 8b 56 08 8b 46 06 8b c8 0b ca 56 57 2e")
+HAL(free, 0x0110, 0x3236, 0, "55 8b ec 56 57 2e 8c 1e fc 30 8b 56 08 0b d2 74")
+HAL(realloc, 0x0110, 0x34a7, 0, "55 8b ec 33 d2 eb 06 55 8b ec 8b 56 0c 8b 46 0a")
+HAL(farrealloc, 0x0110, 0x34ae, 0, "55 8b ec 8b 56 0c 8b 46 0a 8b 5e 08 56 57 2e 8c")
+
 /* the game's palette routines (buffer at DGROUP:6862) */
 HAL(pal_read, 0x3eab, 0x0006, 0, "55 8b ec 56 57 ba da 03 ec 24 08 75 fb ec 24 08")
 HAL(pal_rotate, 0x3eab, 0x003b, 0, "55 8b ec 56 57 2a e4 8a 46 08 2b c9 03 c8 03 c8")

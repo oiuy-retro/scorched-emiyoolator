@@ -19,6 +19,9 @@
  *     --native         run the game's sound, timer, palette and drawing routines as
  *                      native code (default with --pace); --no-native: simulate
  *                      the hardware under them (SCORCH_NATIVE=0/1 does the same)
+ *     --no-native-heap the game's malloc/new in its own 640 KB, as on DOS, instead
+ *                      of host memory (with the native routines; desktop builds)
+ *     --frame-log FILE write a checksum of every new picture (comparing runs)
  *     --trace          log every interpreted instruction
  *     --log FILE       log file (default stderr)
  *     --entries-out F  write the entry points the interpreter ran to F
@@ -42,6 +45,7 @@
 #include "ui.h"
 #include "settings.h"
 #include "embedded.h"
+#include "nheap.h"
 
 #include <signal.h>
 #include <stdlib.h>
@@ -207,6 +211,45 @@ static void render_stop(void)
 	render_threaded = 0;
 }
 
+/* --frame-log: a checksum of each picture that stays on screen for a few
+ * frames, once per change, so runs that differ only in timing compare */
+static FILE *frame_log;
+static Picture frame_pic;
+static uint32_t frame_last, frame_logged;
+static int frame_same;
+
+static void frame_log_open(const char *path)
+{
+	frame_log = fopen(path, "w");
+	if (!frame_log)
+		fprintf(stderr, "cannot write %s\n", path);
+	frame_pic.pic = calloc(1, PIC_MAX);
+}
+
+static void frame_log_picture(void)
+{
+	uint32_t h = 2166136261u;
+	int i, n;
+	vga_snapshot(&frame_pic);
+	n = frame_pic.sw * frame_pic.sh;
+	if (n > PIC_MAX)
+		n = PIC_MAX;
+	for (i = 0; i < n; i++)
+		h = (h ^ frame_pic.pic[i]) * 16777619u;
+	for (i = 0; i < 256; i++)
+		h = (h ^ frame_pic.pal[i]) * 16777619u;
+	h = (h ^ (uint32_t)frame_pic.sw ^ (uint32_t)frame_pic.sh << 16) * 16777619u;
+	if (h != frame_last) {
+		frame_last = h;
+		frame_same = 0;
+		return;
+	}
+	if (++frame_same == 3 && h != frame_logged) {
+		frame_logged = h;
+		fprintf(frame_log, "%dx%d %08x at %llu ms\n", frame_pic.sw, frame_pic.sh, h, (unsigned long long)(time_us() / 1000));
+	}
+}
+
 void frontend_frame(void)
 {
 	Framebuffer *fb;
@@ -219,6 +262,8 @@ void frontend_frame(void)
 	uidirty = ui_needs_redraw();
 
 	frames++;
+	if (frame_log)
+		frame_log_picture();
 	if (!changed && !uidirty && !resized)
 		return;
 	if (plat_display_threaded()) {
@@ -252,6 +297,7 @@ void machine_exit(int code)
 	exiting = 1;
 	hwmap_write();
 	hal_stats();
+	nheap_stats();
 	LOG("exit %d after %llu instructions (%lld interpreted), %.1f s emulated, %llu frames, at %04x:%04x",
 	    code, (unsigned long long)cpu.icount, machine_interp_count(), time_us() / 1e6,
 	    (unsigned long long)frames, sCS, cpu.ip);
@@ -404,10 +450,12 @@ static void settings_setup(const char *file, const char *dir, int in_dir)
 int main(int argc, char **argv)
 {
 	const char *dir = ".", *exe = NULL, *script = NULL;
-	int i, dir_set = 0, mips_set = 0, pace_set = 0, native_opt = -1;
+	int i, dir_set = 0, mips_set = 0, pace_set = 0, native_opt = -1, native_heap = 1;
 	const char *settings_file = NULL, *display_opts[32][2];
 	int n_display_opts = 0, unpacked = 0;
 	static char auto_dir[1024];
+
+	nheap_init();
 
 	for (i = 1; i < argc; i++) {
 		const char *a = argv[i];
@@ -454,6 +502,11 @@ int main(int argc, char **argv)
 			pad_mode = 1;
 		} else if (!strcmp(a, "--native")) {
 			native_opt = 1;
+		} else if (!strcmp(a, "--no-native-heap")) {
+			native_heap = 0;
+		} else if (!strcmp(a, "--frame-log") && v) {
+			frame_log_open(v);
+			i++;
 		} else if (!strcmp(a, "--no-native")) {
 			native_opt = 0;
 		} else if (!strcmp(a, "--interp")) {
@@ -582,6 +635,9 @@ int main(int argc, char **argv)
 	if (native_opt < 0 && getenv("SCORCH_NATIVE"))
 		native_opt = atoi(getenv("SCORCH_NATIVE")) != 0;
 	hal_init(native_opt < 0 ? time_paced : native_opt);
+	if (getenv("SCORCH_NATIVE_HEAP"))
+		native_heap = atoi(getenv("SCORCH_NATIVE_HEAP")) != 0;
+	nheap_enable(hal_on && native_heap);
 	ui_init(pad_mode || PLATFORM_IS_HANDHELD);
 	if (script)
 		script_load(script);

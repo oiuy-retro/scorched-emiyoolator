@@ -6,6 +6,11 @@
  * memory (no A20 wrap). The VGA window (A0000-BFFFF) is trapped and handled
  * by vga.c; everything else is plain RAM, including the fake ROMs.
  *
+ * Desktop builds (NATIVE_HEAP, see nheap.c) look every segment up in a table
+ * instead: for ordinary segments it gives segment * 16, the same address as
+ * above, but the segments the game's heap hands out (malloc, new) lead to
+ * blocks of host memory above that 1 MB, with no limit but the host's.
+ *
  * Flags are kept unpacked: CF/ZF/SF/OF/DF/IF/TF as 0/1 bytes, PF as the low
  * byte of the last result (parity is computed when read) and AF as bit 4 of
  * a ^ b ^ result.
@@ -48,7 +53,23 @@ typedef struct {
 extern Cpu cpu;
 
 #define MEM_SIZE 0x110000u
+
+#ifdef NATIVE_HEAP
+/* host memory: the game's 1 MB + 64 KB, then the native heap (nheap.c) */
+extern uint8_t *mem;
+/* where each segment starts in it (segment * 16 but for native heap blocks) */
+extern uint32_t seg_base[0x10000];
+#ifdef NHEAP_CHECK
+/* test builds: every address goes through nheap.c, which reports any use of
+ * a heap segment that is not a live block or falls outside it */
+uint32_t nheap_lin(uint16_t seg, uint16_t off);
+#define LIN(seg, off) nheap_lin((uint16_t)(seg), (uint16_t)(off))
+#else
+#define LIN(seg, off) (seg_base[(uint16_t)(seg)] + (uint32_t)(uint16_t)(off))
+#endif
+#else
 extern uint8_t mem[MEM_SIZE + 16];
+#endif
 
 /* register shorthands used by ops.h and the generated code */
 #define rAX cpu.r[R_AX].w
@@ -72,7 +93,9 @@ extern uint8_t mem[MEM_SIZE + 16];
 #define sSS cpu.s[S_SS]
 #define sDS cpu.s[S_DS]
 
+#ifndef LIN
 #define LIN(seg, off) ((((uint32_t)(seg)) << 4) + (uint32_t)(uint16_t)(off))
+#endif
 
 /* ---- memory --------------------------------------------------------------- */
 

@@ -3,7 +3,8 @@
 # byte-identical event traces (state at every interrupt delivery) for each
 # test session in tests/, and the result must not depend on the frame rate.
 # The same holds with the native routines on (--native, hal.c): there the
-# recompiled build is compared with the interpreter running them too.
+# recompiled build is compared with the interpreter running them too, with
+# the native heap (nheap.c, on with --native) and without it.
 # Usage: scripts/equivalence.sh [arm]   (arm: also run the Miyoo build under
 # QEMU via docker --platform linux/arm/v7 and compare it with the PC)
 set -u
@@ -32,6 +33,8 @@ for t in cover mouse walkfire mod2 rounds weapons; do
 	run scorch $t f30_$t "--fps 30" &
 	run scorch $t n_$t "--native" &
 	run scorch-interp $t ni_$t "--native" &
+	run scorch $t nd_$t "--native --no-native-heap" &
+	run scorch-interp $t nid_$t "--native --no-native-heap" &
 done
 wait
 fail=0
@@ -42,6 +45,8 @@ for t in cover mouse walkfire mod2 rounds weapons; do
 	done
 	if cmp -s "$OUT/n_$t.txt" "$OUT/ni_$t.txt"; then r=identical; else r=DIFFERENT; fail=1; fi
 	echo "$t: native vs interpreter native: $r ($(wc -l < "$OUT/ni_$t.txt") events)"
+	if cmp -s "$OUT/nd_$t.txt" "$OUT/nid_$t.txt"; then r=identical; else r=DIFFERENT; fail=1; fi
+	echo "$t: native, DOS heap vs interpreter: $r ($(wc -l < "$OUT/nid_$t.txt") events)"
 	grep -h "^exit" "$OUT/c_$t.log" "$OUT/n_$t.log"
 done
 
