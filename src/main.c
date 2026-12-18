@@ -635,6 +635,7 @@ int main(int argc, char **argv)
 	if (native_opt < 0 && getenv("SCORCH_NATIVE"))
 		native_opt = atoi(getenv("SCORCH_NATIVE")) != 0;
 	hal_init(native_opt < 0 ? time_paced : native_opt);
+	hal_big_modes(mcfg.game_dir);
 	if (getenv("SCORCH_NATIVE_HEAP"))
 		native_heap = atoi(getenv("SCORCH_NATIVE_HEAP")) != 0;
 	nheap_enable(hal_on && native_heap);

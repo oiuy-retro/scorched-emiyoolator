@@ -8,7 +8,9 @@
 #include "gamemenu.h"
 #include "nheap.h"
 #include "machine.h"
+#include "platform.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -30,6 +32,7 @@ static const struct {
 };
 
 static uint8_t hal_ok[HAL_COUNT];
+uint8_t hal_ips[0x10000 / 8];
 /* Fastgraph's VESA bank switch that the drawing code calls (see vesa_bank) */
 #define BANK_SIG "53 88 16 f3 9f 88 16 f4 9f a1 6c bc f6 e2 50 33"
 static int bank_fn_ok;
@@ -91,6 +94,9 @@ void hal_init(int on)
 			LOG("native: %s at %04x:%04x does not match this SCORCH.EXE, left to the original code",
 			    hal_tab[i].name, hal_tab[i].cs, hal_tab[i].ip);
 	}
+	for (i = 0; i < HAL_COUNT; i++)
+		if (hal_ok[i])
+			hal_ips[hal_tab[i].ip >> 3] |= (uint8_t)(1 << (hal_tab[i].ip & 7));
 	bank_fn_ok = sig_matches(0x4b31, 0x10be, BANK_SIG);
 	if (getenv("SCORCH_NATIVE_CHECK"))
 		check_every = atoi(getenv("SCORCH_NATIVE_CHECK"));
@@ -205,7 +211,7 @@ int hal_run(int id)
 {
 	if (!hal_ok[id])
 		return 0;
-	if (unlikely(check_every) && hal_tab[id].resume && !hal_checking &&
+	if (unlikely(check_every) && hal_tab[id].resume && !hal_checking && strncmp(hal_tab[id].name, "modes_", 6) && strncmp(hal_tab[id].name, "wide_", 5) &&
 	    (!check_only || strstr(hal_tab[id].name, check_only)) && ++check_n[id] % check_every == 0) {
 		check_start(id);
 		return 0;
@@ -1311,6 +1317,352 @@ static int hal_putimage_v(void)
 	cpu.icount += 30 + (uint64_t)h * (12 + w / 2);
 	return DONE(putimage_v);
 }
+
+/* ---- screen modes above 1024x768 (desktop builds) ------------------------------------------- */
+
+/*
+ * The game keeps its screen modes in a list of nine records (DGROUP:6B66,
+ * 44h bytes each: a far pointer to the name, the size, the colours, the
+ * pixel shape, eleven far pointers to the drawing driver, Fastgraph's mode
+ * number), with the count at DGROUP:6DCA; its Graphics Mode choice takes up
+ * to 20. Fastgraph, its graphics library, stops at 1024x768 (mode 27, VESA
+ * 105h): the size of each of its modes is in its own tables (DGROUP:B926 ..
+ * BA9A, one word per mode).
+ *
+ * On the desktop the list goes on past the nine: the extra records live in
+ * free space of the fake BIOS ROM, copies of the 1024x768 record with another
+ * size and name, and the count says how many there are. The routines above
+ * read a record by its number; for a bigger mode they read the extra record
+ * instead, and for the game's own nine the original code runs. When the game
+ * starts a bigger mode, Fastgraph's mode 27 gets that size in its tables
+ * (width, height, bytes per row, text columns and rows, 64 KB banks per
+ * page) and the VESA BIOS offers 105h at that size, with picture memory for
+ * one page, as 1 MB was for 1024x768. Fastgraph then sets the mode, clips and
+ * draws exactly as it does at 1024x768, and the game reads the size back from
+ * Fastgraph as it always did.
+ */
+#define DG 0x5048          /* the game's data segment */
+#define MODES 0x6b66       /* its screen modes */
+#define MODE_LEN 0x44
+#define MODE_COUNT 0x6dca
+#define MODES_GAME 9       /* the game's own */
+#define MODES_MAX 20       /* what the Graphics Mode choice takes */
+#define XM_MAX (MODES_MAX - MODES_GAME)
+#define XM_REC 0xe800      /* the extra records, in the fake BIOS ROM */
+#define XM_NAME 0xed00     /* and their names */
+#define FG_MODE 27         /* Fastgraph's 1024x768 256-colour mode */
+#define XM_MAX_BANKS 255   /* Fastgraph keeps the bank in a byte */
+
+static int xm_n;
+static uint16_t xm_w[XM_MAX], xm_h[XM_MAX];
+
+/* the extra mode for a record offset (number * 44h), or -1 */
+static int xm_of(uint16_t r)
+{
+	int k;
+	if (r % MODE_LEN)
+		return -1;
+	k = r / MODE_LEN;
+	return k >= MODES_GAME && k < MODES_GAME + xm_n ? k - MODES_GAME : -1;
+}
+
+static uint32_t xm_rec(int i)
+{
+	return LIN(BIOS_SEG, (uint16_t)(XM_REC + i * MODE_LEN));
+}
+
+static int xm_banks(int w, int h)
+{
+	return (int)(((uint32_t)w * (uint32_t)h + 0xFFFF) >> 16);
+}
+
+static inline int xm_valid(int w, int h)
+{
+	return w >= 1024 && h >= 576 && !(w == 1024 && h == 768) && w <= PIC_MAX_W && h <= PIC_MAX_H &&
+	       (w & 7) == 0 && (h & 1) == 0 && xm_banks(w, h) <= XM_MAX_BANKS;
+}
+
+#ifndef PLATFORM_MIYOO
+static void xm_add(int w, int h)
+{
+	int i;
+	if (!xm_valid(w, h) || xm_n >= XM_MAX)
+		return;
+	for (i = 0; i < xm_n; i++)
+		if (xm_w[i] == w && xm_h[i] == h)
+			return;
+	/* in order of size, then width, as the game's own list runs */
+	for (i = xm_n; i > 0 && ((long)xm_w[i - 1] * xm_h[i - 1] > (long)w * h ||
+	                         ((long)xm_w[i - 1] * xm_h[i - 1] == (long)w * h && xm_w[i - 1] > w)); i--) {
+		xm_w[i] = xm_w[i - 1];
+		xm_h[i] = xm_h[i - 1];
+	}
+	xm_w[i] = (uint16_t)w;
+	xm_h[i] = (uint16_t)h;
+	xm_n++;
+}
+
+/* the size in the game's settings file (GRAPHICS_MODE=WxH), so a mode chosen
+ * before stays in the list on another screen */
+static void xm_cfg_size(const char *dir, int *w, int *h)
+{
+	static const char *names[] = { "SCORCH.CFG", "scorch.cfg", "Scorch.cfg" };
+	char path[1100], line[256];
+	unsigned i;
+	*w = *h = 0;
+	for (i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+		FILE *f;
+		snprintf(path, sizeof(path), "%s/%s", dir ? dir : ".", names[i]);
+		f = fopen(path, "r");
+		if (!f)
+			continue;
+		while (fgets(line, sizeof(line), f))
+			if (!strncmp(line, "GRAPHICS_MODE=", 14) && sscanf(line + 14, "%dx%d", w, h) != 2)
+				*w = *h = 0;
+		fclose(f);
+		return;
+	}
+}
+
+#endif
+
+void hal_big_modes(const char *game_dir)
+{
+#ifndef PLATFORM_MIYOO
+	/* the usual sizes up to the screen's (all of them without a window) */
+	static const uint16_t sizes[][2] = {
+		{ 1152, 864 }, { 1280, 960 }, { 1280, 1024 }, { 1600, 900 }, { 1600, 1200 },
+		{ 1920, 1080 }, { 1920, 1200 }, { 2560, 1440 }, { 3840, 2160 },
+	};
+	int dw = 0, dh = 0, cw, ch, i;
+	uint32_t last = LIN(DG, MODES + (MODES_GAME - 1) * MODE_LEN), name;
+	char s[16];
+
+	xm_n = 0;
+	if (!hal_on || !hal_ok[HAL_modes_fgmode] || !hal_ok[HAL_modes_record])
+		return;
+	/* the game's list as this code knows it: nine, the last 1024x768 */
+	if (rd16(LIN(DG, MODE_COUNT)) != MODES_GAME || rd16(last + 0x42) != FG_MODE ||
+	    strcmp((const char *)mem + LIN(rd16(last + 2), rd16(last)), "1024x768")) {
+		LOG("screen modes: the game's list is not as expected, no bigger modes");
+		return;
+	}
+	xm_cfg_size(game_dir, &cw, &ch);
+	/* recorded sessions (virtual time) get them only for a bigger size in
+	 * SCORCH.CFG: the longer list changes the game's timing, so the other
+	 * replays stay exactly as they were */
+	if (!mcfg.realtime && !xm_valid(cw, ch))
+		return;
+	plat_desktop_size(&dw, &dh);
+	xm_add(cw, ch);
+	if (dw > 0 && dh > 0)
+		xm_add(dw & ~7, dh & ~1);
+	for (i = 0; i < (int)(sizeof(sizes) / sizeof(sizes[0])); i++)
+		if (dw <= 0 || dh <= 0 || (sizes[i][0] <= dw && sizes[i][1] <= dh))
+			xm_add(sizes[i][0], sizes[i][1]);
+	name = LIN(BIOS_SEG, XM_NAME);
+	for (i = 0; i < xm_n; i++) {
+		uint32_t r = xm_rec(i);
+		memcpy(mem + r, mem + last, MODE_LEN);
+		snprintf(s, sizeof(s), "%dx%d", xm_w[i], xm_h[i]);
+		memcpy(mem + name, s, strlen(s) + 1);
+		wr16(r, (uint16_t)(name - LIN(BIOS_SEG, 0)));
+		wr16(r + 2, BIOS_SEG);
+		name += 16;
+	}
+	if (xm_n)
+		wr16(LIN(DG, MODE_COUNT), (uint16_t)(MODES_GAME + xm_n));
+	LOG("screen modes: %d bigger than 1024x768 in the game's list", xm_n);
+#else
+	(void)game_dir;
+#endif
+}
+
+/* Fastgraph's mode 27 at w x h, or (w = 0) as it was */
+static const uint16_t fg_tab[] = {
+	0xb926, /* page size: 64 KB banks */
+	0xb964, /* bytes per row */
+	0xb9a2, /* text columns */
+	0xba1e, /* text rows */
+	0xba5c, /* width */
+	0xba9a, /* height */
+};
+static uint16_t fg_orig[6];
+static int fg_saved, fg_patched;
+
+static void fg_mode_size(int w, int h)
+{
+	uint16_t v[6];
+	unsigned i;
+	if (!fg_saved) {
+		for (i = 0; i < 6; i++)
+			fg_orig[i] = DS16((uint16_t)(fg_tab[i] + 2 + 2 * FG_MODE));
+		fg_saved = 1;
+	}
+	if (w) {
+		v[0] = (uint16_t)xm_banks(w, h);
+		v[1] = (uint16_t)w;
+		v[2] = (uint16_t)(w / 8);
+		v[3] = (uint16_t)(h / 16);
+		v[4] = (uint16_t)w;
+		v[5] = (uint16_t)h;
+		vga_big_mode(w, h, v[0]);
+		/* the game draws pixel by pixel at the CPU's pace: as fast as at
+		 * 1024x768 for the screen as a whole */
+		machine_speed((double)w * h / (1024.0 * 768.0));
+	} else {
+		memcpy(v, fg_orig, sizeof(v));
+		vga_big_mode(0, 0, 0);
+		machine_speed(1.0);
+	}
+	for (i = 0; i < 6; i++)
+		wr16(LIN(sDS, (uint16_t)(fg_tab[i] + 2 + 2 * FG_MODE)), v[i]);
+	fg_patched = w != 0;
+	if (w)
+		LOG("screen modes: Fastgraph mode %d at %dx%d (%d banks)", FG_MODE, w, h, v[0]);
+}
+
+/* push word ds:[bx+6B68]; push word ds:[bx+6B66]: the name */
+static int push_name(uint16_t r)
+{
+	int i = xm_of(r);
+	if (i < 0)
+		return 0;
+	push16(rd16(xm_rec(i) + 2));
+	push16(rd16(xm_rec(i)));
+	cpu.icount += 2;
+	return 1;
+}
+
+static int hal_modes_names_cfg(void)
+{
+	RUN(modes_names_cfg);
+	return push_name(rBX) ? DONE(modes_names_cfg) : DECLINE(modes_names_cfg);
+}
+
+static int hal_modes_names_save(void)
+{
+	RUN(modes_names_save);
+	return push_name(rBX) ? DONE(modes_names_save) : DECLINE(modes_names_save);
+}
+
+static int hal_modes_names_arg(void)
+{
+	RUN(modes_names_arg);
+	return push_name(rBX) ? DONE(modes_names_arg) : DECLINE(modes_names_arg);
+}
+
+static int hal_modes_name_err1(void)
+{
+	RUN(modes_name_err1);
+	return push_name(rBX) ? DONE(modes_name_err1) : DECLINE(modes_name_err1);
+}
+
+static int hal_modes_name_err2(void)
+{
+	RUN(modes_name_err2);
+	return push_name(rBX) ? DONE(modes_name_err2) : DECLINE(modes_name_err2);
+}
+
+/* mov dx, ds:[si+6B68]; mov ax, ds:[si+6B66]: the names for the choice */
+static int hal_modes_names_menu(void)
+{
+	int i = xm_of(rSI);
+	RUN(modes_names_menu);
+	if (i < 0)
+		return DECLINE(modes_names_menu);
+	rDX = rd16(xm_rec(i) + 2);
+	rAX = rd16(xm_rec(i));
+	cpu.icount += 2;
+	return DONE(modes_names_menu);
+}
+
+/* mov di, ds:[bx+6BA8]: Fastgraph's mode number, as the driver starts the
+ * mode; here Fastgraph's mode 27 gets the size wanted */
+static int hal_modes_fgmode(void)
+{
+	int i = xm_of(rBX);
+	RUN(modes_fgmode);
+	if (i < 0) {
+		if (fg_patched)
+			fg_mode_size(0, 0);
+		return DECLINE(modes_fgmode);
+	}
+	fg_mode_size(xm_w[i], xm_h[i]);
+	rDI = rd16(xm_rec(i) + 0x42);
+	cpu.icount += 1;
+	return DONE(modes_fgmode);
+}
+
+/* mov ds:[bx+6B6A], ax and mov ds:[bx+6B6C], ax: the size Fastgraph reports */
+static int hal_modes_width(void)
+{
+	int i = xm_of(rBX);
+	RUN(modes_width);
+	if (i < 0)
+		return DECLINE(modes_width);
+	wr16(xm_rec(i) + 4, rAX);
+	cpu.icount += 1;
+	return DONE(modes_width);
+}
+
+static int hal_modes_height(void)
+{
+	int i = xm_of(rBX);
+	RUN(modes_height);
+	if (i < 0)
+		return DECLINE(modes_height);
+	wr16(xm_rec(i) + 6, rAX);
+	cpu.icount += 1;
+	return DONE(modes_height);
+}
+
+/* ax = 6B66 + number * 44h; mov [bp-2], ds; mov [bp-4], ax: a far pointer to
+ * the current record, which the game copies the driver from */
+static int hal_modes_record(void)
+{
+	int i = xm_of((uint16_t)(rAX - MODES));
+	RUN(modes_record);
+	if (i < 0)
+		return DECLINE(modes_record);
+	wr16(LIN(sSS, (uint16_t)(rBP - 2)), BIOS_SEG);
+	wr16(LIN(sSS, (uint16_t)(rBP - 4)), (uint16_t)(xm_rec(i) - LIN(BIOS_SEG, 0)));
+	cpu.icount += 2;
+	return DONE(modes_record);
+}
+
+/* imul ax, ax, n; cwd: the game multiplies a row count in 16 bits and
+ * divides; on a screen taller than the game knew the product no longer fits.
+ * Then the whole product goes to dx:ax for the idiv that follows, as a 32-bit
+ * multiply would leave it; while it fits, the original code runs. */
+static int wide_muldiv(int id)
+{
+	uint8_t n = rd8(LIN(hal_tab[id].cs, (uint16_t)(hal_tab[id].ip + 2)));
+	int32_t v = (int32_t)(int16_t)rAX * n;
+	if (v == (int16_t)v)
+		return 0;
+	rAX = (uint16_t)v;
+	rDX = (uint16_t)((uint32_t)v >> 16);
+	cpu.cf = 1;
+	cpu.of = 1;
+	cpu.icount += 2;
+	return 1;
+}
+
+#define WIDE(id)                                                     \
+	static int hal_##id(void)                                    \
+	{                                                            \
+		RUN(id);                                             \
+		return wide_muldiv(HAL_##id) ? DONE(id) : DECLINE(id);       \
+	}
+WIDE(wide_sky1)
+WIDE(wide_sky2)
+WIDE(wide_sky3)
+WIDE(wide_sky4)
+WIDE(wide_sky5)
+WIDE(wide_sky6)
+WIDE(wide_sky7)
+WIDE(wide_sky8)
 
 /* ---- the game's menus ------------------------------------------------------------------- */
 

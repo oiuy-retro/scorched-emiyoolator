@@ -59,3 +59,29 @@ HAL(joy_probe, 0x494d, 0x003e, 0x009c, "fa ee ec 83 c1 08 72 56 32 c4 84 c4 74 f
 /* the game's dialog layout routine: not replaced, but the Hardware dialog gets
  * a Display button first (gamemenu.c; desktop window only) */
 HAL(dlg_layout, 0x4029, 0x36db, 0, "55 8b ec 56 57 33 c0 8b f8 8b c8 33 d2 eb 63 8b")
+
+/* the game's list of screen modes (DGROUP:6B66, nine records of 44h bytes,
+ * the count at DGROUP:6DCA): where the game reads a record by its number.
+ * On the desktop the list goes on past the nine with bigger modes, kept
+ * outside the game's data (hal.c); for the game's own nine these leave the
+ * original code to run */
+HAL(modes_names_cfg, 0x13b5, 0x01c1, 0x01c9, "ff b7 68 6b ff b7 66 6b ff 76 fe ff 76 fc")
+HAL(modes_names_save, 0x13b5, 0x1650, 0x1658, "ff b7 68 6b ff b7 66 6b 1e 68 c4 07 ff 76")
+HAL(modes_names_arg, 0x24b1, 0x00d5, 0x00dd, "ff b7 68 6b ff b7 66 6b 8b c6 c1 e0 02 c4")
+HAL(modes_names_menu, 0x35fd, 0x01f2, 0x01fa, "8b 94 68 6b 8b 84 66 6b 36 89 57 02 36 89")
+HAL(modes_fgmode, 0x3f8e, 0x000d, 0x0011, "8b bf a8 6b 83 ff 18 7c 2f 6a 00 9a")
+HAL(modes_name_err1, 0x3f8e, 0x0029, 0x0031, "ff b7 68 6b ff b7 66 6b 1e 68 7c 6e 9a")
+HAL(modes_name_err2, 0x3f8e, 0x005b, 0x0063, "ff b7 68 6b ff b7 66 6b 1e 68 ab 6e 9a")
+HAL(modes_width, 0x3f8e, 0x00ac, 0x00b0, "89 87 6a 6b 9a 09 00")
+HAL(modes_height, 0x3f8e, 0x00bd, 0x00c1, "89 87 6c 6b eb 00 5f 5e 5d cb 55 8b ec")
+HAL(modes_record, 0x3fb1, 0x0026, 0x002c, "8c 5e fe 89 46 fc c4 5e fc 26 8b 57 18 26 8b 47")
+/* the sky's colour for each row, (rows down) * 28 or 29 / (sky height), in
+ * 16 bits: past 1129 rows the product overflows (hal.c, big modes) */
+HAL(wide_sky1, 0x2dd4, 0x68cf, 0x68d3, "6b c0 1d 99 f7 7e e2 05 78 00 8b d7")
+HAL(wide_sky2, 0x33d2, 0x037f, 0x0383, "6b c0 1d 99 f7 3e b8 ec 05 78 00 8b")
+HAL(wide_sky3, 0x33d2, 0x0436, 0x043a, "6b c0 1d 99 f7 3e b8 ec ba 1e 00 2b")
+HAL(wide_sky4, 0x33d2, 0x054c, 0x0550, "6b c0 09 99 f7 3e b8 ec 05 78 00 8b")
+HAL(wide_sky5, 0x33d2, 0x07d6, 0x07da, "6b c0 1c 99 f7 3e b8 ec 05 79 00 8b")
+HAL(wide_sky6, 0x33d2, 0x08ef, 0x08f3, "6b c0 1d 99 f7 7e e2 05 78 00 8b d7")
+HAL(wide_sky7, 0x33d2, 0x09b0, 0x09b4, "6b c0 1d 99 f7 7e e2 05 78 00 8b d7")
+HAL(wide_sky8, 0x33d2, 0x09db, 0x09df, "6b c0 1d 99 f7 3e b8 ec 05 78 00 8b")

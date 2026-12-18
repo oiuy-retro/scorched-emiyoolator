@@ -35,9 +35,17 @@ void hal_check_done(int id);
 
 /* after the game is loaded: check the code at every listed address */
 void hal_init(int on);
+/* one bit per offset that some native routine starts at (in any segment):
+ * the interpreter stops there inside a block too, to look for one */
+extern uint8_t hal_ips[0x10000 / 8];
+#define hal_ip_maybe(ip) (hal_ips[(uint16_t)(ip) >> 3] & (1 << ((ip) & 7)))
 /* the interpreter reached cs:ip: run the native routine there, if any
  * (returns 1 and leaves CS:IP where the code carries on) */
 int hal_interp(uint16_t cs, uint16_t ip);
 void hal_stats(void);
+/* desktop builds, after hal_init: add screen modes bigger than 1024x768 to
+ * the game's list (up to the screen's size, and the one in the game folder's
+ * SCORCH.CFG) */
+void hal_big_modes(const char *game_dir);
 
 #endif

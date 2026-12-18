@@ -15,9 +15,17 @@
 #include "ops.h"
 #include "hwmap.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 
+/* picture memory: 1 MB, as the VESA BIOS reports it, and on the desktop more
+ * behind it for the bigger modes (one page of up to 255 banks of 64 KB) */
+#ifdef PLATFORM_MIYOO
 #define VRAM_SIZE (1u << 20)
+#else
+#define VRAM_SIZE (1u << 24)
+#endif
+#define VBE_MEM (1u << 20)
 
 extern const uint8_t vga_font_8x16[4096];
 uint16_t bios_font_offset(int which);
@@ -447,6 +455,40 @@ static const VesaMode vesa_modes[] = {
 	{ 0x100, 640, 400 }, { 0x101, 640, 480 }, { 0x103, 800, 600 }, { 0x105, 1024, 768 },
 };
 
+/* a bigger mode in place of 1024x768 (hal.c), and the memory reported then */
+static VesaMode big_mode;
+static uint32_t big_mem;
+
+void vga_big_mode(int w, int h, int banks)
+{
+	if (w <= 0 || h <= 0 || (uint32_t)banks << 16 > VRAM_SIZE || (uint32_t)w * h > (uint32_t)banks << 16) {
+		big_mode.mode = 0;
+		big_mem = 0;
+		return;
+	}
+	big_mode.mode = 0x105;
+	big_mode.w = w;
+	big_mode.h = h;
+	big_mem = (uint32_t)banks << 16;
+}
+
+static const VesaMode *find_vesa_mode(uint16_t m)
+{
+	unsigned i;
+	if (big_mode.mode && big_mode.mode == (m & 0x1FF))
+		return &big_mode;
+	for (i = 0; i < sizeof(vesa_modes) / sizeof(vesa_modes[0]); i++)
+		if (vesa_modes[i].mode == (m & 0x1FF))
+			return &vesa_modes[i];
+	return NULL;
+}
+
+/* the picture memory the VESA BIOS reports */
+static uint32_t vbe_mem(void)
+{
+	return big_mem ? big_mem : VBE_MEM;
+}
+
 static void set_bda_mode(uint8_t mode, int cols, int rows, int charh)
 {
 	wr8(0x449, mode);
@@ -529,26 +571,23 @@ static void set_mode(uint8_t mode, int clear)
 
 static int set_vesa_mode(uint16_t m)
 {
-	unsigned i;
-	for (i = 0; i < sizeof(vesa_modes) / sizeof(vesa_modes[0]); i++) {
-		if (vesa_modes[i].mode == (m & 0x1FF)) {
-			set_mode(0x13, 0);
-			vga.kind = KIND_VESA;
-			vga.vesa_mode = vesa_modes[i].mode;
-			vga.vesa_w = vesa_modes[i].w;
-			vga.vesa_h = vesa_modes[i].h;
-			vga.vesa_pitch = vesa_modes[i].w;
-			vga.seq[4] = 0x0E;
-			vga.gc[6] = 0x05;
-			if (!(m & 0x8000))
-				memset(vga.vram, 0, VRAM_SIZE);
-			set_bda_mode(0x13, vga.vesa_w / 8, vga.vesa_h / 16, 16);
-			wr8(0x449, 0x62); /* some BIOSes store an internal number; programs ask 4F03h */
-			LOG("vga: VESA mode %03x (%dx%d)", vga.vesa_mode, vga.vesa_w, vga.vesa_h);
-			return 1;
-		}
-	}
-	return 0;
+	const VesaMode *vm = find_vesa_mode(m);
+	if (!vm)
+		return 0;
+	set_mode(0x13, 0);
+	vga.kind = KIND_VESA;
+	vga.vesa_mode = vm->mode;
+	vga.vesa_w = vm->w;
+	vga.vesa_h = vm->h;
+	vga.vesa_pitch = vm->w;
+	vga.seq[4] = 0x0E;
+	vga.gc[6] = 0x05;
+	if (!(m & 0x8000))
+		memset(vga.vram, 0, VRAM_SIZE);
+	set_bda_mode(0x13, vga.vesa_w / 8, vga.vesa_h / 16, 16);
+	wr8(0x449, 0x62); /* some BIOSes store an internal number; programs ask 4F03h */
+	LOG("vga: VESA mode %03x (%dx%d)", vga.vesa_mode, vga.vesa_w, vga.vesa_h);
+	return 1;
 }
 
 /* ---- VESA BIOS ------------------------------------------------------------------------- */
@@ -570,18 +609,15 @@ static void vbe_info(uint16_t seg, uint16_t off)
 	wr32(a + 10, 0);
 	wr16(a + 14, VBE_MODES_OFF);
 	wr16(a + 16, VBIOS_SEG);
-	wr16(a + 18, 16); /* 1 MB */
+	wr16(a + 18, (uint16_t)(vbe_mem() >> 16)); /* 1 MB, or the bigger mode's page */
 }
 
 static int vbe_mode_info(uint16_t mode, uint16_t seg, uint16_t off)
 {
 	uint32_t a = LIN(seg, off);
 	unsigned i;
-	const VesaMode *vm = NULL;
+	const VesaMode *vm = find_vesa_mode(mode);
 
-	for (i = 0; i < sizeof(vesa_modes) / sizeof(vesa_modes[0]); i++)
-		if (vesa_modes[i].mode == (mode & 0x1FF))
-			vm = &vesa_modes[i];
 	if (!vm)
 		return 0;
 	for (i = 0; i < 256; i++)
@@ -605,7 +641,7 @@ static int vbe_mode_info(uint16_t mode, uint16_t seg, uint16_t off)
 	wr8(a + 0x1A, 1);
 	wr8(a + 0x1B, 4);
 	wr8(a + 0x1C, 0);
-	wr8(a + 0x1D, (uint8_t)(VRAM_SIZE / ((uint32_t)vm->w * vm->h) - 1));
+	wr8(a + 0x1D, (uint8_t)(vbe_mem() / ((uint32_t)vm->w * vm->h) - 1));
 	wr8(a + 0x1E, 1);
 	return 1;
 }
@@ -664,7 +700,7 @@ static void int10_vesa(void)
 			vga.vesa_pitch = rCX;
 		rBX = (uint16_t)vga.vesa_pitch;
 		rCX = (uint16_t)vga.vesa_pitch;
-		rDX = (uint16_t)(VRAM_SIZE / (uint32_t)vga.vesa_pitch);
+		rDX = (uint16_t)(vbe_mem() / (uint32_t)vga.vesa_pitch);
 		rAX = 0x004F;
 		break;
 	case 0x07:
@@ -1076,7 +1112,7 @@ int vga_update_picture(void)
 	vga.dirty = 0;
 	if (vga.pal_dirty)
 		pal_update();
-	if (sw <= 0 || sh <= 0 || sw > 1024 || (long)sw * sh > PIC_MAX)
+	if (sw <= 0 || sh <= 0 || sw > PIC_MAX_W || (long)sw * sh > PIC_MAX)
 		sw = sh = 0;
 	for (y = 0; y < sh; y++)
 		fetch_line(y, pic + (size_t)y * sw, sw);
@@ -1170,10 +1206,29 @@ void vga_snapshot(Picture *p)
 		memcpy(p->pic, pic, (size_t)pic_w * pic_h);
 }
 
+/* the picture at the game's own size, as a PPM file (for tests) */
+int vga_write_picture(const char *path)
+{
+	FILE *f;
+	int i, n;
+	vga_update_picture();
+	if (pic_w <= 0 || pic_h <= 0 || !(f = fopen(path, "wb")))
+		return -1;
+	fprintf(f, "P6\n%d %d\n255\n", pic_w, pic_h);
+	n = pic_w * pic_h;
+	for (i = 0; i < n; i++) {
+		uint32_t c = vga.pal[pic[i] & vga.dac_mask];
+		uint8_t rgb[3] = { (uint8_t)(c >> 16), (uint8_t)(c >> 8), (uint8_t)c };
+		fwrite(rgb, 1, 3, f);
+	}
+	fclose(f);
+	return 0;
+}
+
 /* scales a picture onto dst (w x h); touches no emulation state */
 void vga_render_picture(const Picture *p, uint32_t *dst, int w, int h, int pitch)
 {
-	int xmap[2048]; /* not static: the display thread and a screenshot may render at once */
+	int xmap[8192]; /* not static: the display thread and a screenshot may render at once */
 	int sw = p->sw, sh = p->sh, ox, oy, dw, dh, x, y;
 	const uint32_t *pal = p->pal;
 	const uint8_t *pic_ = p->pic;
@@ -1205,8 +1260,10 @@ void vga_render_picture(const Picture *p, uint32_t *dst, int w, int h, int pitch
 		}
 		return;
 	}
-	for (x = 0; x < dw && x < 2048; x++)
-		xmap[x] = x * sw / dw;
+	if (dw > 8192)
+		dw = 8192;
+	for (x = 0; x < dw; x++)
+		xmap[x] = (int)((long)x * sw / dw);
 	for (y = 0; y < dh; y++) {
 		const uint8_t *s = pic_ + (size_t)(y * sh / dh) * sw;
 		uint32_t *d = dst + (size_t)(oy + y) * pitch;
