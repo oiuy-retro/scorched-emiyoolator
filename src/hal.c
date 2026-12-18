@@ -1497,6 +1497,7 @@ static const uint16_t fg_tab[] = {
 static uint16_t fg_orig[6];
 static int fg_saved, fg_patched;
 static int pk = 1; /* the pieces' scale (scale style "pieces"), else 1 */
+static void big_tanks(int k);
 
 static void fg_mode_size(int w, int h)
 {
@@ -1537,6 +1538,7 @@ static void fg_mode_size(int w, int h)
 	for (i = 0; i < 6; i++)
 		wr16(LIN(sDS, (uint16_t)(fg_tab[i] + 2 + 2 * FG_MODE)), v[i]);
 	fg_patched = w != 0;
+	big_tanks(pk > 2 ? 2 : pk);
 	if (w)
 		LOG("screen modes: Fastgraph mode %d at %dx%d (%d banks)", FG_MODE, w, h, v[0]);
 }
@@ -1801,7 +1803,7 @@ static int big_in_status(uint16_t cs, uint16_t ip)
  * then 1 */
 static int big_ui_from(uint16_t cs, uint16_t ip, uint16_t bp)
 {
-	int n;
+	int n, field;
 	for (n = 0; n < 8 && big_helper(cs); n++) {
 		cs = rd16(LIN(sSS, (uint16_t)(bp + 4)));
 		ip = rd16(LIN(sSS, (uint16_t)(bp + 2)));
@@ -1809,11 +1811,16 @@ static int big_ui_from(uint16_t cs, uint16_t ip, uint16_t bp)
 	}
 	if (cs == 0x4029 || big_in_status(cs, ip))
 		return 1;
-	for (n = 0; n < 6 && bp; n++) {
+	/* the tanks' own drawing (3a22) that the status line's routines call
+	 * (as the turret turns) is the battle's, not the line's */
+	field = cs == 0x3a22;
+	for (n = 0; n < 7 && bp; n++) {
 		uint16_t rcs = rd16(LIN(sSS, (uint16_t)(bp + 4))), rip = rd16(LIN(sSS, (uint16_t)(bp + 2)));
 		if (rcs == 0x4029)
 			return big_draw_site(rip);
-		if (big_in_status(rcs, rip))
+		if (rcs == 0x3a22)
+			field = 1;
+		else if (!field && big_in_status(rcs, rip))
 			return 1;
 		bp = rd16(LIN(sSS, bp));
 	}
@@ -1841,13 +1848,356 @@ static int big_k(int v)
 	return v * pk;
 }
 
+/*
+ * The tanks and the weapons (stage 3). In such a mode the battle grows with
+ * the pieces: the game's own tank shapes and sizes, its turrets, its shots'
+ * icons, its shields and its blasts are tk_k times as big, so what the game
+ * draws is also what it plays with (it finds a hit tank or shield by the
+ * colour of the pixel the shot meets). tk_k is pk, at most 2: the game's own
+ * routines that sit a tank on the ground keep a row of at most 21 pixels
+ * under it (5 a side at 1x).
+ */
+
+/* the screen's pixel at (x, y), or 0 outside it */
+static uint8_t *big_px(int x, int y)
+{
+	uint32_t bank, mask = vga_native_vram_mask();
+	uint8_t *v = vga_native_vesa(&bank);
+	if (!v || x < 0 || y < 0 || x > (int16_t)big_real(0xef3e) || y > (int16_t)big_real(0xef3a))
+		return NULL;
+	return v + ((((uint32_t)DS8(FG_BANK0) << 16) + (uint32_t)y * DS16(FG_PITCH) + (uint32_t)x) & mask);
+}
+
+/* the sky's colour at (x, y), as the game's sky pixel (33d2:1519) gives it
+ * for each kind of sky (ds:5110), or -1 where it draws nothing */
+static int big_sky_bit(int x, int y)
+{
+	uint32_t row = LIN(DS16(0x6248), (uint16_t)(DS16(0x6246) + x * 4));
+	return rd8(LIN(rd16(row + 2), (uint16_t)(rd16(row) + (y >> 3)))) & (1 << (y & 7));
+}
+
+static int big_sky_tab(uint16_t a, int y)
+{
+	return (int16_t)rd16(LIN(DS16((uint16_t)(a + 2)), (uint16_t)(DS16(a) + 2 * y)));
+}
+
+static int big_sky(int x, int y)
+{
+	int t;
+	switch (DS16(0x5110)) {
+	case 0:
+		return 0x78;
+	case 2:
+		if (!big_sky_bit(x, y))
+			return 0x78;
+		t = (int16_t)(uint16_t)(big_sky_tab(0x623e, y) * x) % 30;
+		if (t < 0)
+			t = -t;
+		t -= big_sky_tab(0x6242, y);
+		return t < 1 ? 0x78 : (uint8_t)(t + 0x78);
+	case 3:
+		if (!big_sky_bit(x, y))
+			return (uint8_t)big_sky_tab(0x6242, y);
+		t = (int16_t)DS16(0xecbe) ? (int16_t)(y - DS16(0xef40)) / (int16_t)DS16(0xecbe) : 0;
+		return (uint8_t)((t > 20 ? 20 : t) + 0x82);
+	case 4:
+		return big_sky_bit(x, y) ? 0x78 : (uint8_t)big_sky_tab(0x6242, y);
+	case 1:
+	case 5:
+	case 6:
+		return (uint8_t)big_sky_tab(0x6242, y);
+	}
+	return -1;
+}
+
+static void big_put_sky(int x, int y)
+{
+	int c = big_sky(x, y);
+	if (c >= 0)
+		big_fill(x, y, 1, 1, (uint8_t)c);
+}
+
+/* the game's seven kinds of tank (DGROUP:6734, 12h bytes each): the turret's
+ * length, its foot (x, y), the half width, the height, the shape (a far
+ * pointer to dx, dy, colour bytes, 63h at the end; (0, 0) is the middle of
+ * the bottom row) and the name; a tank takes its kind's sizes as it starts.
+ * Here the sizes are made tk_k times as big, and the battle's tanks take
+ * shapes tk_k times as big (each pixel a tk_k x tk_k block, kept in a block
+ * of the native heap) where the game reads a kind's shape; the dialogs,
+ * already drawn pk times as big, keep the original shapes. */
+#define TK_TAB 0x6734
+#define TK_KINDS 7
+static uint16_t tk_orig[TK_KINDS][7];
+static int tk_saved, tk_k = 1;
+static uint16_t tk_seg, tk_off[TK_KINDS];
+
+static void big_tanks(int k)
+{
+	int t, i, n, w, d;
+	uint32_t o;
+	if (k == tk_k)
+		return;
+	if (!tk_saved) {
+		for (t = 0; t < TK_KINDS; t++)
+			for (i = 0; i < 7; i++)
+				tk_orig[t][i] = DS16((uint16_t)(TK_TAB + t * 0x12 + 2 * i));
+		tk_saved = 1;
+	}
+	if (k > 1 && !tk_seg) {
+		/* room for every shape at 4x */
+		for (t = 0, n = 0; t < TK_KINDS; t++) {
+			uint32_t s = LIN(tk_orig[t][6], tk_orig[t][5]);
+			for (i = 0; i < 64 && rd8(s + 3 * i) != 0x63; i++)
+				;
+			n += i * 16 * 3 + 1;
+		}
+		if (!nheap_alloc((uint32_t)n, &tk_seg)) {
+			LOG("pieces: no room for the tanks' shapes, they keep their size");
+			tk_seg = 0;
+			return;
+		}
+	}
+	tk_k = k;
+	o = 4;
+	for (t = 0; t < TK_KINDS; t++) {
+		uint16_t a = (uint16_t)(TK_TAB + t * 0x12);
+		uint32_t s = LIN(tk_orig[t][6], tk_orig[t][5]);
+		if (k == 1) {
+			for (i = 0; i < 7; i++)
+				wr16(LIN(sDS, (uint16_t)(a + 2 * i)), tk_orig[t][i]);
+			continue;
+		}
+		for (i = 0; i < 5; i++)
+			wr16(LIN(sDS, (uint16_t)(a + 2 * i)), (uint16_t)((int16_t)tk_orig[t][i] * k));
+		tk_off[t] = (uint16_t)o;
+		for (i = 0; i < 64 && rd8(s + 3 * i) != 0x63; i++) {
+			int dx = (int8_t)rd8(s + 3 * i), dy = (int8_t)rd8(s + 3 * i + 1);
+			uint8_t c = rd8(s + 3 * i + 2);
+			for (d = 0; d < k; d++)
+				for (w = 0; w < k; w++) {
+					uint32_t q = LIN(tk_seg, (uint16_t)o);
+					wr8(q, (uint8_t)(dx * k - k / 2 + w));
+					wr8(q + 1, (uint8_t)(dy * k - d));
+					wr8(q + 2, c);
+					o += 3;
+				}
+		}
+		wr8(LIN(tk_seg, (uint16_t)o), 0x63);
+		o++;
+	}
+	LOG("pieces: the tanks %d times as big", k);
+}
+
+/* where the tank routines (3ae4) read a kind's shape (bx = kind * 12h):
+ * the battle's tanks get it tk_k times as big, a dialog the original */
+static void big_shape(uint16_t *seg, uint16_t *off)
+{
+	unsigned t = rBX / 0x12u;
+	*seg = DS16((uint16_t)(rBX + 0x6740));
+	*off = DS16((uint16_t)(rBX + 0x673e));
+	if (tk_k > 1 && t < TK_KINDS && rBX % 0x12u == 0 && !big_ui_frame()) {
+		*seg = tk_seg;
+		*off = tk_off[t];
+	}
+}
+
+#define BIG_SHAPE(id)                    \
+	static int hal_##id(void)            \
+	{                                    \
+		RUN(id);                         \
+		big_shape(&rDX, &rAX);           \
+		cpu.icount += 2;                 \
+		return DONE(id);                 \
+	}
+BIG_SHAPE(big_shape1)
+BIG_SHAPE(big_shape2)
+BIG_SHAPE(big_shape3)
+BIG_SHAPE(big_shape5)
+
+static int hal_big_shape4(void)
+{
+	uint16_t seg, off;
+	RUN(big_shape4);
+	big_shape(&seg, &off);
+	push16(seg);
+	push16(off);
+	cpu.icount += 2;
+	return DONE(big_shape4);
+}
+
+/* 24b1:10f7, as a round starts, past where the game sets its blasts' scale
+ * (ds:50da, a double, from the Explosion Scale setting): tk_k times that */
+static int hal_big_blast(void)
+{
+	uint32_t a = LIN(sDS, 0x50da);
+	uint64_t b;
+	double f;
+	RUN(big_blast);
+	if (tk_k > 1) {
+		b = (uint64_t)rd32(a) | ((uint64_t)rd32(a + 4) << 32);
+		memcpy(&f, &b, sizeof(f));
+		f *= tk_k;
+		memcpy(&b, &f, sizeof(b));
+		wr32(a, (uint32_t)b);
+		wr32(a + 4, (uint32_t)(b >> 32));
+	}
+	return DECLINE(big_blast);
+}
+
+/* the turret's pixel (3a22:03ed, called for each point of the line from its
+ * foot): a tk_k x tk_k block, so the turret is as thick as the tank is big;
+ * drawn where the original draws (not over the tanks or the ground), erased
+ * where it is the turret's colour */
+static int hal_big_turret(void)
+{
+	int x = (int16_t)SP16(4), y = (int16_t)SP16(6), i, j, h = tk_k / 2;
+	int x1 = (int16_t)DS16(0xef42), x2 = (int16_t)DS16(0xef3c);
+	uint16_t c = DS16(0xee50);
+	uint8_t *p;
+	RUN(big_turret);
+	if (tk_k < 2 || big_ui_entry())
+		return DECLINE(big_turret);
+	if (x < x1 || x > x2)
+		rAX = 0;
+	else {
+		for (j = 0; j < tk_k; j++)
+			for (i = 0; i < tk_k; i++) {
+				int px = x - h + i, py = y - h + j;
+				if (px < x1 || px > x2 || !(p = big_px(px, py)))
+					continue;
+				if (c == 0x78) {
+					if (*p == (uint8_t)DS16(0xee4e))
+						big_put_sky(px, py);
+				} else if (*p > 0x4f && (x != (int16_t)DS16(0xee4a) || y != (int16_t)DS16(0xee4c)))
+					big_fill(px, py, 1, 1, (uint8_t)c);
+			}
+		rAX = 1;
+	}
+	ret_far();
+	cpu.icount += 30;
+	return DONE(big_turret);
+}
+
+/* the line iterator (182b:0733: x1, y1, x2, y2, then the callback for each
+ * point) as it draws or erases a turret (callback 3a22:03ed) in a dialog,
+ * drawn pk times as big already: the turret of the original length */
+static int hal_big_turret_iter(void)
+{
+	int x1 = (int16_t)SP16(4), y1 = (int16_t)SP16(6);
+	RUN(big_turret_iter);
+	if (tk_k < 2 || SP16(14) != 0x3a22 || SP16(12) != 0x03ed || !big_ui_entry())
+		return DECLINE(big_turret_iter);
+	SETSP16(8, x1 + ((int16_t)SP16(8) - x1) / tk_k);
+	SETSP16(10, y1 + ((int16_t)SP16(10) - y1) / tk_k);
+	return DECLINE(big_turret_iter);
+}
+
+/* 3ae4:0113, the kind's picture (3ae4:0007: its shape at x = si, y = di,
+ * then the turret's line x1, y1, x2, y2 on the stack): in a dialog, the
+ * turret of the original size */
+static int hal_big_preview(void)
+{
+	int i;
+	RUN(big_preview);
+	if (tk_k < 2 || !big_ui_frame())
+		return DECLINE(big_preview);
+	for (i = 0; i < 4; i++) {
+		int a = (i & 1) ? (int16_t)rDI : (int16_t)rSI;
+		SETSP16(2 * i, a + ((int16_t)SP16(2 * i) - a) / tk_k);
+	}
+	return DECLINE(big_preview);
+}
+
+/* the shot's icon (1b5a): each of its pixels a tk_k x tk_k block. The pixel
+ * itself is drawn as the game asked; the rest of the block where it is sky
+ * (the icon) or where it is the icon (the trail's colour over it) */
+static int big_shot_point(void)
+{
+	int x = (int16_t)SP16(4), y = (int16_t)SP16(6), i, j, h = tk_k / 2;
+	uint8_t c = (uint8_t)SP16(8), *p;
+	for (j = 0; j < tk_k; j++)
+		for (i = 0; i < tk_k; i++) {
+			int px = x - h + i, py = y - h + j;
+			if (px == x && py == y)
+				big_fill(px, py, 1, 1, c);
+			else if ((p = big_px(px, py)) && (c == 0xff ? *p > 0x77 : *p == 0xff))
+				big_fill(px, py, 1, 1, c);
+		}
+	ret_far();
+	cpu.icount += 20;
+	return DONE(big_point);
+}
+
+/* the sky's pixel (33d2:1519) where the shot's icon is erased: the block */
+static int hal_big_sky(void)
+{
+	int x = (int16_t)SP16(4), y = (int16_t)SP16(6), i, j, h = tk_k / 2;
+	uint8_t *p;
+	RUN(big_sky);
+	if (tk_k < 2 || SP16(2) != 0x1b5a)
+		return DECLINE(big_sky);
+	for (j = 0; j < tk_k; j++)
+		for (i = 0; i < tk_k; i++) {
+			int px = x - h + i, py = y - h + j;
+			if ((px == x && py == y) || ((p = big_px(px, py)) && *p == 0xff))
+				big_put_sky(px, py);
+		}
+	ret_far();
+	cpu.icount += 30;
+	return DONE(big_sky);
+}
+
+/* the circle (3d80:026f: x, y, r, callback) where the tanks' shields are
+ * drawn and erased (3a22): around a tank tk_k times as big. A shield of two
+ * rings (r, then r - 1) keeps them side by side. */
+static int big_ring1;
+static int hal_big_shield(void)
+{
+	int r = (int16_t)SP16(8);
+	uint16_t rip = SP16(0);
+	RUN(big_shield);
+	if (tk_k < 2 || SP16(2) != 0x3a22 || big_ui_entry())
+		return DECLINE(big_shield);
+	if (rip == 0x0ac7 && big_ring1)
+		SETSP16(8, (r + 1) * tk_k - 1);
+	else
+		SETSP16(8, r * tk_k);
+	big_ring1 = rip == 0x0a93;
+	return DECLINE(big_shield);
+}
+
+/* 3a22:097a / 0989: the shield drawn only within 5 pixels of the tank's
+ * middle (x - 5, x + 5): tk_k times that */
+static int hal_big_shield_l(void)
+{
+	RUN(big_shield_l);
+	if (tk_k < 2)
+		return DECLINE(big_shield_l);
+	rAX = (uint16_t)(rAX - 5 * tk_k);
+	cpu.icount += 1;
+	return DONE(big_shield_l);
+}
+
+static int hal_big_shield_r(void)
+{
+	RUN(big_shield_r);
+	if (tk_k < 2)
+		return DECLINE(big_shield_r);
+	rAX = (uint16_t)(rAX + 5 * tk_k);
+	cpu.icount += 1;
+	return DONE(big_shield_r);
+}
+
 /* the driver (3f8e, called through ds:eef4 and on): point(x, y, c),
  * hline(x1, x2, y, c), vline(x, y1, y2, c), box(x1, y1, x2, y2, c) */
 static int hal_big_point(void)
 {
 	RUN(big_point);
-	if (!big_ui_entry())
+	if (!big_ui_entry()) {
+		if (tk_k > 1 && SP16(2) == 0x1b5a)
+			return big_shot_point();
 		return DECLINE(big_point);
+	}
 	big_color((uint8_t)SP16(8));
 	big_fill(big_k((int16_t)SP16(4)), big_k((int16_t)SP16(6)), pk, pk, (uint8_t)SP16(8));
 	ret_far();
