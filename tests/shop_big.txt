@@ -1,0 +1,226 @@
+# shop_big: the weapons session at a big mode (3840x2160, scripts/equivalence.sh), 12 s later
+# for the slower start, to reach the shop with the pieces twice as big.
+13500 pad SELECT
+13600 pad
+13800 pad DOWN
+13900 pad
+14000 pad DOWN
+14100 pad
+14200 pad RIGHT
+14300 pad
+14400 pad RIGHT
+14500 pad
+14600 pad A
+14700 pad
+14800 pad B
+14900 pad
+16000 pad SELECT
+16100 pad
+16300 pad A
+16400 pad
+16600 pad START
+16700 pad
+16900 pad START
+17000 pad
+17200 pad B
+17300 pad
+18000 pad B
+18100 pad
+18400 pad X
+18500 pad
+18800 pad SELECT
+18900 pad
+19100 pad DOWN
+19200 pad
+19300 pad RIGHT
+19400 pad
+19500 pad RIGHT
+19600 pad
+19700 pad RIGHT
+19800 pad
+19900 pad RIGHT
+20000 pad
+20100 pad RIGHT
+20200 pad
+20400 pad A
+20500 pad
+20700 pad START
+20800 pad
+21000 pad B
+21100 pad
+25500 pad UP
+26200 pad
+26500 pad A
+26600 pad
+32000 pad A
+32100 pad
+34000 pad B
+34100 pad
+36000 pad A
+36100 pad
+36300 pad UP
+36700 pad
+38000 pad B
+38100 pad
+40000 pad A
+40100 pad
+42000 pad B
+42100 pad
+44000 pad A
+44100 pad
+46000 pad B
+46100 pad
+48000 pad A
+48100 pad
+48300 pad UP
+48700 pad
+50000 pad B
+50100 pad
+51300 pad DOWN
+51400 pad
+51600 pad DOWN
+51700 pad
+51900 pad DOWN
+52000 pad
+52200 pad DOWN
+52300 pad
+52500 pad DOWN
+52600 pad
+52800 pad DOWN
+52900 pad
+53100 pad DOWN
+53200 pad
+53700 pad A
+53800 pad
+54500 pad B
+54600 pad
+55200 pad X
+55300 pad
+56000 pad A
+56100 pad
+58000 pad B
+58100 pad
+60000 pad A
+60100 pad
+60300 pad UP
+60700 pad
+62000 pad B
+62100 pad
+64000 pad A
+64100 pad
+66000 pad B
+66100 pad
+68000 pad A
+68100 pad
+70000 pad B
+70100 pad
+72000 pad A
+72100 pad
+72300 pad UP
+72700 pad
+74000 pad B
+74100 pad
+76000 pad A
+76100 pad
+78000 pad B
+78100 pad
+80000 pad A
+80100 pad
+82000 pad B
+82100 pad
+84000 pad A
+84100 pad
+84300 pad UP
+84700 pad
+86000 pad B
+86100 pad
+88000 pad A
+88100 pad
+90000 pad B
+90100 pad
+92000 pad A
+92100 pad
+93000 pad X
+93100 pad
+94000 pad B
+94100 pad
+96000 pad A
+96100 pad
+96300 pad UP
+96700 pad
+98000 pad B
+98100 pad
+100000 pad A
+100100 pad
+102000 pad B
+102100 pad
+104000 pad A
+104100 pad
+106000 pad B
+106100 pad
+108000 pad A
+108100 pad
+108300 pad UP
+108700 pad
+110000 pad B
+110100 pad
+112000 pad A
+112100 pad
+114000 pad B
+114100 pad
+116000 pad A
+116100 pad
+118000 pad B
+118100 pad
+120000 pad A
+120100 pad
+120300 pad UP
+120700 pad
+122000 pad B
+122100 pad
+124000 pad A
+124100 pad
+126000 pad B
+126100 pad
+128000 pad A
+128100 pad
+130000 pad B
+130100 pad
+132000 pad A
+132100 pad
+132300 pad UP
+132700 pad
+134000 pad B
+134100 pad
+136000 pad A
+136100 pad
+138000 pad B
+138100 pad
+140000 pad A
+140100 pad
+142000 pad B
+142100 pad
+144000 pad A
+144100 pad
+144300 pad UP
+144700 pad
+146000 pad B
+146100 pad
+148000 pad A
+148100 pad
+150000 pad B
+150100 pad
+152000 pad A
+152100 pad
+154000 pad B
+154100 pad
+156000 pad A
+156100 pad
+156300 pad UP
+156700 pad
+158000 pad B
+158100 pad
+160000 pad A
+160100 pad
+162000 pad B
+162100 pad

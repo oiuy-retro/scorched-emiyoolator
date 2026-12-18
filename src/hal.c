@@ -1746,6 +1746,25 @@ static int big_helper(uint16_t cs)
 	return cs == 0x3ebb || cs == 0x3edc || cs == 0x4699;
 }
 
+static const uint16_t big_virt_vars[] = { 0xef3e, 0xef3a, 0xef38, 0xef3c, 0xef40, 0xef42 };
+#define BIG_NVARS ((int)(sizeof(big_virt_vars) / sizeof(big_virt_vars[0])))
+static struct {
+	int on, all;
+	uint16_t real[BIG_NVARS], bp, v;
+	int16_t d;
+} big_virt;
+
+/* a screen variable's real value, also inside such a stretch */
+static uint16_t big_real(uint16_t a)
+{
+	int i;
+	if (big_virt.on)
+		for (i = 0; i < BIG_NVARS; i++)
+			if (big_virt_vars[i] == a)
+				return big_virt.real[i];
+	return DS16(a);
+}
+
 /* where the toolkit calls the game's own drawing for a dialog or an item (the
  * dialog's and the items' draw routines): what they draw is the dialog's */
 static int big_draw_site(uint16_t ip)
@@ -1753,22 +1772,49 @@ static int big_draw_site(uint16_t ip)
 	return ip == 0x0409 || ip == 0x0454 || ip == 0x16db || ip == 0x187a || ip == 0x18bf || ip == 0x37d7;
 }
 
-/* who drew, from a far return address cs (into the code that called) and
- * that code's frame bp: past the helpers, the toolkit itself, or the game's
- * code that the toolkit called to draw a dialog or item; then 1 */
-static int big_ui_from(uint16_t cs, uint16_t bp)
+/* the game's routines that draw the status line above the battlefield; it
+ * is drawn as the toolkit draws, pk times as big (cs, first ip, end ip) */
+static const uint16_t big_status[][3] = {
+	{ 0x29c5, 0x0c62, 0x0fe1 }, /* the whole line */
+	{ 0x2b26, 0x0b6e, 0x0c71 }, /* power and angle */
+	{ 0x2b26, 0x0d78, 0x0f44 },
+	{ 0x2b26, 0x135d, 0x14e9 },
+	{ 0x3823, 0x0000, 0x0400 }, /* the second line */
+	{ 0x234a, 0x017d, 0x02bd }, /* the wind */
+	{ 0x35fd, 0x1ddb, 0x1fcf }, /* the main screen's title and footer */
+	{ 0x33d2, 0x0285, 0x0323 }, /* a message in a box */
+	{ 0x24b1, 0x045e, 0x04bb }, /* the start-up message */
+};
+
+static int big_in_status(uint16_t cs, uint16_t ip)
+{
+	unsigned i;
+	for (i = 0; i < sizeof(big_status) / sizeof(big_status[0]); i++)
+		if (cs == big_status[i][0] && ip > big_status[i][1] && ip <= big_status[i][2])
+			return 1;
+	return 0;
+}
+
+/* who drew, from a far return address cs:ip (into the code that called) and
+ * that code's frame bp: past the helpers, the toolkit itself, the game's code
+ * that the toolkit called to draw a dialog or item, or the status line;
+ * then 1 */
+static int big_ui_from(uint16_t cs, uint16_t ip, uint16_t bp)
 {
 	int n;
 	for (n = 0; n < 8 && big_helper(cs); n++) {
 		cs = rd16(LIN(sSS, (uint16_t)(bp + 4)));
+		ip = rd16(LIN(sSS, (uint16_t)(bp + 2)));
 		bp = rd16(LIN(sSS, bp));
 	}
-	if (cs == 0x4029)
+	if (cs == 0x4029 || big_in_status(cs, ip))
 		return 1;
 	for (n = 0; n < 6 && bp; n++) {
 		uint16_t rcs = rd16(LIN(sSS, (uint16_t)(bp + 4))), rip = rd16(LIN(sSS, (uint16_t)(bp + 2)));
 		if (rcs == 0x4029)
 			return big_draw_site(rip);
+		if (big_in_status(rcs, rip))
+			return 1;
 		bp = rd16(LIN(sSS, bp));
 	}
 	return 0;
@@ -1777,13 +1823,17 @@ static int big_ui_from(uint16_t cs, uint16_t bp)
 /* at a far routine's first instruction: its caller */
 static int big_ui_entry(void)
 {
-	return pk > 1 && big_ui_from(SP16(2), rBP);
+	if (pk > 1 && big_virt.all && SP16(2) != 0x45f7)
+		return 1;
+	return pk > 1 && big_ui_from(SP16(2), SP16(0), rBP);
 }
 
 /* inside a far routine with a frame (bp set): its caller */
 static int big_ui_frame(void)
 {
-	return pk > 1 && big_ui_from(BP16(4), BP16(0));
+	if (pk > 1 && big_virt.all && BP16(4) != 0x45f7)
+		return 1;
+	return pk > 1 && big_ui_from(BP16(4), BP16(2), BP16(0));
 }
 
 static int big_k(int v)
@@ -1903,7 +1953,7 @@ static int hal_big_show(void)
 		return DECLINE(big_show);
 	for (i = 8; i <= 14; i += 2) {
 		uint16_t v = SP16(i);
-		if (v == DS16(0xef3e) || v == DS16(0xef3a))
+		if (v == big_real(0xef3e) || v == big_real(0xef3a))
 			SETSP16(i, v / pk);
 	}
 	(void)DECLINE(big_show);
@@ -1941,6 +1991,198 @@ static int hal_big_mouse_set(void)
 	rAX = DS16(0x7038);
 	cpu.icount += 4;
 	return DONE(big_mouse_set);
+}
+
+/* the status line: the battlefield starts below it (mov [ef40], ax: its
+ * rows of 14 pixels and its margins), and the line reads the screen's width
+ * and that edge as the toolkit does */
+static int hal_big_field_top(void)
+{
+	RUN(big_field_top);
+	if (pk < 2)
+		return DECLINE(big_field_top);
+	wr16(LIN(sDS, 0xef40), (uint16_t)big_k((int16_t)rAX));
+	cpu.icount += 1;
+	return DONE(big_field_top);
+}
+
+static int hal_big_status_top(void)
+{
+	RUN(big_status_top);
+	if (pk < 2)
+		return DECLINE(big_status_top);
+	rAX = (uint16_t)((int16_t)big_real(0xef40) / pk);
+	cpu.icount += 1;
+	return DONE(big_status_top);
+}
+
+/*
+ * Stretches of the game's code that lay out text or a box from the screen's
+ * size: from the first instruction to the last, the screen's size (and the
+ * main screen's battlefield edge, a word of the frame) read as the toolkit
+ * reads it, divided by pk, and put back after.
+ */
+/* with n vars: the screen's size (2) or also the battlefield's edges (6) */
+static void big_virt_on(int16_t bp_off, int n)
+{
+	int i;
+	if (pk < 2 || big_virt.on)
+		return;
+	big_virt.on = 1;
+	for (i = 0; i < BIG_NVARS; i++)
+		big_virt.real[i] = DS16(big_virt_vars[i]);
+	for (i = 0; i < n; i++)
+		wr16(LIN(sDS, big_virt_vars[i]), (uint16_t)((int16_t)big_virt.real[i] / pk));
+	big_virt.d = bp_off;
+	if (bp_off) {
+		big_virt.bp = rBP;
+		big_virt.v = BP16(bp_off);
+		SETBP16(bp_off, (int16_t)big_virt.v / pk);
+	}
+}
+
+static void big_virt_off(void)
+{
+	int i;
+	if (!big_virt.on)
+		return;
+	big_virt.on = 0;
+	big_virt.all = 0;
+	for (i = 0; i < BIG_NVARS; i++)
+		wr16(LIN(sDS, big_virt_vars[i]), big_virt.real[i]);
+	if (big_virt.d)
+		wr16(LIN(sSS, (uint16_t)(big_virt.bp + big_virt.d)), big_virt.v);
+}
+
+#define BIG_VIRT(on_id, off_id, bp_off)            \
+	static int hal_##on_id(void)               \
+	{                                          \
+		RUN(on_id);                        \
+		big_virt_on(bp_off, 2);            \
+		return DECLINE(on_id);             \
+	}                                          \
+	static int hal_##off_id(void)              \
+	{                                          \
+		RUN(off_id);                       \
+		big_virt_off();                    \
+		return DECLINE(off_id);            \
+	}
+BIG_VIRT(big_title_on, big_title_off, -58)
+BIG_VIRT(big_msg_on, big_msg_off, 0)
+BIG_VIRT(big_start_on, big_start_off, 0)
+
+/* the shop (0ecc:01ca, from 2dd4:1308): a screen of its own, all of it drawn
+ * as the toolkit draws, with the battlefield's edges too as it sees them */
+static int hal_big_shop_on(void)
+{
+	RUN(big_shop_on);
+	big_virt_on(0, BIG_NVARS);
+	big_virt.all = big_virt.on;
+	return DECLINE(big_shop_on);
+}
+
+static int hal_big_shop_off(void)
+{
+	RUN(big_shop_off);
+	big_virt_off();
+	return DECLINE(big_shop_off);
+}
+
+/* the mouse module keeping the pointer on the screen: the real screen,
+ * also while the shop sees a smaller one (mov ax, [ef3e] / [ef3a]) */
+#define BIG_MOUSE(id, a)                                       \
+	static int hal_##id(void)                              \
+	{                                                      \
+		RUN(id);                                       \
+		if (!big_virt.on)                              \
+			return DECLINE(id);                    \
+		rAX = big_real(a);                             \
+		cpu.icount += 1;                               \
+		return DONE(id);                               \
+	}
+BIG_MOUSE(big_mclamp1, 0xef3e)
+BIG_MOUSE(big_mclamp2, 0xef3a)
+BIG_MOUSE(big_mclamp3, 0xef3e)
+BIG_MOUSE(big_mclamp4, 0xef3e)
+BIG_MOUSE(big_mclamp5, 0xef3a)
+BIG_MOUSE(big_mclamp6, 0xef3a)
+BIG_MOUSE(big_mclamp7, 0xef3e)
+BIG_MOUSE(big_mclamp8, 0xef3e)
+BIG_MOUSE(big_mclamp9, 0xef3a)
+BIG_MOUSE(big_mclamp10, 0xef3a)
+BIG_MOUSE(big_mclamp11, 0xef3e)
+BIG_MOUSE(big_mclamp12, 0xef3e)
+BIG_MOUSE(big_mclamp13, 0xef3a)
+BIG_MOUSE(big_mclamp14, 0xef3a)
+
+/* the wind, at the battlefield's top right: mov ax / dx, [ef3e] / [ef40] */
+#define BIG_READ(id, reg, a)                                   \
+	static int hal_##id(void)                              \
+	{                                                      \
+		RUN(id);                                       \
+		if (pk < 2)                                    \
+			return DECLINE(id);                    \
+		reg = (uint16_t)((int16_t)big_real(a) / pk);       \
+		cpu.icount += 1;                               \
+		return DONE(id);                               \
+	}
+BIG_READ(big_wind1, rDX, 0xef3e)
+BIG_READ(big_wind2, rAX, 0xef40)
+BIG_READ(big_wind3, rAX, 0xef3e)
+BIG_READ(big_wind4, rAX, 0xef40)
+BIG_READ(big_wind5, rAX, 0xef40)
+
+/* getpixel(x, y) (4925:0007, ds:eef8) for what is drawn pk times as big */
+static int hal_big_getpixel(void)
+{
+	uint32_t bank, mask = vga_native_vram_mask();
+	uint8_t *v;
+	int x, y;
+	RUN(big_getpixel);
+	if (!big_ui_entry() || !(v = vga_native_vesa(&bank)))
+		return DECLINE(big_getpixel);
+	x = big_k((int16_t)SP16(4));
+	y = big_k((int16_t)SP16(6));
+	if (x < 0 || y < 0 || x > (int16_t)big_real(0xef3e) || y > (int16_t)big_real(0xef3a))
+		rAX = 0;
+	else
+		rAX = v[(((uint32_t)DS8(FG_BANK0) << 16) + (uint32_t)y * DS16(FG_PITCH) + (uint32_t)x) & mask];
+	ret_far();
+	cpu.icount += 20;
+	return DONE(big_getpixel);
+}
+
+static int hal_big_status_w(void)
+{
+	RUN(big_status_w);
+	if (pk < 2)
+		return DECLINE(big_status_w);
+	rAX = (uint16_t)((int16_t)big_real(0xef3e) / pk);
+	cpu.icount += 1;
+	return DONE(big_status_w);
+}
+
+/* the main screen's footer (version and copyright, one or two rows): the
+ * battlefield's frame ends above it (sub dx, ax: its height), and whether it
+ * takes two rows (cmp ax, dx: the copyright's width) */
+static int hal_big_footer_h(void)
+{
+	RUN(big_footer_h);
+	if (pk < 2)
+		return DECLINE(big_footer_h);
+	rDX = (uint16_t)alu_sub(rDX, (uint16_t)big_k((int16_t)rAX), 0, 2, FM_ALL);
+	cpu.icount += 1;
+	return DONE(big_footer_h);
+}
+
+static int hal_big_footer_w(void)
+{
+	RUN(big_footer_w);
+	if (pk < 2)
+		return DECLINE(big_footer_w);
+	alu_sub((uint16_t)big_k((int16_t)rAX), rDX, 0, 2, FM_ALL);
+	cpu.icount += 1;
+	return DONE(big_footer_w);
 }
 
 /* the main screen: the battlefield starts right of the menu (a toolkit
@@ -1981,7 +2223,7 @@ static int hal_big_setup_bg(void)
  * mov ax, [m] */
 static uint16_t big_scr(uint16_t a)
 {
-	return (uint16_t)((int16_t)DS16(a) / pk);
+	return (uint16_t)((int16_t)big_real(a) / pk);
 }
 
 static int big_cmp_mem_imm(uint16_t a, uint16_t imm)

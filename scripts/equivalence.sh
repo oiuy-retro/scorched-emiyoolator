@@ -8,7 +8,8 @@
 # A session at a screen mode bigger than 1024x768 (tests/big.txt, desktop
 # builds, native routines only) compares the recompiled build with the
 # interpreter too, and so does the same session at 3840x2160 with the
-# pieces twice as big (--scale-style pieces --picture-scale 2).
+# pieces twice as big (--scale-style pieces --picture-scale 2), and a
+# session that reaches the shop that way (tests/shop_big.txt).
 # Usage: scripts/equivalence.sh [arm]   (arm: also run the Miyoo build under
 # QEMU via docker --platform linux/arm/v7 and compare it with the PC)
 set -u
@@ -17,7 +18,7 @@ cd "$ROOT" || exit 1
 OUT=build/eq
 mkdir -p "$OUT" build/shots
 
-ms() { case $1 in cover) echo 90000;; mouse) echo 7000;; big) echo 60000;; walkfire) echo 18500;; mod2) echo 21600;; rounds) echo 240000;; weapons) echo 150000;; esac; }
+ms() { case $1 in cover) echo 90000;; mouse) echo 7000;; big) echo 60000;; shop_big) echo 120000;; walkfire) echo 18500;; mod2) echo 21600;; rounds) echo 240000;; weapons) echo 150000;; esac; }
 pad() { case $1 in cover) echo "";; *) echo "--pad";; esac; }
 fresh() { # a clean game directory with the port's first-start settings
 	rm -rf "$1"; mkdir -p "$1"
@@ -44,6 +45,8 @@ run scorch big n_big "--native" 1920x1200 &
 run scorch-interp big ni_big "--native" 1920x1200 &
 run scorch big n_pieces "--native --scale-style pieces --picture-scale 2" 3840x2160 &
 run scorch-interp big ni_pieces "--native --scale-style pieces --picture-scale 2" 3840x2160 &
+run scorch shop_big n_shop "--native --scale-style pieces --picture-scale 2" 3840x2160 &
+run scorch-interp shop_big ni_shop "--native --scale-style pieces --picture-scale 2" 3840x2160 &
 wait
 fail=0
 for t in cover mouse walkfire mod2 rounds weapons; do
@@ -71,6 +74,13 @@ else
 fi
 echo "pieces (3840x2160, 2x): native vs interpreter native: $r ($(wc -l < "$OUT/ni_pieces.txt") events)"
 grep -h "^exit" "$OUT/n_pieces.log"
+if cmp -s "$OUT/n_shop.txt" "$OUT/ni_shop.txt" && grep -q "pieces 2 times as big" "$OUT/n_shop.log"; then
+	r=identical
+else
+	r=DIFFERENT; fail=1
+fi
+echo "shop_big (3840x2160, 2x): native vs interpreter native: $r ($(wc -l < "$OUT/ni_shop.txt") events)"
+grep -h "^exit" "$OUT/n_shop.log"
 
 if [ "${1:-}" = arm ]; then
 	[ -x build/miyoo/scorch ] || scripts/build-miyoo.sh >/dev/null
