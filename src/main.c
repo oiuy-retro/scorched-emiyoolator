@@ -36,6 +36,7 @@
  *     --aspect 4:3|square
  *     --filter sharp|smooth|blocky
  *     --show-fps on|off
+ *     --picture-scale auto|1|2|3|4   modes above 1024x768: drawn at 1/n, enlarged
  *     --settings FILE          another settings file
  */
 #include "machine.h"
@@ -412,7 +413,8 @@ static int exe_dir_game(char *dir_out, size_t dir_n)
 static int display_option(const char *name)
 {
 	static const char *const names[] = { "display", "window-size", "fullscreen-mode", "vsync", "max-fps",
-	                                     "inbetween-frames", "scaling", "aspect", "filter", "show-fps", "monitor" };
+	                                     "inbetween-frames", "scaling", "aspect", "filter", "show-fps", "monitor",
+	                                     "picture-scale" };
 	unsigned i;
 	for (i = 0; i < sizeof(names) / sizeof(names[0]); i++)
 		if (!strcmp(name, names[i]))

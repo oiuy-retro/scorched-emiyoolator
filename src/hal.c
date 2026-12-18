@@ -9,6 +9,7 @@
 #include "nheap.h"
 #include "machine.h"
 #include "platform.h"
+#include "settings.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -1340,6 +1341,11 @@ static int hal_putimage_v(void)
  * one page, as 1 MB was for 1024x768. Fastgraph then sets the mode, clips and
  * draws exactly as it does at 1024x768, and the game reads the size back from
  * Fastgraph as it always did.
+ *
+ * The picture scale setting (settings.c) can have the game draw a bigger mode
+ * at a share of its size, which the display then enlarges to the screen: at
+ * 3840x2160 and 2x the game draws 1920x1080, so its text, tanks and weapons
+ * are twice as big on the screen. The game only ever sees the size it draws.
  */
 #define DG 0x5048          /* the game's data segment */
 #define MODES 0x6b66       /* its screen modes */
@@ -1354,7 +1360,7 @@ static int hal_putimage_v(void)
 #define XM_MAX_BANKS 255   /* Fastgraph keeps the bank in a byte */
 
 static int xm_n;
-static uint16_t xm_w[XM_MAX], xm_h[XM_MAX];
+static uint16_t xm_w[XM_MAX], xm_h[XM_MAX];  /* the size as the list names it */
 
 /* the extra mode for a record offset (number * 44h), or -1 */
 static int xm_of(uint16_t r)
@@ -1500,6 +1506,12 @@ static void fg_mode_size(int w, int h)
 		fg_saved = 1;
 	}
 	if (w) {
+		int n = settings_picture_scale(w, h);
+		if (n > 1) {
+			LOG("screen modes: %dx%d drawn at 1/%d", w, h, n);
+			w = (w / n) & ~7;
+			h = (h / n) & ~1;
+		}
 		v[0] = (uint16_t)xm_banks(w, h);
 		v[1] = (uint16_t)w;
 		v[2] = (uint16_t)(w / 8);

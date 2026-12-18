@@ -125,6 +125,15 @@ int settings_apply(const char *key, const char *v)
 			return 0;
 	} else if (is(key, "show_fps")) {
 		return on_off(v, &dset.show_fps);
+	} else if (is(key, "picture_scale")) {
+		if (is(v, "auto")) {
+			dset.picture_scale = 0;
+			return 1;
+		}
+		x = atoi(v);
+		if (x < 1 || x > 4 || v[1])
+			return 0;
+		dset.picture_scale = x;
 	} else if (is(key, "monitor")) {
 		x = atoi(v);
 		if (x < 0 || x > 16)
@@ -171,6 +180,23 @@ void settings_value(const char *key, char *out, int n)
 		snprintf(out, (size_t)n, "%s", dset.show_fps ? "on" : "off");
 	else if (is(key, "monitor"))
 		snprintf(out, (size_t)n, "%d", dset.monitor);
+	else if (is(key, "picture_scale")) {
+		if (dset.picture_scale)
+			snprintf(out, (size_t)n, "%d", dset.picture_scale);
+		else
+			snprintf(out, (size_t)n, "auto");
+	}
+}
+
+int settings_picture_scale(int w, int h)
+{
+	int n = dset.picture_scale ? dset.picture_scale : h / 768;
+	if (n < 1)
+		n = 1;
+	/* never below the game's 640x480 */
+	while (n > 1 && (w / n < 640 || h / n < 480))
+		n--;
+	return n;
 }
 
 static char *trim(char *s)
@@ -225,6 +251,7 @@ static const struct {
 	{ "filter", "sharp (crisp, even pixels), smooth (soft) or blocky (nearest pixel)" },
 	{ "show_fps", "on: frame rate in the top left corner" },
 	{ "monitor", "which monitor, 0 = the first" },
+	{ "picture_scale", "Graphics Modes above 1024x768: auto (the game draws at a share of the size and the picture is enlarged, so text and tanks stay big: 2 at 4K), 1 (every pixel, smallest text) or 2, 3, 4 (that share); restart the game after changing it" },
 };
 
 int settings_save(void)

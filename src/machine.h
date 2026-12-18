@@ -149,6 +149,7 @@ void vga_render_picture(const Picture *p, uint32_t *dst, int w, int h, int pitch
 /* the bigger modes (hal.c): VESA mode 105h becomes w x h, with picture memory
  * for one page (banks of 64 KB); w = 0 puts back 1024x768 */
 void vga_big_mode(int w, int h, int banks);
+int vga_big_active(void); /* a mode above 1024x768 is on: square pixels */
 int vga_write_picture(const char *path);
 void machine_speed(double f);
 

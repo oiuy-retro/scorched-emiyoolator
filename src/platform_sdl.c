@@ -376,7 +376,8 @@ static void place(void)
 	int ow = out_w, oh = out_h, w = 0, h = 0;
 	double aw, ah;
 
-	if (dset.aspect == ASPECT_4_3) {
+	/* the modes above 1024x768 are for today's screens, square pixels */
+	if (dset.aspect == ASPECT_4_3 && !vga_big_active()) {
 		aw = 4;
 		ah = 3;
 	} else {
@@ -388,7 +389,7 @@ static void place(void)
 		h = oh;
 	} else if (dset.scaling == SCALE_INTEGER) {
 		int n;
-		if (dset.aspect == ASPECT_SQUARE) {
+		if (dset.aspect == ASPECT_SQUARE || vga_big_active()) {
 			n = ow / pic_w < oh / pic_h ? ow / pic_w : oh / pic_h;
 			w = pic_w * n;
 			h = pic_h * n;
@@ -495,10 +496,10 @@ static void otext(int x, int y, const char *s, uint32_t argb)
 }
 
 enum { M_DISPLAY, M_WINSIZE, M_FSMODE, M_VSYNC, M_MAXFPS, M_INBETWEEN, M_SCALING, M_ASPECT, M_FILTER, M_SHOWFPS,
-       M_COUNT };
+       M_PICSCALE, M_COUNT };
 static const char *const m_label[M_COUNT] = {
 	"Display", "Window size", "Fullscreen resolution", "VSync", "Frame rate limit", "In-between frames",
-	"Scaling", "Aspect ratio", "Filter", "Show frame rate",
+	"Scaling", "Aspect ratio", "Filter", "Show frame rate", "Picture scale",
 };
 static const char *const m_help[M_COUNT][2] = {
 	{ "Borderless covers the desktop. Exclusive fullscreen sets the", "monitor to the resolution below. Alt+Enter also toggles." },
@@ -511,6 +512,7 @@ static const char *const m_help[M_COUNT][2] = {
 	{ "4:3 shows the picture as a 1990s monitor did. Square pixels", "use the game's own pixel grid, so some modes look squashed." },
 	{ "Sharp: crisp, evenly sized pixels. Smooth: soft edges.", "Blocky: nearest pixel, can leave uneven rows and columns." },
 	{ "Frames shown per second, and new pictures from the game.", "" },
+	{ "Modes above 1024x768: the game draws at a share of the size,", "so text and tanks stay big. Restart the game to apply." },
 };
 static int menu_open, menu_sel;
 static uint64_t hint_until_ms;
@@ -644,6 +646,12 @@ static void m_value(int item, char *s, size_t n)
 	case M_SHOWFPS:
 		snprintf(s, n, "%s", dset.show_fps ? "On" : "Off");
 		break;
+	case M_PICSCALE:
+		if (dset.picture_scale)
+			snprintf(s, n, "%dx%s", dset.picture_scale, dset.picture_scale == 1 ? ", every pixel" : "");
+		else
+			snprintf(s, n, "Auto");
+		break;
 	}
 }
 
@@ -721,6 +729,9 @@ static void menu_change(int dir)
 		break;
 	case M_SHOWFPS:
 		dset.show_fps = !dset.show_fps;
+		break;
+	case M_PICSCALE:
+		dset.picture_scale = (dset.picture_scale + 5 + dir) % 5;
 		break;
 	}
 	apply_quiet_until = SDL_GetTicks() + 500;

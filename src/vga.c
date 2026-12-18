@@ -472,6 +472,11 @@ void vga_big_mode(int w, int h, int banks)
 	big_mem = (uint32_t)banks << 16;
 }
 
+int vga_big_active(void)
+{
+	return big_mode.mode != 0;
+}
+
 static const VesaMode *find_vesa_mode(uint16_t m)
 {
 	unsigned i;

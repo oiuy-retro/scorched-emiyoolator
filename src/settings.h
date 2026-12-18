@@ -4,8 +4,10 @@
  * by command-line options, by the Display dialog in the game's own Hardware
  * menu (gamemenu.c) and by the Ctrl+F12 overlay, which save them back.
  *
- * None of this reaches the game: it only changes how the finished picture is
- * shown. The game's own picture size is its Graphics Mode (Hardware menu).
+ * None of this reaches the game but picture_scale: the rest only changes how
+ * the finished picture is shown. The game's own picture size is its Graphics
+ * Mode (Hardware menu); for a mode above 1024x768 picture_scale says at what
+ * share of that size the game draws (hal.c), the display enlarging it back.
  */
 #ifndef SETTINGS_H
 #define SETTINGS_H
@@ -27,6 +29,7 @@ typedef struct {
 	int filter;             /* FILTER_* */
 	int show_fps;
 	int monitor;            /* display index */
+	int picture_scale;      /* screens above 1024x768: 0 auto, else drawn at 1/n of the size and enlarged */
 } DisplaySettings;
 
 extern DisplaySettings dset;
@@ -41,5 +44,8 @@ int settings_save(void);
 int settings_apply(const char *key, const char *value);
 /* the value as written to the file */
 void settings_value(const char *key, char *out, int n);
+
+/* the factor for a w x h screen mode above 1024x768 */
+int settings_picture_scale(int w, int h);
 
 #endif
