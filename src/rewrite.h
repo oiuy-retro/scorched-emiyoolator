@@ -4,10 +4,13 @@
  * exactly what the original did to the game's state, registers, memory and
  * instruction count included, so every test run stays the same with it.
  *
- * SCORCH_REWRITE_CHECK=N runs every Nth call both ways from the same state:
- * the rewrite, then the original translated code, and logs any difference
- * in registers, memory, the picture, the instruction count or the looks at
- * the time (the poll clock). The game goes on with the original's result.
+ * --rewrite-check N (SCORCH_REWRITE_CHECK=N) runs every call both ways from
+ * the same state: the rewrite, then the original translated code, and logs
+ * any difference in registers, flags, the FPU, the instruction count, the
+ * looks at the time (the poll clock), the stack around the call and the data
+ * the function owns; the first 100 calls of each function and every Nth one
+ * also over all of the memory and the picture. The game goes on with the
+ * original's result.
  */
 #ifndef REWRITE_H
 #define REWRITE_H

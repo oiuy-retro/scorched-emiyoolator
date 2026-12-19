@@ -65,7 +65,7 @@ module 2979 misc2979 ? three functions called by main
 module 29c5 play source file play.cpp: a tank's turn, the status line
 module 2b26 player source file player.cpp: the players
 module 2d03 misc2d03 ? two small functions
-module 2d09 vector ? floating point helpers (29%) used by 32 parts
+module 2d09 vector ? floating point helpers (29%) used by 32 parts; also the game's random numbers (r250, random)
 module 2d54 ranges source file ranges.cpp: mountain files (*.mtn)
 module 2dd4 shop ? the shop and the players/teams screens ("~Players", "~Teams", "%d tank%s")
 module 2f86 sliders ? number settings ("Minimum", "~%d")
@@ -139,15 +139,24 @@ module 4f83 overlay ? runtime helpers with malloc and free
 0110:01bb set_vectors
 0110:02ed save_vectors
 0110:04a1 reset_vectors
+0110:1204 sin
+0110:13d1 cos
+0110:14df ftol
 0110:1665 dos_chmod
 0110:16aa getvect
 0110:16bd setvect
+0110:17a6 lxmul
 0110:17bd getdate
 0110:17d4 gettime
 0110:17eb dos_getvect
 0110:17fe dos_setvect
+0110:18c4 lxlsh
+0110:18e5 lxrsh
+0110:1905 lxursh
 0110:19d5 ioctl
 0110:1abc lseek
+0110:1f14 lxmul_near
+0110:1fa5 rand
 0110:1fce dos_read
 0110:2212 unlink
 0110:3236 free
@@ -184,6 +193,8 @@ module 4f83 overlay ? runtime helpers with malloc and free
 24b1:054a press_any_key
 25f0:0252 market_load
 29c5:0000 tank_plays
+2d09:0099 r250
+2d09:048b random
 2d54:0676 find_mtn_file
 32a1:0455 activate_shield
 35fd:01af submenu_add

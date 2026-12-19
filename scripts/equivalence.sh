@@ -20,9 +20,12 @@
 # without it, and the frames, sounds and states must match the checksums
 # kept in tests/golden/poll.sha256. The game's functions rewritten as plain C
 # (src/rewrite.c) must give the same frames, sounds and states as the
-# translated code alone (--no-rewrite), and with --rewrite-check 1 every call
-# runs the rewrite and the original from the same state and must find no
-# difference in registers, memory, picture, instruction count or time.
+# translated code alone (--no-rewrite), and with --rewrite-check 100000 every
+# call runs the rewrite and the original from the same state and must find no
+# difference in registers, flags, FPU, instruction count, time, the stack and
+# the data the function owns (the first 100 calls of each function and every
+# 100000th in all of the memory and the picture: comparing all of it takes
+# about 10 ms, too long for each of 69 million calls).
 # The interpreter runs also list the game functions they reach: the summary
 # (scripts/coverage.sh) is in build/eq/coverage.txt.
 # Usage: scripts/equivalence.sh [arm]   (arm: also run the Miyoo build under
@@ -68,7 +71,7 @@ poll() { # test mode: the poll clock runs
 	run scorch $1 p_$1 "$l --frame-log-all $OUT/p_$1.frames --sound-log $OUT/p_$1.snd --state-log $OUT/p_$1.state" $2 &
 	run scorch-interp $1 pi_$1 "$l --sound-log $OUT/pi_$1.snd --state-log $OUT/pi_$1.state --entries-out $OUT/pi_$1.ent" $2 &
 	run scorch $1 pd_$1 "$l --no-native-heap --frame-log-all $OUT/pd_$1.frames --sound-log $OUT/pd_$1.snd" $2 &
-	run scorch $1 px_$1 "$l --rewrite-check 1 --frame-log-all $OUT/px_$1.frames --sound-log $OUT/px_$1.snd --state-log $OUT/px_$1.state" $2 &
+	run scorch $1 px_$1 "$l --rewrite-check 100000 --frame-log-all $OUT/px_$1.frames --sound-log $OUT/px_$1.snd --state-log $OUT/px_$1.state" $2 &
 	run scorch $1 pr_$1 "$l --no-rewrite --frame-log-all $OUT/pr_$1.frames --sound-log $OUT/pr_$1.snd --state-log $OUT/pr_$1.state" $2 &
 }
 POLL="ai4:640x480 ai4_320:320x240 ai4_1024:1024x768 ai4_arms:640x480"
