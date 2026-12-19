@@ -14,7 +14,7 @@
 
 EXE ?= Original_EXE/SCORCH.EXE
 
-RUNTIME := machine interp decode ops fpu dos bios vga pit kbd mouse ui script main hwmap hal settings gamemenu nheap rewrite \
+RUNTIME := machine interp decode ops fpu dos bios vga pit kbd mouse ui script main hwmap hal settings gamemenu nheap rewrite rw_land \
 	embedded
 GEN_FONT := build/gen/vgafont.c
 

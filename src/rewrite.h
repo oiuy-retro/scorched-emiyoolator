@@ -10,7 +10,10 @@
  * looks at the time (the poll clock), the stack around the call and the data
  * the function owns; the first 100 calls of each function and every Nth one
  * also over all of the memory and the picture. The game goes on with the
- * original's result.
+ * original's result. Rewrites that call other functions are not run twice:
+ * --rewrite-trace FILE writes the machine's state as each starts and returns,
+ * and the same run with --no-rewrite (the originals, traced the same way)
+ * must give the same file.
  */
 #ifndef REWRITE_H
 #define REWRITE_H
@@ -29,7 +32,7 @@ enum {
 /* at the function's entry (compiled code): 1 if the rewrite ran it */
 int rw_run(int id);
 /* after the game is loaded: check each function's bytes; on: use them */
-void rw_init(int on, int check);
+void rw_init(int on, int check, const char *trace_file);
 void rw_stats(void);
 
 #endif

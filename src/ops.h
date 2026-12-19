@@ -37,9 +37,12 @@ void fpu_shortcut(int code);
 /* for rewrite.c */
 void *fpu_state(size_t *n);
 uint16_t fpu_cw(void);
+uint16_t fpu_status(void);
 void fpu_load_f64(uint32_t a);
 void fpu_store_i64_chop(uint32_t a);
 int fpu_reg_insn(int esc, int modrm);
+void fpu_arith_m32(int reg, uint32_t a);
+void fpu_arith_m64(int reg, uint32_t a);
 
 /* ---- operands ----------------------------------------------------------------- */
 
