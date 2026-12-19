@@ -163,6 +163,22 @@ every one of these PRs:
 - the compiled build and the interpreter still agree (for what is still translated);
 - the Windows and Linux builds compile on Actions; the Miyoo build still builds.
 
+*Module 3 started in stage 5*: the runtime's float-to-whole-number conversion (`ftol`,
+called about 69 million times in a five-minute match, for points of the picture), its
+32-bit multiply and shifts, `sin` and `cos`, and the game's own random numbers (`r250`
+and `random(n)` over the table that `rand` fills). `--rewrite-check N` now checks every
+call: registers, flags, the FPU, the instruction count, the time looks, the stack around
+the call and the data the function owns; the first 100 calls of each function and then
+every Nth also over all of the memory and the picture (about 10 ms each: comparing all
+memory on each of 69 million calls would take days; `scripts/equivalence.sh` uses
+N = 100000, and a write a rewrite made outside what is compared on every call would
+still show in the recordings' traces, states and pictures). A rewrite can leave a call to the original (it says
+so in its counts); these do that only when the stack check would end the game, or
+for `sin` and `cos` of 2^52 and more, which go through the math library's error
+handling. Functions with loops wait: a loop in the original is where an interrupt can
+come in, so its rewrite has to stop at the same places, which comes with the next
+module. Number formatting (`sprintf` and the like) is all loops, so it waits too.
+
 ### 9. The C runtime and files
 
 The game's copy of the Borland C runtime (`printf`, strings, file access) gives way to the

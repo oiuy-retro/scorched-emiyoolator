@@ -601,3 +601,40 @@ double fpu_st(int i)
 {
 	return *st(i);
 }
+
+/* ---- for the game's functions rewritten as plain C (rewrite.c) ----------------- */
+
+/* the whole FPU state, for comparing a rewrite with the original */
+void *fpu_state(size_t *n)
+{
+	*n = sizeof fpu;
+	return &fpu;
+}
+
+uint16_t fpu_cw(void)
+{
+	return fpu.cw;
+}
+
+/* FLD qword [a] */
+void fpu_load_f64(uint32_t a)
+{
+	push(rd_f64(a));
+}
+
+/* FISTP qword [a] rounding towards zero (the control word's rounding set to
+ * chop for the store, then put back, as Borland's float-to-long does) */
+void fpu_store_i64_chop(uint32_t a)
+{
+	uint16_t cw = fpu.cw;
+	fpu.cw |= 0x0C00;
+	store_int(a, *st(0), 8);
+	pop();
+	fpu.cw = cw;
+}
+
+/* an instruction on the registers: esc 0..7 (D8..DF) and its modrm byte (0xC0..0xFF) */
+int fpu_reg_insn(int esc, int modrm)
+{
+	return reg_form(esc, (modrm >> 3) & 7, modrm & 7);
+}

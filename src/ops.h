@@ -34,6 +34,12 @@ void bcd_aaa(void);
 void bcd_aas(void);
 int fpu_exec(const Insn *in);
 void fpu_shortcut(int code);
+/* for rewrite.c */
+void *fpu_state(size_t *n);
+uint16_t fpu_cw(void);
+void fpu_load_f64(uint32_t a);
+void fpu_store_i64_chop(uint32_t a);
+int fpu_reg_insn(int esc, int modrm);
 
 /* ---- operands ----------------------------------------------------------------- */
 

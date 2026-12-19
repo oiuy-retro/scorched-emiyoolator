@@ -27,9 +27,9 @@
  *     --state-log FILE  write a record of the game's data each second of game time
  *     --no-rewrite     the translated code for every function, also those rewritten
  *                      as plain C (src/rewrite.c; SCORCH_REWRITE=0 does the same)
- *     --rewrite-check N  test runs: every Nth call of a rewritten function runs the
+ *     --rewrite-check N  test runs: every call of a rewritten function runs the
  *                      original too, from the same state, and logs any difference
- *                      (SCORCH_REWRITE_CHECK=N does the same)
+ *                      (all memory compared on every Nth; SCORCH_REWRITE_CHECK=N)
  *     --poll-clock     test runs: time moves only when the game looks at it, so
  *                      runs do not depend on how many instructions code takes
  *     --trace          log every interpreted instruction
