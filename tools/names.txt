@@ -47,7 +47,7 @@ module 2104 info_dlg ? a small information dialog
 module 2124 menus ? menu screens ("(of 4)", "%s %d %s")
 module 22ed misc22ed ? one helper of the mouse code
 module 22f6 keyboard the keyboard handler (INT 9) and the game's key buffer
-module 234a land ? the ground: columns, sky, mountains
+module 234a land ? the playing field: the ground (rolling hills, columns), sky colours, the frame, the wind indicator
 module 2429 weapon_fx ? weapon effects with delays and floating point
 module 2492 unused2492 ? one function nothing calls
 module 24b1 main start-up and the main loop: title, "<<Press any key>>", the copyright
@@ -190,6 +190,24 @@ module 4f83 overlay ? runtime helpers with malloc and free
 1e1b:0108 firewall_exception_at
 1e1b:03c2 debug_options
 22f6:012e keyboard_isr
+234a:0004 wind_point
+234a:0052 restore_point
+234a:00a3 wind_text_point
+234a:00f9 wind_change
+234a:017d wind_draw
+234a:02bd field_frame_inset
+234a:0308 field_frame_draw
+234a:049c pick_sky_colour
+234a:04de round_field
+234a:0765 sky_palette
+234a:07f5 land_new
+234a:083f land_make
+234a:0980 land_column
+234a:0a68 rolling_draw
+234a:0b6b rolling_new
+234a:0bcb ground_colours
+234a:0c20 ground_point
+234a:0dca land_none
 24b1:054a press_any_key
 25f0:0252 market_load
 29c5:0000 tank_plays

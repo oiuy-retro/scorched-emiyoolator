@@ -1,0 +1,126 @@
+/*
+ * What the rewritten functions (rewrite.c, rw_*.c) share: how they reach the
+ * simulated machine while callers are still translated code.
+ *
+ * A rewrite leaves everything exactly as the original did: registers, the
+ * stack (also the bytes below the stack pointer), flags, the FPU and the
+ * instruction count. It counts each instruction of the original's path, and
+ * it reaches the same state at the two places where anything outside it can
+ * look in:
+ *   - a call to another function (CALLF and friends), where the callee and,
+ *     if the callee gives up and hands over to the interpreter, the
+ *     original's code after the call carry on from that state;
+ *   - a backward jump of a loop (LOOP), where the original lets a waiting
+ *     interrupt in (compiled_checkpoint), and the interrupt handler sees it.
+ * The flags use the same helpers (alu_*) with the same live-flag masks as
+ * the translated code, so they come out the same where they are looked at.
+ */
+#ifndef REWRITE_IMPL_H
+#define REWRITE_IMPL_H
+
+#include "rewrite.h"
+#include "cpu.h"
+#include "ops.h"
+#include "machine.h"
+#include "gen.h"
+
+#define SSA(o) LIN(sSS, (uint16_t)(o))
+#define DSA(o) LIN(sDS, (uint16_t)(o))
+
+/* the game's variables in its data segment */
+#define DGW(o) rd16(DSA(o))
+#define SET_DGW(o, v) wr16(DSA(o), (uint16_t)(v))
+/* a word of the current stack frame (BP-relative) */
+#define BPW(o) rds16(SSA(rBP + (o)))
+#define SET_BPW(o, v) wrs16(SSA(rBP + (o)), (uint16_t)(v))
+
+#define IC(n) (cpu.icount += (n))
+
+/* after a call: did it come back here? (RETURNED in gen.h) If not, the
+ * interpreter has taken over and the rewrite returns at once (1: done). */
+static inline int came_back(uint16_t cs, uint16_t ip)
+{
+	if (unlikely(cpu.bail | (cpu.ip != ip) | (sCS != cs))) {
+		cpu.bail = 1;
+		return 0;
+	}
+	return 1;
+}
+
+/* call far cs:ip from the rewrite's own code at ret (the original's next
+ * instruction); its segment is sCS */
+#define CALLF(cs, ip, ret)                                                          \
+	do {                                                                        \
+		uint16_t rcs_ = sCS;                                                \
+		push16(rcs_);                                                       \
+		push16(ret);                                                        \
+		call_any((cs), (ip), rcs_, (ret));                                  \
+		if (!came_back(rcs_, (ret)))                                        \
+			return 1;                                                   \
+	} while (0)
+
+/* call far dword ds:[o] */
+#define CALLF_PTR(o, ret)                                                           \
+	do {                                                                        \
+		uint32_t a_ = DSA(o);                                               \
+		uint16_t to_ = rd16(a_), ts_ = rd16(a_ + 2);                        \
+		CALLF(ts_, to_, ret);                                               \
+	} while (0)
+
+/* call far dword ds:[bx + o] (a C++ method from its class's table at bx) */
+#define CALLF_DSBX(o, ret)                                                          \
+	do {                                                                        \
+		uint32_t a_ = LIN(sDS, (uint16_t)(rBX + (o)));                      \
+		uint16_t to_ = rd16(a_), ts_ = rd16(a_ + 2);                        \
+		CALLF(ts_, to_, ret);                                               \
+	} while (0)
+
+/* the backward jump of a loop to ip: a waiting interrupt comes in here */
+#define LOOP(ip)                                                                    \
+	do {                                                                        \
+		if (unlikely(cpu.icount >= cpu.deadline)) {                         \
+			compiled_checkpoint(ip);                                    \
+			if (unlikely(cpu.bail))                                     \
+				return 1;                                           \
+		}                                                                   \
+	} while (0)
+
+/* the stack check that starts each of the game's own functions
+ * ("cmp [519a], sp; ja ok; call far stack_overflow"), next instruction at ok */
+#define STACK_CHECK(n_before, ok)                                                   \
+	do {                                                                        \
+		(void)alu_sub(rd16(DSA(0x519a)), rSP, 0, 2, 0x3f);                  \
+		IC(n_before);                                                       \
+		if (!cond(7)) {                                                     \
+			IC(1);                                                      \
+			CALLF(0x0110, 0xa2ce, ok);                                  \
+		}                                                                   \
+	} while (0)
+
+/* return far: pop IP and CS */
+static inline int retf(void)
+{
+	cpu.ip = pop16();
+	sCS = pop16();
+	return 1;
+}
+
+/* enter n, 0 */
+static inline void enter(uint16_t n)
+{
+	push16(rBP);
+	rBP = rSP;
+	rSP = (uint16_t)(rSP - n);
+}
+
+static inline void leave(void)
+{
+	rSP = rBP;
+	rBP = pop16();
+}
+
+#define RW(name, cs, ip, sig) int rw_##name(void);
+#include "rewrite_list.h"
+#undef RW
+
+#endif

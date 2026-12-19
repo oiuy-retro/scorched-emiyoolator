@@ -71,8 +71,8 @@ poll() { # test mode: the poll clock runs
 	run scorch $1 p_$1 "$l --frame-log-all $OUT/p_$1.frames --sound-log $OUT/p_$1.snd --state-log $OUT/p_$1.state" $2 &
 	run scorch-interp $1 pi_$1 "$l --sound-log $OUT/pi_$1.snd --state-log $OUT/pi_$1.state --entries-out $OUT/pi_$1.ent" $2 &
 	run scorch $1 pd_$1 "$l --no-native-heap --frame-log-all $OUT/pd_$1.frames --sound-log $OUT/pd_$1.snd" $2 &
-	run scorch $1 px_$1 "$l --rewrite-check 100000 --frame-log-all $OUT/px_$1.frames --sound-log $OUT/px_$1.snd --state-log $OUT/px_$1.state" $2 &
-	run scorch $1 pr_$1 "$l --no-rewrite --frame-log-all $OUT/pr_$1.frames --sound-log $OUT/pr_$1.snd --state-log $OUT/pr_$1.state" $2 &
+	run scorch $1 px_$1 "$l --rewrite-check 100000 --rewrite-trace $OUT/px_$1.rwt --frame-log-all $OUT/px_$1.frames --sound-log $OUT/px_$1.snd --state-log $OUT/px_$1.state" $2 &
+	run scorch $1 pr_$1 "$l --no-rewrite --rewrite-trace $OUT/pr_$1.rwt --frame-log-all $OUT/pr_$1.frames --sound-log $OUT/pr_$1.snd --state-log $OUT/pr_$1.state" $2 &
 }
 POLL="ai4:640x480 ai4_320:320x240 ai4_1024:1024x768 ai4_arms:640x480"
 for tm in $POLL; do poll "${tm%%:*}" "${tm#*:}"; done
@@ -135,11 +135,16 @@ for tm in $POLL; do
 		r=DIFFERENT; fail=1
 	fi
 	echo "$t (poll clock): every frame, sound and state, rewritten functions vs translated code only: $r"
+	# the rewrites that call other functions: the machine's state as each
+	# starts and returns, the same with the originals
+	if same "$OUT/px_$t.rwt" "$OUT/pr_$t.rwt"; then r=identical; else r=DIFFERENT; fail=1; fi
+	echo "$t (poll clock): rewritten functions that call others, state at each start and return vs the originals: $r ($(wc -l < "$OUT/pr_$t.rwt") lines)"
 	# every call of a rewritten function run both ways: no difference logged,
 	# each one reached and checked, and the game the same as without checking
 	calls=$(grep -h "^rewrite .* calls," "$OUT/px_$t.log")
 	if same "$OUT/p_$t.frames" "$OUT/px_$t.frames" && same "$OUT/p_$t.state" "$OUT/px_$t.state" &&
-		[ -n "$calls" ] && ! echo "$calls" | grep -qv " 0 different" && ! grep -q "^rewrite check" "$OUT/px_$t.log"; then
+		[ -n "$calls" ] && ! echo "$calls" | grep "different" | grep -qv " 0 different" &&
+		! grep -q "^rewrite check" "$OUT/px_$t.log"; then
 		r="no difference"
 	else
 		r=DIFFERENT; fail=1

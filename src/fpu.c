@@ -638,3 +638,14 @@ int fpu_reg_insn(int esc, int modrm)
 {
 	return reg_form(esc, (modrm >> 3) & 7, modrm & 7);
 }
+
+/* FMUL/FADD/... (reg) with a dword or qword in memory: D8 /reg, DC /reg */
+void fpu_arith_m32(int reg, uint32_t a)
+{
+	arith_mem(reg, rd_f32(a));
+}
+
+void fpu_arith_m64(int reg, uint32_t a)
+{
+	arith_mem(reg, rd_f64(a));
+}

@@ -179,6 +179,22 @@ handling. Functions with loops wait: a loop in the original is where an interrup
 come in, so its rewrite has to stop at the same places, which comes with the next
 module. Number formatting (`sprintf` and the like) is all loops, so it waits too.
 
+*Module 4 started in stage 6*: functions with loops and calls. A rewrite now reaches the
+same state as the original at every place where anything outside it can look in: each
+call to another function (the callee, and the interpreter if the callee gives up, carry on
+from there) and each backward jump of a loop, where the original lets a waiting interrupt
+in (`LOOP` in `src/rewrite_impl.h` does the same). Such rewrites can't run twice from the
+same state (the callees draw and draw random numbers), so they are checked by
+`--rewrite-trace FILE`: the machine's state (registers, instruction count, the stack
+around the call, on return also the flags, the time looks and a checksum of the game's
+data segment) as each starts and returns; `--no-rewrite` writes the same for the
+originals, and the files must be the same line for line. A deliberate one-instruction
+miscount in one loop showed in the trace at once. The first module is the playing field
+(234a, `src/rw_land.c`, 18 functions): the new round's field, its frame and sky colours,
+the rolling-hills ground column by column, and the wind indicator. Its names in
+`tools/names.txt` come from what the code does; the original's are unknown. Mountain
+files (2d54), the sky (33d2) and falling dirt (1a85) come next.
+
 ### 9. The C runtime and files
 
 The game's copy of the Borland C runtime (`printf`, strings, file access) gives way to the

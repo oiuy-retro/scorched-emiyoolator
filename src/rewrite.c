@@ -1,13 +1,10 @@
 /*
  * The game's functions rewritten as plain C (see rewrite.h).
  */
-#include "rewrite.h"
-#include "cpu.h"
-#include "ops.h"
-#include "machine.h"
+#include "rewrite_impl.h"
 #include "nheap.h"
-#include "gen.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -25,9 +22,6 @@ int rw_on;
  * Stack accesses go through rds16/wrs16 and data through rd16/wr16, as the
  * translated code does, so the looks at the time (poll clock) are the same.
  */
-
-#define SSA(o) LIN(sSS, (uint16_t)(o))
-#define DSA(o) LIN(sDS, (uint16_t)(o))
 
 static void ret_far(uint16_t sp)
 {
@@ -85,14 +79,14 @@ static void lxmul(void)
 	cpu.icount += 11 + (hi_x ? 1 : 0) + (hi_y ? 3 : 0);
 }
 
-static int rw_lxmul(void)
+int rw_lxmul(void)
 {
 	lxmul();
 	ret_far(rSP);
 	return 1;
 }
 
-static int rw_lxmul_near(void)
+int rw_lxmul_near(void)
 {
 	lxmul();
 	ret_near(rSP);
@@ -101,7 +95,7 @@ static int rw_lxmul_near(void)
 
 /* long shifts, DX:AX by CL (LXLSH@, LXRSH@, LXURSH@); BX and CL are left as
  * the original's working values */
-static int rw_lxlsh(void)
+int rw_lxlsh(void)
 {
 	uint8_t c = rCL;
 	if (c < 0x10) {
@@ -157,12 +151,12 @@ static int rshift(int is_signed)
 	return 1;
 }
 
-static int rw_lxrsh(void)
+int rw_lxrsh(void)
 {
 	return rshift(1);
 }
 
-static int rw_lxursh(void)
+int rw_lxursh(void)
 {
 	return rshift(0);
 }
@@ -171,7 +165,7 @@ static int rw_lxursh(void)
  * Borland's float-to-int conversion, which the game calls for every pixel
  * of many of its loops. The control word and the 64-bit result are left in
  * the original's stack frame. */
-static int rw_ftol(void)
+int rw_ftol(void)
 {
 	uint16_t sp = rSP, bp = (uint16_t)(sp - 2), cw = fpu_cw();
 
@@ -209,12 +203,12 @@ static int trig(int is_cos)
 	return 1;
 }
 
-static int rw_sin(void)
+int rw_sin(void)
 {
 	return trig(0);
 }
 
-static int rw_cos(void)
+int rw_cos(void)
 {
 	return trig(1);
 }
@@ -252,7 +246,7 @@ static void r250(uint16_t sp)
 	cpu.icount += 3;
 }
 
-static int rw_r250(void)
+int rw_r250(void)
 {
 	uint16_t sp = rSP;
 	if (stack_low((uint16_t)(sp - 2)))
@@ -262,7 +256,7 @@ static int rw_r250(void)
 	return 1;
 }
 
-static int rw_random(void)
+int rw_random(void)
 {
 	uint16_t sp = rSP, bp = (uint16_t)(sp - 2), n = rds16(SSA(sp + 4));
 
@@ -296,7 +290,7 @@ static int rw_random(void)
  * DI pushed, then the near call to the long multiply (N_LXMUL) and its SI. */
 #define RAND_LO 0xc2e6
 #define RAND_HI 0xc2e8
-static int rw_rand(void)
+int rw_rand(void)
 {
 	uint16_t sp = rSP;
 	uint32_t state;
@@ -335,7 +329,17 @@ static const struct {
 
 static uint8_t rw_ok[RW_COUNT];
 static uint64_t rw_calls[RW_COUNT], rw_checked[RW_COUNT], rw_bad[RW_COUNT], rw_back[RW_COUNT], rw_full[RW_COUNT];
+
+/* the functions that call others (not run twice by the check, traced instead) */
+static const uint8_t rw_calls_out[RW_COUNT] = {
+	[RW_wind_point] = 1, [RW_restore_point] = 1, [RW_wind_text_point] = 1, [RW_wind_change] = 1,
+	[RW_wind_draw] = 1, [RW_field_frame_inset] = 1, [RW_field_frame_draw] = 1, [RW_pick_sky_colour] = 1,
+	[RW_round_field] = 1, [RW_sky_palette] = 1, [RW_land_new] = 1, [RW_land_make] = 1,
+	[RW_land_column] = 1, [RW_rolling_draw] = 1, [RW_rolling_new] = 1, [RW_ground_point] = 1,
+};
 static int rw_inside, check_every;
+static FILE *trace_f;
+static int rw_rewrite = 1, rw_skip;
 
 static int sig_ok(uint16_t cs, uint16_t ip, const char *sig)
 {
@@ -352,7 +356,7 @@ static int sig_ok(uint16_t cs, uint16_t ip, const char *sig)
 	return 1;
 }
 
-void rw_init(int on, int check)
+void rw_init(int on, int check, const char *trace_file)
 {
 	int i, n = 0;
 	for (i = 0; i < RW_COUNT; i++) {
@@ -364,20 +368,29 @@ void rw_init(int on, int check)
 			    rw_tab[i].name, rw_tab[i].cs, rw_tab[i].ip);
 	}
 	check_every = check > 0 ? check : 0;
-	rw_on = on && n > 0;
-	LOG("rewritten functions: %s (%d of %d usable)%s", rw_on ? "on" : "off", n, RW_COUNT,
-	    rw_on && check_every ? ", checked against the original" : "");
+	if (trace_file && !(trace_f = fopen(trace_file, "w")))
+		LOG("rewrite: can't write %s", trace_file);
+	rw_rewrite = on;
+	rw_on = (on || trace_f) && n > 0;
+	LOG("rewritten functions: %s (%d of %d usable)%s%s", on && n ? "on" : "off", n, RW_COUNT,
+	    on && n && check_every ? ", checked against the original" : "", trace_f ? ", traced" : "");
 }
 
 void rw_stats(void)
 {
 	int i;
 	for (i = 0; i < RW_COUNT; i++)
-		if (rw_calls[i])
+		if (rw_calls[i] && rw_calls_out[i])
+			LOG("rewrite %-12s %llu calls, %llu left to the original, traced (calls other functions)",
+			    rw_tab[i].name, (unsigned long long)rw_calls[i], (unsigned long long)rw_back[i]);
+		else if (rw_calls[i])
 			LOG("rewrite %-12s %llu calls, %llu left to the original, %llu checked against the original "
 			    "(%llu of them over all memory), %llu different",
 			    rw_tab[i].name, (unsigned long long)rw_calls[i], (unsigned long long)rw_back[i],
 			    (unsigned long long)rw_checked[i], (unsigned long long)rw_full[i], (unsigned long long)rw_bad[i]);
+	if (trace_f)
+		fclose(trace_f);
+	trace_f = NULL;
 }
 
 /* ---- checking against the original ----------------------------------------------------------- */
@@ -413,6 +426,7 @@ static const struct {
 	[RW_rand] = { 0xc2e6, 4 },
 	[RW_r250] = { 0xea12, 2 * 250 + 2 },   /* the table and its index at ec06 */
 	[RW_random] = { 0xea12, 2 * 250 + 2 },
+	[RW_ground_colours] = { 0xd4e4, 2 + 2 * 16 },  /* the count and the colours */
 };
 
 /* the stack around the stack pointer that a call may write: its frame below,
@@ -598,10 +612,91 @@ static int rw_check(int id, int full)
 	return 1;
 }
 
+/* ---- functions that call others: traced, not run twice ------------------------------------ */
+
+/*
+ * A rewrite that calls other functions can't be run twice from the same state
+ * (the callees draw, play sounds, draw random numbers ...), so it is checked
+ * another way: --rewrite-trace FILE writes the machine's state as each such
+ * function starts and returns, and the same run with --no-rewrite (where the
+ * hooks still write the trace but run the original) has to give the same
+ * file, line for line. With --no-rewrite the original runs through rw_skip:
+ * its translated code starts with the hook, which then lets it run.
+ */
+
+static uint64_t hash_bytes(uint64_t h, uint32_t a, uint32_t n)
+{
+	uint32_t i;
+	for (i = 0; i < n; i++)
+		h = (h ^ mem[a + i]) * 0x100000001b3ull;
+	return h;
+}
+
+static uint64_t hash_seg(uint64_t h, uint16_t seg, uint16_t off, uint32_t n)
+{
+	while (n) {
+		uint32_t part = 0x10000u - off < n ? 0x10000u - off : n;
+		h = hash_bytes(h, LIN(seg, off), part);
+		off = (uint16_t)(off + part);
+		n -= part;
+	}
+	return h;
+}
+
+static void trace(int id, char what)
+{
+	uint64_t ns, looks, h = 0xcbf29ce484222325ull;
+	if (!trace_f)
+		return;
+	poll_state(&ns, &looks, 0);
+	/* the stack around the call, and on return the game's data segment */
+	h = hash_seg(h, sSS, (uint16_t)(rSP - 64), 80);
+	if (what == 'X')
+		h = hash_seg(h, sDS, 0, 0x10000);
+	fprintf(trace_f, "%s %c %llu cs:ip %04x:%04x ax %04x bx %04x cx %04x dx %04x si %04x di %04x bp %04x sp %04x "
+	                 "ds %04x es %04x ss %04x",
+	        rw_tab[id].name, what, (unsigned long long)cpu.icount, sCS, cpu.ip, rAX, rBX, rCX, rDX, rSI, rDI, rBP,
+	        rSP, sDS, sES, sSS);
+	if (what == 'X')
+		fprintf(trace_f, " flags %03x looks %llu", flags_get() & 0x8d5, (unsigned long long)looks);
+	fprintf(trace_f, " mem %016llx\n", (unsigned long long)h);
+}
+
+/* run the original's translated code from its hook */
+static int run_original(int id)
+{
+	CompiledFn orig = compiled_lookup(rw_tab[id].cs, rw_tab[id].ip);
+	if (!orig)
+		return 0;
+	rw_skip = id + 1;
+	orig();
+	return 1;
+}
+
 int rw_run(int id)
 {
+	if (rw_skip == id + 1) {
+		rw_skip = 0;
+		return 0;
+	}
 	if (!rw_ok[id] || rw_inside)
 		return 0;
+	if (!rw_rewrite && !rw_calls_out[id])
+		return 0; /* --no-rewrite: nothing to trace */
+	if (rw_calls_out[id]) {
+		/* traced, not run twice */
+		rw_calls[id]++;
+		trace(id, 'E');
+		if (!rw_rewrite || !rw_tab[id].fn()) {
+			if (rw_rewrite)
+				rw_back[id]++;
+			if (!run_original(id))
+				return 0;
+		}
+		if (!cpu.bail)
+			trace(id, 'X');
+		return 1;
+	}
 	rw_calls[id]++;
 	if (unlikely(check_every)) {
 		/* every call checked; the first 100 of each function and then
