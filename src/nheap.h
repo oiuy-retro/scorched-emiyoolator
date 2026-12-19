@@ -12,6 +12,7 @@
 #ifndef NHEAP_H
 #define NHEAP_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 /* the native heap hands out blocks (off: the game's own heap only) */
@@ -32,5 +33,7 @@ void nheap_free(uint16_t seg);
 void nheap_stats(void);
 /* the live blocks as one hash, and how many there are (--state-log) */
 uint32_t nheap_hash(uint32_t *blocks);
+/* the end of the memory in use (MEM_SIZE and the native heap's blocks) */
+size_t nheap_top(void);
 
 #endif

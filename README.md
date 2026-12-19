@@ -128,6 +128,12 @@ checksums their logs must have (made with the blank fonts that Actions uses;
 `UPDATE_GOLDEN=1 scripts/equivalence.sh` renews them after a change that is meant to change
 the game).
 
+Some of the game's functions are rewritten as plain C (`src/rewrite.c`, listed in
+`src/rewrite_list.h`; for now the game's random numbers) and run in place of their
+translated code on desktop builds. `--no-rewrite` runs the translated code only, and
+`--rewrite-check N` runs every Nth call both ways from the same state and logs any
+difference; `scripts/equivalence.sh` checks every call in the computer-player matches.
+
 On GitHub Actions the `replays` job downloads the shareware game from the original port's
 v0.3.4 release (checked against a fixed checksum), recompiles it and runs
 `scripts/equivalence.sh` on every pull request. The game is only used there, never stored

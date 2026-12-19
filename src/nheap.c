@@ -198,6 +198,12 @@ uint32_t nheap_lin(uint16_t seg, uint16_t off)
 }
 #endif
 
+/* the end of the memory in use: the game's 1 MB + 64 KB and the heap's blocks */
+size_t nheap_top(void)
+{
+	return top;
+}
+
 /* --state-log: the live blocks' sizes and contents, by segment (the same
  * calls in the same order give the same segments), as one hash */
 uint32_t nheap_hash(uint32_t *blocks)
@@ -231,6 +237,7 @@ void nheap_stats(void)
 #else /* the Miyoo build: the game's own heap, as on DOS */
 
 uint32_t nheap_hash(uint32_t *blocks) { *blocks = 0; return 0; }
+size_t nheap_top(void) { return MEM_SIZE; }
 void nheap_init(void) {}
 void nheap_enable(int on) { nheap_on = 0; }
 int nheap_alloc(uint32_t size, uint16_t *seg) { return 0; }

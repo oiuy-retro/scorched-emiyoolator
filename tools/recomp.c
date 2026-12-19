@@ -102,6 +102,20 @@ static const struct {
 };
 #define NHAL ((int)(sizeof(hals) / sizeof(hals[0])))
 
+/* ---- rewritten functions (src/rewrite_list.h): called at the function's entry ---------------- */
+
+static const struct {
+	const char *name;
+	uint16_t cs, ip;
+	const char *sig;
+} rws[] = {
+#define RW(name, cs, ip, sig) { #name, cs, ip, sig },
+#include "../src/rewrite_list.h"
+#undef RW
+};
+#define NRW ((int)(sizeof(rws) / sizeof(rws[0])))
+static int rw_hooks;
+
 /* the image has the listed bytes at the routine's address */
 static int hal_matches(int h)
 {
@@ -1502,6 +1516,11 @@ static void emit_function(FILE *o, Func *f)
 				fprintf(o, "\tcase 0x%04x: goto L_%04x;\n", ents[i].ip, ents[i].ip);
 		fprintf(o, "\tdefault: break;\n\t}\n");
 	}
+	for (i = 0; i < NRW; i++)
+		if (rws[i].cs == f->cs && rws[i].ip == f->ip) {
+			fprintf(o, "\tif (unlikely(rw_on) && rw_run(RW_%s))\n\t\treturn;\n", rws[i].name);
+			rw_hooks++;
+		}
 	fprintf(o, "\tgoto L_%04x;\n", f->ip);
 	pending = 0;
 	for (i = 0; i < nnodes; i++) {
@@ -1745,7 +1764,7 @@ int main(int argc, char **argv)
 	        "\t}\n\treturn NULL;\n}\n",
 	        table_size);
 	fclose(idx);
-	fprintf(stderr, "wrote %d functions to %s (image checksum %08x), %d native hooks\n", nfuncs, argv[2], sum,
-		hal_hooks);
+	fprintf(stderr, "wrote %d functions to %s (image checksum %08x), %d native hooks, %d rewritten functions\n",
+	        nfuncs, argv[2], sum, hal_hooks, rw_hooks);
 	return 0;
 }

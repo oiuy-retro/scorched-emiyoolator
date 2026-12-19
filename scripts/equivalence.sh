@@ -18,7 +18,11 @@
 # (--sound-log) in the recompiled build and the interpreter, and the same
 # picture in every frame and the same sounds with the native heap and
 # without it, and the frames, sounds and states must match the checksums
-# kept in tests/golden/poll.sha256.
+# kept in tests/golden/poll.sha256. The game's functions rewritten as plain C
+# (src/rewrite.c) must give the same frames, sounds and states as the
+# translated code alone (--no-rewrite), and with --rewrite-check 1 every call
+# runs the rewrite and the original from the same state and must find no
+# difference in registers, memory, picture, instruction count or time.
 # The interpreter runs also list the game functions they reach: the summary
 # (scripts/coverage.sh) is in build/eq/coverage.txt.
 # Usage: scripts/equivalence.sh [arm]   (arm: also run the Miyoo build under
@@ -64,6 +68,8 @@ poll() { # test mode: the poll clock runs
 	run scorch $1 p_$1 "$l --frame-log-all $OUT/p_$1.frames --sound-log $OUT/p_$1.snd --state-log $OUT/p_$1.state" $2 &
 	run scorch-interp $1 pi_$1 "$l --sound-log $OUT/pi_$1.snd --state-log $OUT/pi_$1.state --entries-out $OUT/pi_$1.ent" $2 &
 	run scorch $1 pd_$1 "$l --no-native-heap --frame-log-all $OUT/pd_$1.frames --sound-log $OUT/pd_$1.snd" $2 &
+	run scorch $1 px_$1 "$l --rewrite-check 1 --frame-log-all $OUT/px_$1.frames --sound-log $OUT/px_$1.snd --state-log $OUT/px_$1.state" $2 &
+	run scorch $1 pr_$1 "$l --no-rewrite --frame-log-all $OUT/pr_$1.frames --sound-log $OUT/pr_$1.snd --state-log $OUT/pr_$1.state" $2 &
 }
 POLL="ai4:640x480 ai4_320:320x240 ai4_1024:1024x768 ai4_arms:640x480"
 for tm in $POLL; do poll "${tm%%:*}" "${tm#*:}"; done
@@ -119,6 +125,25 @@ for tm in $POLL; do
 		r=DIFFERENT; fail=1
 	fi
 	echo "$t (poll clock): every frame and sound, native heap vs DOS heap: $r ($(wc -l < "$OUT/p_$t.frames") frames)"
+	if same "$OUT/p_$t.frames" "$OUT/pr_$t.frames" && same "$OUT/p_$t.snd" "$OUT/pr_$t.snd" &&
+		same "$OUT/p_$t.state" "$OUT/pr_$t.state"; then
+		r=identical
+	else
+		r=DIFFERENT; fail=1
+	fi
+	echo "$t (poll clock): every frame, sound and state, rewritten functions vs translated code only: $r"
+	# every call of a rewritten function run both ways: no difference logged,
+	# each one reached and checked, and the game the same as without checking
+	calls=$(grep -h "^rewrite .* calls," "$OUT/px_$t.log")
+	if same "$OUT/p_$t.frames" "$OUT/px_$t.frames" && same "$OUT/p_$t.state" "$OUT/px_$t.state" &&
+		[ -n "$calls" ] && ! echo "$calls" | grep -qv " 0 different" && ! grep -q "^rewrite check" "$OUT/px_$t.log"; then
+		r="no difference"
+	else
+		r=DIFFERENT; fail=1
+		grep -h "^rewrite check" "$OUT/px_$t.log" | head -5
+	fi
+	echo "$t (poll clock): rewritten functions checked against the original on every call: $r"
+	echo "$calls" | sed 's/^/  /'
 	grep -h "^exit" "$OUT/p_$t.log"
 done
 # the poll clock runs' frames, sounds and states must also match the expected

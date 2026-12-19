@@ -142,6 +142,18 @@ static void poll_watchdog(void)
 	poll_wd_at = cpu.icount + POLL_WD_INSNS;
 }
 
+/* the poll clock's time and looks: read them, or set them back (rewrite checks) */
+void poll_state(uint64_t *ns, uint64_t *looks, int restore)
+{
+	if (restore) {
+		poll_ns = *ns;
+		poll_looks = *looks;
+	} else {
+		*ns = poll_ns;
+		*looks = poll_looks;
+	}
+}
+
 void poll_stats(void)
 {
 	if (poll_on)

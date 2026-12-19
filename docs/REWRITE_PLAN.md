@@ -124,6 +124,25 @@ registers that the caller reads, picture and sound.
 Check: one small function (for example the random number helper) is swapped; the shadow
 run shows zero differences on every call in every recording; `scripts/check.sh` passes.
 
+*Started in stage 4*: `src/rewrite_list.h` lists the rewritten functions (name, address,
+first bytes), `src/rewrite.c` holds them, and `tools/recomp.c` puts a call to the rewrite
+at the start of each one's translated code; the interpreter keeps running the original,
+so the usual recompiled-against-interpreter checks compare the two. The first one is the
+game's random numbers (Borland's `rand` at 0110:1fa5). For now a rewrite still works on
+the simulated registers and stack and leaves them exactly as the original did, down to
+the instruction count, so that every recording stays the same; the named accessors and C
+arguments come once callers are rewritten too. The switch is `--rewrite-check N`
+(`SCORCH_REWRITE_CHECK=N`): every Nth call runs the rewrite, then the original from the
+same state, and compares registers, flags, memory, the picture, the instruction count and
+the time looks; the game goes on with the original's result. `--no-rewrite`
+(`SCORCH_REWRITE=0`) turns the rewrites off; the Miyoo build leaves them off.
+`scripts/equivalence.sh` runs the four computer-player matches with every call checked
+(no difference allowed) and with the rewrites off (every frame, sound and state the
+same). A deliberately wrong rewrite (one bit of a register) was caught on every call.
+`rand` runs 500 times as each game starts, to fill the 250-entry table (at 2d09:0004)
+that the game's later random numbers come from, so every recording reaches it the same
+way; functions that run during play come with the modules below.
+
 ### 3 to 8. The game, module by module
 
 In this order, smallest and most self-contained first:
