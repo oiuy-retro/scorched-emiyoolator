@@ -310,6 +310,7 @@ void mouse_event_return(void)
 	sCS = pop16();
 	flags_set(pop16());
 	m.cb_active = 0;
+	POLL_IRET();
 }
 
 /* ---- INT 33h ------------------------------------------------------------------------- */

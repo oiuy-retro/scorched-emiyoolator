@@ -590,6 +590,7 @@ void dos_int21(void)
 
 	switch (ah) {
 	case 0x01: case 0x07: case 0x08: /* character input */
+		poll_observe(0); /* keys or the time: a look (poll clock) */
 		rAL = con_getc(0);
 		if (ah == 0x01 && rAL)
 			con_write((char *)&rAL, 1);
@@ -599,6 +600,7 @@ void dos_int21(void)
 		break;
 	case 0x06:
 		if (rDL == 0xFF) {
+			poll_observe(0);
 			if (con_pending || bios_wait_key(1, 0, &key)) {
 				rAL = con_getc(0);
 				set_zf(0);
@@ -620,6 +622,7 @@ void dos_int21(void)
 		break;
 	}
 	case 0x0B:
+		poll_observe(0); /* keys or the time: a look (poll clock) */
 		rAL = con_pending || bios_wait_key(1, 0, &key) ? 0xFF : 0;
 		break;
 	case 0x0C: {
@@ -659,6 +662,7 @@ void dos_int21(void)
 		rAL = 0;
 		break;
 	case 0x2C: {
+		poll_observe(0); /* keys or the time: a look (poll clock) */
 		struct tm tm = dos_now();
 		uint64_t us = time_us();
 		rCH = (uint8_t)tm.tm_hour;

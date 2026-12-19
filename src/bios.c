@@ -36,6 +36,7 @@ static void iret(void)
 	cpu.ip = pop16();
 	sCS = pop16();
 	flags_set(pop16());
+	POLL_IRET();
 }
 
 static void retf(void)
@@ -312,15 +313,15 @@ void bios_dispatch(void)
 		case 0x11: rAX = rd16(0x410); break;
 		case 0x12: rAX = rd16(0x413); break;
 		case 0x15: int15(); break;
-		case 0x16: int16(); break;
-		case 0x1A: int1a(); break;
+		case 0x16: poll_observe(0); int16(); break; /* looks at the keys and the time */
+		case 0x1A: poll_observe(0); int1a(); break;
 		case 0x20:
 			LOG("dos: INT 20h exit");
 			machine_exit(0);
 		case 0x21: dos_int21(); break;
 		case 0x24: rAL = 3; break; /* critical error: fail */
 		case 0x2F: int2f(); break;
-		case 0x33: mouse_int33(); break;
+		case 0x33: poll_observe(0); mouse_int33(); break; /* a look at the mouse */
 		case 0x00:
 			LOG("divide error at %04x:%04x (no handler)", rd16(LIN(sSS, rSP + 2)), rd16(LIN(sSS, rSP)));
 			machine_exit(3);

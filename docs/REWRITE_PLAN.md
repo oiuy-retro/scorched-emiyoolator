@@ -46,24 +46,34 @@ on someone playing; playing a build is welcome at any point, never required.
 
 ### 0. The test bench (no change to the game)
 
-- **Poll clock** (`--test-clock`): in test runs, time moves only when the game looks at it
-  (reads the BIOS tick count or the timer, waits for the retrace, calls `delay`), by a
-  fixed step each time. The same game logic then sees the same times however many
-  instructions it takes. Check: compiled, interpreter, native routines on and off, native
-  heap on and off all give identical traces under it (today only some of these pairs do).
+- **Poll clock** (`--poll-clock`), *done in stage 1*: in test runs, time moves only when
+  the game looks at it, by 10 us each time. A look is a read of the game's own tick counter
+  or keyboard state (what its interrupt handlers write, found by watching them), the BIOS
+  keyboard buffer or tick count, the retrace and timer ports, or a keyboard, mouse or time
+  call. A delay or a wait for an interrupt moves time to its end. The same game logic then
+  sees the same times however many instructions it takes: a 5-minute match of four
+  computer players gives the same picture in all 18,000 frames with the native heap on
+  and off, though the two take different instruction counts, and the same trace in the
+  recompiled build and the interpreter. What a rewritten function must keep, then, is the
+  game's looks, in order: the native drawing routines skip the retrace waits of the code
+  they replace, so they give other pictures than the simulated hardware under this clock,
+  and these checks run with the native routines on. The old sessions in `tests/` were
+  timed for the instruction clock, so they keep it; new sessions are made for this one.
 - **Game state dump**: name the game's key variables (players, tanks, money, score, wind,
   weapons, the ground's height per column, the round) and write them as text at the end
   of every turn, independent of where they are stored. A rewritten version writes the same
   text from its C structs. Check: identical dumps between every pair above.
-- **Full picture log**: a hash of every frame, not only settled ones, and a log of every
-  sound the game plays (frequency, start, length).
+- **Full picture log** (`--frame-log-all`), *done in stage 1*: a hash of every frame.
+  Still to come: a log of every sound the game plays (frequency, start, length).
 - **More recordings**: computer-only matches (no input, so no timing questions) at every
   graphics mode and several settings files, plus scripted sessions through the shop,
   every menu and dialog, saving and loading, each weapon and accessory, and every
   terrain and sky type. Target: 90% of the functions that a long computer-only run reaches,
   with a list of the rest and why (error paths, hardware the port never has).
-- **Coverage report** (`scripts/coverage.sh`): which translated functions the recordings
-  run, so every later chunk can show it only touched functions that are covered.
+  *Stage 1 added the first one* (`tests/ai4.txt`, four computer players at 640x480).
+- **Coverage report** (`scripts/coverage.sh`), *done in stage 1*: which translated
+  functions the recordings run, so every later chunk can show it only touched functions
+  that are covered. After stage 1: 660 of the 1155 (57%).
 - **Golden files**: the expected dumps and hashes (no game data, only text and hashes),
   kept in `tests/golden/`, and `scripts/check.sh` that compares a build with them.
 

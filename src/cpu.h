@@ -99,6 +99,33 @@ extern uint8_t mem[MEM_SIZE + 16];
 
 /* ---- memory --------------------------------------------------------------- */
 
+/* The poll clock (machine.c, --poll-clock): in test runs time moves only when
+ * the game looks at it, so code that does the same thing in fewer or more
+ * instructions sees the same times. A read of an address in poll_watch (the
+ * game's tick counter, its keyboard state: what its interrupt handlers write)
+ * is such a look, outside the handlers themselves. isr_sp marks a handler
+ * running: the stack pointer just inside its frame, 0 when none is. */
+extern int poll_on;
+extern uint16_t isr_sp;
+#define POLL_WATCH_END 0x60000u
+extern uint8_t poll_watch[POLL_WATCH_END];
+void poll_observe(uint32_t a);
+#ifdef NATIVE_HEAP
+#define POLL_READ(a)                                                                     \
+	do {                                                                             \
+		if (unlikely(poll_on) && (uint32_t)(a) < POLL_WATCH_END && poll_watch[(a)]) \
+			poll_observe(a);                                                 \
+	} while (0)
+#else /* the Miyoo build has no test runs of this kind */
+#define POLL_READ(a) ((void)0)
+#endif
+/* an IRET: a handler that was running has returned */
+#define POLL_IRET()                                                                      \
+	do {                                                                             \
+		if (isr_sp && cpu.r[R_SP].w >= (uint16_t)(isr_sp + 6))                      \
+			isr_sp = 0;                                                      \
+	} while (0)
+
 uint8_t vga_mem_read8(uint32_t addr);
 void vga_mem_write8(uint32_t addr, uint8_t v);
 
@@ -107,6 +134,7 @@ void vga_mem_write8(uint32_t addr, uint8_t v);
 
 ALWAYS_INLINE uint8_t rd8(uint32_t a)
 {
+	POLL_READ(a);
 	if (unlikely(a - 0xA0000u < 0x20000u))
 		return vga_mem_read8(a);
 	return mem[a];
@@ -130,6 +158,7 @@ void vga_wr32(uint32_t a, uint32_t v);
 ALWAYS_INLINE uint16_t rd16(uint32_t a)
 {
 	uint16_t v;
+	POLL_READ(a);
 	if (unlikely(VGA_SPAN(a, 2)))
 		return vga_rd16(a);
 	memcpy(&v, mem + a, 2);
@@ -148,6 +177,7 @@ ALWAYS_INLINE void wr16(uint32_t a, uint16_t v)
 ALWAYS_INLINE uint32_t rd32(uint32_t a)
 {
 	uint32_t v;
+	POLL_READ(a);
 	if (unlikely(VGA_SPAN(a, 4)))
 		return vga_rd32(a);
 	memcpy(&v, mem + a, 4);

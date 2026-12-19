@@ -112,6 +112,14 @@ make test-nheap              # native heap checks (no game files needed)
 scripts/equivalence.sh arm   # also the Miyoo build under QEMU (docker, linux/arm/v7)
 ```
 
+`--poll-clock` (test runs) moves time only when the game looks at it: a read of its tick
+counter or keyboard state, the BIOS keyboard buffer or ticks, the retrace or timer ports,
+or a keyboard, mouse or time call. Runs then do not depend on how many instructions any
+code takes, which is what lets rewritten code be compared with the original
+(`docs/REWRITE_PLAN.md`). `tests/ai4.txt`, a match of four computer players, is made for
+it. `--frame-log-all FILE` writes a hash of every frame, and `scripts/coverage.sh` lists
+which translated functions the interpreter runs reached (`build/eq/coverage.txt`).
+
 On GitHub Actions the `replays` job downloads the shareware game from the original port's
 v0.3.4 release (checked against a fixed checksum), recompiles it and runs
 `scripts/equivalence.sh` on every pull request. The game is only used there, never stored

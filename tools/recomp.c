@@ -1264,7 +1264,7 @@ static void emit_node(FILE *o, const Func *f, const Node *n)
 		return;
 	case OP_IRET:
 		flush(o, 1);
-		fprintf(o, "\tcpu.ip = pop16(); sCS = pop16(); flags_set(pop16()); return;\n");
+		fprintf(o, "\tcpu.ip = pop16(); sCS = pop16(); flags_set(pop16()); POLL_IRET(); return;\n");
 		return;
 	case OP_JMPF:
 		flush(o, 1);
