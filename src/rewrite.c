@@ -336,6 +336,11 @@ static const uint8_t rw_calls_out[RW_COUNT] = {
 	[RW_wind_draw] = 1, [RW_field_frame_inset] = 1, [RW_field_frame_draw] = 1, [RW_pick_sky_colour] = 1,
 	[RW_round_field] = 1, [RW_sky_palette] = 1, [RW_land_new] = 1, [RW_land_make] = 1,
 	[RW_land_column] = 1, [RW_rolling_draw] = 1, [RW_rolling_new] = 1, [RW_ground_point] = 1,
+	[RW_dirt_settle] = 1, [RW_tank_fall_damage] = 1, [RW_tanks_unsupported] = 1, [RW_tank_fall_step] = 1,
+	[RW_mtn_land] = 1, [RW_mtn_set_name] = 1, [RW_mtn_pick] = 1, [RW_mtn_destroy] = 1,
+	[RW_find_mtn_file] = 1, [RW_mtn_count] = 1,
+	[RW_set_colour] = 1, [RW_sky_palette_show] = 1, [RW_sky_point] = 1, [RW_sky_extras] = 1,
+	[RW_sky_free] = 1,
 };
 static int rw_inside, check_every;
 static FILE *trace_f;
@@ -421,12 +426,15 @@ static uint16_t flags_of(const Cpu *c)
 /* data in the game's data segment that a function owns (reads and writes
  * besides its stack frame), compared on every checked call */
 static const struct {
-	uint16_t off, len;
+	uint16_t off, len, off2, len2;
 } rw_owns[RW_COUNT] = {
 	[RW_rand] = { 0xc2e6, 4 },
 	[RW_r250] = { 0xea12, 2 * 250 + 2 },   /* the table and its index at ec06 */
 	[RW_random] = { 0xea12, 2 * 250 + 2 },
 	[RW_ground_colours] = { 0xd4e4, 2 + 2 * 16 },  /* the count and the colours */
+	[RW_sky_mark] = { 0xecbc, 2 },                  /* the lowest row marked */
+	[RW_screen_type_restore] = { 0x5110, 2, 0x623c, 0x624e + 2 - 0x623c }, /* the sky type, kept aside */
+	[RW_screen_save_drawing] = { 0x621c, 0x20 },
 };
 
 /* the stack around the stack pointer that a call may write: its frame below,
@@ -434,17 +442,25 @@ static const struct {
 #define STACK_BELOW 256
 #define STACK_ABOVE 16
 
-/* up to four runs of bytes in memory (each part of a segment split where its
+/* up to six runs of bytes in memory (each part of a segment split where its
  * offsets wrap around) */
 typedef struct {
-	uint32_t addr[4];
-	uint16_t len[4];
+	uint32_t addr[6];
+	uint16_t len[6];
 	int n;
 	uint8_t val[STACK_BELOW + STACK_ABOVE + 2 * 250 + 2];
 } Window;
 
 static void win_add(Window *w, uint16_t seg, uint16_t off, uint32_t len)
 {
+	uint32_t used = 0;
+	int k;
+	for (k = 0; k < w->n; k++)
+		used += w->len[k];
+	if (used + len > sizeof w->val) { /* a list entry too big for the buffer */
+		fprintf(stderr, "rewrite: owned data of %u bytes too big to check\n", (unsigned)len);
+		abort();
+	}
 	while (len) {
 		uint32_t part = 0x10000u - off < len ? 0x10000u - off : len;
 		w->addr[w->n] = LIN(seg, off);
@@ -460,6 +476,8 @@ static void win_addrs(Window *w, int id)
 	win_add(w, sSS, (uint16_t)(rSP - STACK_BELOW), STACK_BELOW + STACK_ABOVE);
 	if (rw_owns[id].len)
 		win_add(w, sDS, rw_owns[id].off, rw_owns[id].len);
+	if (rw_owns[id].len2)
+		win_add(w, sDS, rw_owns[id].off2, rw_owns[id].len2);
 }
 
 static void win_read(Window *w)

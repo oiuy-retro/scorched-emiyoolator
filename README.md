@@ -129,8 +129,9 @@ checksums their logs must have (made with the blank fonts that Actions uses;
 the game).
 
 Some of the game's functions are rewritten as plain C (`src/rewrite.c`, listed in
-`src/rewrite_list.h`; so far the runtime's maths helpers, the random numbers and the
-playing field in `src/rw_land.c`) and run in place of their translated code on desktop
+`src/rewrite_list.h`; so far the runtime's maths helpers, the random numbers, the
+playing field (`src/rw_land.c`), the mountain files (`src/rw_mtn.c`), the sky
+(`src/rw_sky.c`) and the falling ground and tanks (`src/rw_dirt.c`)) and run in place of their translated code on desktop
 builds. `--no-rewrite` runs the translated
 code only, and `--rewrite-check N` runs every call both ways from the same state and logs
 any difference (every Nth call, and the first 100 of each function, compared over all of

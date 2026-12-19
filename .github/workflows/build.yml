@@ -79,6 +79,12 @@ jobs:
           mkdir -p Original_EXE
           unzip -p "$RUNNER_TEMP/game.zip" Roms/PORTS/Games/ScorchedEarth/SCORCH.EXE > Original_EXE/SCORCH.EXE
           echo "$SCORCH_EXE_SHA256  Original_EXE/SCORCH.EXE" | sha256sum -c -
+          # the mountain files, for tests/ai4_mtn.txt
+          mkdir -p Original_EXE/mtn
+          for f in $(unzip -Z1 "$RUNNER_TEMP/game.zip" | grep '^Roms/PORTS/Games/ScorchedEarth/[A-Z0-9]*\.MTN$'); do
+            unzip -p "$RUNNER_TEMP/game.zip" "$f" > "Original_EXE/mtn/${f##*/}"
+          done
+          ls Original_EXE/mtn
       - name: blank fonts (the real ones come from DOSBox; both builds use the same)
         run: mkdir -p build && head -c 9728 /dev/zero > build/fonts.bin
       - name: recompile the game

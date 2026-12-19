@@ -649,3 +649,9 @@ void fpu_arith_m64(int reg, uint32_t a)
 {
 	arith_mem(reg, rd_f64(a));
 }
+
+/* FILD word [a] */
+void fpu_load_i16(uint32_t a)
+{
+	push((int16_t)rd16(a));
+}
