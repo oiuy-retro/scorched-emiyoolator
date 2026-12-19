@@ -21,17 +21,6 @@
 
 #define SEG 0x234a
 
-/* les bx, dword ss:[bp + o] */
-static inline void les_bx(uint16_t o)
-{
-	uint32_t a = SSA(rBP + o);
-	rBX = rd16(a);
-	sES = rd16(a + 2);
-}
-
-#define ESW(o) rd16(LIN(sES, (uint16_t)(rBX + (o))))
-#define SET_ESW(o, v) wr16(LIN(sES, (uint16_t)(rBX + (o))), (uint16_t)(v))
-
 /* ---- one point of the wind indicator ---------------------------------------------------------- */
 
 /*

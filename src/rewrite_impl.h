@@ -85,6 +85,14 @@ static inline int came_back(uint16_t cs, uint16_t ip)
 		}                                                                   \
 	} while (0)
 
+/* hand over to the interpreter at the original's ip (as BAIL in gen.h) */
+#define BAIL_RW(ip_)                                                                \
+	do {                                                                        \
+		cpu.ip = (ip_);                                                     \
+		cpu.bail = 1;                                                       \
+		return 1;                                                           \
+	} while (0)
+
 /* the stack check that starts each of the game's own functions
  * ("cmp [519a], sp; ja ok; call far stack_overflow"), next instruction at ok */
 #define STACK_CHECK(n_before, ok)                                                   \
@@ -118,6 +126,37 @@ static inline void leave(void)
 	rSP = rBP;
 	rBP = pop16();
 }
+
+/* les bx, dword ss:[bp + o] */
+static inline void les_bx(uint16_t o)
+{
+	uint32_t a = SSA(rBP + o);
+	rBX = rd16(a);
+	sES = rd16(a + 2);
+}
+
+/* les bx, dword es:[bx + o] */
+static inline void les_bx_es(uint16_t o)
+{
+	uint32_t a = LIN(sES, (uint16_t)(rBX + o));
+	rBX = rd16(a);
+	sES = rd16(a + 2);
+}
+
+/* a word at es:[bx + o] */
+#define ESW(o) rd16(LIN(sES, (uint16_t)(rBX + (o))))
+#define SET_ESW(o, v) wr16(LIN(sES, (uint16_t)(rBX + (o))), (uint16_t)(v))
+
+/* "push cs; call ip" to a function of the rewrite's own segment */
+#define CALL_OWN(ip, ret)                                                           \
+	do {                                                                        \
+		uint16_t cs_ = sCS;                                                 \
+		push16(cs_);                                                        \
+		push16(ret);                                                        \
+		call_any(cs_, (ip), cs_, (ret));                                    \
+		if (!came_back(cs_, (ret)))                                         \
+			return 1;                                                   \
+	} while (0)
 
 #define RW(name, cs, ip, sig) int rw_##name(void);
 #include "rewrite_list.h"

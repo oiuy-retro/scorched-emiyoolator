@@ -43,6 +43,7 @@ void fpu_store_i64_chop(uint32_t a);
 int fpu_reg_insn(int esc, int modrm);
 void fpu_arith_m32(int reg, uint32_t a);
 void fpu_arith_m64(int reg, uint32_t a);
+void fpu_load_i16(uint32_t a);
 
 /* ---- operands ----------------------------------------------------------------- */
 

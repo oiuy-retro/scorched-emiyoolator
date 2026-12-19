@@ -192,8 +192,21 @@ originals, and the files must be the same line for line. A deliberate one-instru
 miscount in one loop showed in the trace at once. The first module is the playing field
 (234a, `src/rw_land.c`, 18 functions): the new round's field, its frame and sky colours,
 the rolling-hills ground column by column, and the wind indicator. Its names in
-`tools/names.txt` come from what the code does; the original's are unknown. Mountain
-files (2d54), the sky (33d2) and falling dirt (1a85) come next.
+`tools/names.txt` come from what the code does; the original's are unknown.
+
+*Module 4 continued in stage 7*: the mountain files (2d54, `src/rw_mtn.c`, 6 functions:
+finding the `*.MTN` files, picking one at random, reading its picture into the field
+column by column), the sky (33d2, `src/rw_sky.c`, 9 functions: each pixel of sky by sky
+type, the table of pixels where it was changed, the colours) and the falling ground and
+tanks (1a85, `src/rw_dirt.c`, 4 functions: settling, which tanks lost their footing, one
+step of the fall with parachutes, fall damage). A new recording, `tests/ai4_mtn.txt`
+(`MTN_PERCENT=100`), plays four rounds on mountain files: Actions takes the `*.MTN` files
+from the same shareware download as the game. Its golden lines were added to
+`tests/golden/poll.sha256`; the lines for the other recordings did not change. The
+function that makes the round's sky (33d2:00ff `sky_new`, about 800 instructions, five
+calls a match) stays translated: it is mostly x87 floating-point code for the sunset
+colours, which waits for a way to write such code in plain C (module 5's flight paths
+need the same).
 
 ### 9. The C runtime and files
 

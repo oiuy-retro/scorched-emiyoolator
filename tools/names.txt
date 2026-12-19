@@ -34,7 +34,7 @@ module 17c3 equip source file equip.cpp: equipment ("Failed to identify item")
 module 182b explode ? explosions: sound, delay, drawing; called by the shots and the tanks
 module 18b8 extras source file extras.cpp: the extra items and their dialog
 module 1a27 fall_ui ? falling and settling steps with delays
-module 1a85 dirt ? falling dirt (one long loop)
+module 1a85 dirt ? the ground and the tanks falling after an explosion, fall damage, parachutes
 module 1b2e sky_ui ? sky drawing helper
 module 1b5a round ? a round of play: turns, falling tanks ("Tanks ~Fall"), the speed check ("Getting MIPS")
 module 1e1b firewall the game's error trap ("### FIREWALL", scorch.dbg)
@@ -79,7 +79,7 @@ module 326d shark source file shark.cpp: a computer player kind
 module 32a1 shields source file shields.cpp: shields ("%s activating %s")
 module 331d ai_331d ? computer player helper (called by shark.cpp)
 module 3359 turn ? turn order helpers
-module 33d2 screen ? the screen: sky columns, message box backgrounds
+module 33d2 screen ? the sky: its kinds, colours and the pixels where it was changed
 module 3561 fx_3561 ? effect with sound
 module 35c2 ai_35c2 ? computer player helper
 module 35fd title the title screen and its menus ("** Shareware Version **")
@@ -184,6 +184,10 @@ module 4f83 overlay ? runtime helpers with malloc and free
 13b5:141a config_write
 157a:049d write_with_backup
 17c3:004b identify_item
+1a85:0008 dirt_settle
+1a85:01a6 tank_fall_damage
+1a85:0318 tanks_unsupported
+1a85:048c tank_fall_step
 1b5a:01c4 measure_mips
 1e1b:005f firewall_report
 1e1b:00da firewall_exception
@@ -213,8 +217,23 @@ module 4f83 overlay ? runtime helpers with malloc and free
 29c5:0000 tank_plays
 2d09:0099 r250
 2d09:048b random
+2d54:0004 mtn_land
+2d54:056a mtn_set_name
+2d54:05d6 mtn_pick
+2d54:061e mtn_destroy
 2d54:0676 find_mtn_file
+2d54:07ec mtn_count
 32a1:0455 activate_shield
+33d2:0008 sky_mark_field
+33d2:006d sky_mark
+33d2:00da screen_type_restore
+33d2:00ff sky_new
+33d2:0a26 set_colour
+33d2:0a79 sky_palette_show
+33d2:1519 sky_point
+33d2:1789 sky_extras
+33d2:17eb sky_free
+33d2:187f screen_save_drawing
 35fd:01af submenu_add
 35fd:1870 title_screen
 3c69:0000 timer_isr
