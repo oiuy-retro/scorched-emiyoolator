@@ -70,3 +70,7 @@ RW(explode_dot, 0x182b, 0x0427, "55 8b ec 56 57 8b 76 06 8b 7e 08 39 26 9a 51 77
 RW(explode_dots4, 0x182b, 0x04a3, "55 8b ec 56 57 8b 76 06 8b 7e 08 39 26 9a 51 77 05 9a ce a2 10 01 a1 36")
 RW(explode_undot, 0x182b, 0x050e, "55 8b ec 56 57 8b 76 06 8b 7e 08 39 26 9a 51 77 05 9a ce a2 10 01 57 56")
 RW(explode_rays, 0x182b, 0x0543, "c8 1a 00 00 56 57 8b 7e 06 39 26 9a 51 77 05 9a ce a2 10 01 c7 46 fe 00")
+RW(tank_death, 0x182b, 0x0005, "c8 08 00 00 56 57 39 26 9a 51 77 05 9a ce a2 10 01 83 3e 88 51 00 74 07")
+RW(death_drop, 0x182b, 0x081b, "c8 06 00 00 39 26 9a 51 77 05 9a ce a2 10 01 ff 76 08 ff 76 06 9a e5 19")
+/* the round's sky (33d2, rw_sky.c) */
+RW(sky_new, 0x33d2, 0x00ff, "c8 2a 00 00 56 57 39 26 9a 51 77 05 9a ce a2 10 01 a1 10 51 89 46 fe a1")

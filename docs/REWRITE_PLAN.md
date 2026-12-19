@@ -230,6 +230,16 @@ jump table over twelve kinds of death), 182b:081b (two calls) and the round's sk
 (33d2:00ff `sky_new`, five calls a match: it has hooks of the native drawing in the
 middle, a jump table and a call to itself), left for a later stage.
 
+*Module 5 continued in stage 9*: the rest of those two parts. The round's sky
+(33d2:00ff `sky_new`, in `src/rw_sky.c`) and a tank's death (182b:0005 `tank_death` and
+182b:081b `death_drop`, in `src/rw_explode.c`) are drafted from the translated code by
+`tools/rw_from_gen.py` and then read over: the same instructions with the game's variables by name, the
+x87 code through `x87.h`, and the original's jumps kept as labels named by the original's
+addresses, its jump tables as switches, the native drawing's hooks in the middle of
+`sky_new` kept where they were. The five matches reach all eleven ways a tank can go
+and the sky types 0 to 5 (type 6 is the mountain file's picture, which no recording
+picks yet); their traces are the same as the originals'.
+
 ### 9. The C runtime and files
 
 The game's copy of the Borland C runtime (`printf`, strings, file access) gives way to the
