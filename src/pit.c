@@ -182,6 +182,8 @@ static void spk_wav_write(const int16_t *out, int frames)
  */
 #define MIN_PULSE_NS 40000ull
 
+FILE *sound_log;
+
 static void speaker_changed(void)
 {
 	uint8_t on = (port61 & 3) == 3 && ch[2].mode == 3;
@@ -193,6 +195,13 @@ static void speaker_changed(void)
 	spk_ch2_mode = ch[2].mode;
 	if (on == spk_on && (!on || r == spk_reload))
 		return;
+	if (sound_log) { /* --sound-log: each change of the tone, on the game's clock */
+		if (on)
+			fprintf(sound_log, "%llu us %.1f Hz\n", (unsigned long long)time_us(),
+			        1193182.0 / (r ? r : 65536));
+		else
+			fprintf(sound_log, "%llu us off\n", (unsigned long long)time_us());
+	}
 	/* Never wait for the audio thread here: it plays on the game's clock
 	 * now, so the queue only fills if the audio stopped. A wait would stall
 	 * the game, and the stall is what made the sound stutter. */

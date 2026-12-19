@@ -198,6 +198,23 @@ uint32_t nheap_lin(uint16_t seg, uint16_t off)
 }
 #endif
 
+/* --state-log: the live blocks' sizes and contents, by segment (the same
+ * calls in the same order give the same segments), as one hash */
+uint32_t nheap_hash(uint32_t *blocks)
+{
+	uint32_t h = 2166136261u, k, i, n = 0;
+	for (k = 0; k < sel_next; k++) {
+		if (!sel_start[k])
+			continue;
+		n++;
+		h = (h ^ k ^ sel_size[k] << 16) * 16777619u;
+		for (i = 0; i < sel_size[k]; i++)
+			h = (h ^ mem[sel_start[k] + 4 + i]) * 16777619u;
+	}
+	*blocks = n;
+	return h;
+}
+
 void nheap_stats(void)
 {
 #ifdef NHEAP_CHECK
@@ -213,6 +230,7 @@ void nheap_stats(void)
 
 #else /* the Miyoo build: the game's own heap, as on DOS */
 
+uint32_t nheap_hash(uint32_t *blocks) { *blocks = 0; return 0; }
 void nheap_init(void) {}
 void nheap_enable(int on) { nheap_on = 0; }
 int nheap_alloc(uint32_t size, uint16_t *seg) { return 0; }

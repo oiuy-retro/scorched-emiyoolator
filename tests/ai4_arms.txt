@@ -1,0 +1,53 @@
+# ai4_arms: the ai4 match at 640x480 with tests/ai4_arms.cfg: more starting cash and
+# arms level 4 (computers buy and fire much more of the arsenal), strong changing
+# wind, air viscosity and walls that bounce, for the poll clock (--poll-clock).
+# Players 4, Start, then for each player a name, the computer button, a kind of
+# computer player and Done; after that the computers play on their own.
+2000 key p
+3000 key p
+4000 key s
+6000 type Ann
+7000 mickeys -4000 -4000
+7100 mickeys 536 568
+7400 click
+8400 mickeys -4000 -4000
+8500 mickeys 488 414
+8800 click
+9800 mickeys -4000 -4000
+9900 mickeys 716 586
+10200 click
+12200 type Bob
+13200 mickeys -4000 -4000
+13300 mickeys 536 568
+13600 click
+14600 mickeys -4000 -4000
+14700 mickeys 488 444
+15000 click
+16000 mickeys -4000 -4000
+16100 mickeys 716 586
+16400 click
+18400 type Cy
+19400 mickeys -4000 -4000
+19500 mickeys 536 568
+19800 click
+20800 mickeys -4000 -4000
+20900 mickeys 728 384
+21200 click
+22200 mickeys -4000 -4000
+22300 mickeys 716 586
+22600 click
+24600 type Dee
+25600 mickeys -4000 -4000
+25700 mickeys 536 568
+26000 click
+27000 mickeys -4000 -4000
+27100 mickeys 608 414
+27400 click
+28400 mickeys -4000 -4000
+28500 mickeys 716 586
+28800 click
+60000 shot build/shots/ai4_arms_60.ppm
+120000 shot build/shots/ai4_arms_120.ppm
+180000 shot build/shots/ai4_arms_180.ppm
+240000 shot build/shots/ai4_arms_240.ppm
+300000 shot build/shots/ai4_arms_300.ppm

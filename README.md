@@ -119,6 +119,13 @@ code takes, which is what lets rewritten code be compared with the original
 (`docs/REWRITE_PLAN.md`). `tests/ai4.txt`, a match of four computer players, is made for
 it. `--frame-log-all FILE` writes a hash of every frame, and `scripts/coverage.sh` lists
 which translated functions the interpreter runs reached (`build/eq/coverage.txt`).
+`--sound-log FILE` writes every change of the speaker's tone, and `--state-log FILE` a
+record of the game's data once a second (the wind, each tank's angle and power, and the rest
+as checksums). `tests/ai4_320.txt`, `tests/ai4_1024.txt` and `tests/ai4_arms.txt` (with
+`tests/ai4_arms.cfg`) are more such matches, and `tests/golden/poll.sha256` holds the
+checksums their logs must have (made with the blank fonts that Actions uses;
+`UPDATE_GOLDEN=1 scripts/equivalence.sh` renews them after a change that is meant to change
+the game).
 
 On GitHub Actions the `replays` job downloads the shareware game from the original port's
 v0.3.4 release (checked against a fixed checksum), recompiles it and runs

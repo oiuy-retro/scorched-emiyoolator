@@ -30,5 +30,7 @@ int nheap_owns(uint16_t seg);
 uint32_t nheap_size(uint16_t seg);
 void nheap_free(uint16_t seg);
 void nheap_stats(void);
+/* the live blocks as one hash, and how many there are (--state-log) */
+uint32_t nheap_hash(uint32_t *blocks);
 
 #endif

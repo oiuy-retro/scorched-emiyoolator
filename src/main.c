@@ -23,6 +23,8 @@
  *                      of host memory (with the native routines; desktop builds)
  *     --frame-log FILE write a checksum of every new picture (comparing runs)
  *     --frame-log-all F the same for every frame, settled or not
+ *     --sound-log FILE  write every change of the speaker's tone, with its time
+ *     --state-log FILE  write a record of the game's data each second of game time
  *     --poll-clock     test runs: time moves only when the game looks at it, so
  *                      runs do not depend on how many instructions code takes
  *     --trace          log every interpreted instruction
@@ -262,6 +264,54 @@ static void frame_log_picture(void)
 	}
 }
 
+/*
+ * --state-log: a text record of the game's data once a second of game time,
+ * to compare runs where a picture would not show the difference. The named
+ * values are the ones found so far in the game's data segment (DGROUP); the
+ * rest is there as hashes: the tanks' records one by one, the whole segment,
+ * and the native heap's blocks (the ground's columns live there). The names
+ * grow as the rewrite finds what each variable is (docs/REWRITE_PLAN.md).
+ */
+static FILE *state_log;
+static uint64_t state_next_us;
+#define DG_WIND 0x515A       /* int: the wind, as the status line shows it */
+#define DG_ANGLE 0xD59A      /* int: the aim being worked on (the status line's angle */
+#define DG_POWER 0xD59C      /* and power while a tank aims) */
+#define DG_TANKS 0xD560      /* the tanks' records, TANK_SIZE bytes each */
+#define TANK_SIZE 0xCA
+#define TANK_ANGLE 0x9A      /* in a tank's record: its angle, */
+#define TANK_POWER 0xA6      /* its power */
+#define TANK_MAXPOWER 0xA4   /* and the most power it can have */
+#define TANK_SLOTS 10        /* the game's most players */
+
+static uint32_t fnv(uint32_t a, uint32_t n)
+{
+	uint32_t h = 2166136261u;
+	while (n--)
+		h = (h ^ mem[a++]) * 16777619u;
+	return h;
+}
+
+static void state_record(void)
+{
+	uint32_t dg = LIN(LOAD_SEG + 0x4F38, 0), blocks, heap, k;
+	heap = nheap_hash(&blocks);
+	static uint32_t last[TANK_SLOTS];
+	fprintf(state_log, "t=%llu.%03us wind=%d aim=%d/%d dgroup=%08x heap=%u:%08x\n",
+	        (unsigned long long)(time_us() / 1000000), (unsigned)(time_us() / 1000 % 1000),
+	        (int16_t)rd16(dg + DG_WIND), (int16_t)rd16(dg + DG_ANGLE), (int16_t)rd16(dg + DG_POWER),
+	        fnv(dg, 0x10000), blocks, heap);
+	for (k = 0; k < TANK_SLOTS; k++) { /* the tanks whose record changed */
+		uint32_t t = dg + DG_TANKS + k * TANK_SIZE, h = fnv(t, TANK_SIZE);
+		if (h == last[k])
+			continue;
+		last[k] = h;
+		fprintf(state_log, "  tank %u: angle=%d power=%d/%d record=%08x\n", k,
+		        (int16_t)rd16(t + TANK_ANGLE), (int16_t)rd16(t + TANK_POWER),
+		        (int16_t)rd16(t + TANK_MAXPOWER), h);
+	}
+}
+
 void frontend_frame(void)
 {
 	Framebuffer *fb;
@@ -276,6 +326,10 @@ void frontend_frame(void)
 	frames++;
 	if (frame_log || frame_all)
 		frame_log_picture();
+	if (state_log && time_us() >= state_next_us) {
+		state_record();
+		state_next_us = (time_us() / 1000000 + 1) * 1000000;
+	}
 	if (!changed && !uidirty && !resized)
 		return;
 	if (plat_display_threaded()) {
@@ -522,6 +576,16 @@ int main(int argc, char **argv)
 			native_heap = 0;
 		} else if (!strcmp(a, "--frame-log") && v) {
 			frame_log = frame_log_open(v);
+			i++;
+		} else if (!strcmp(a, "--state-log") && v) {
+			state_log = fopen(v, "w");
+			if (!state_log)
+				fprintf(stderr, "cannot write %s\n", v);
+			i++;
+		} else if (!strcmp(a, "--sound-log") && v) {
+			sound_log = fopen(v, "w");
+			if (!sound_log)
+				fprintf(stderr, "cannot write %s\n", v);
 			i++;
 		} else if (!strcmp(a, "--frame-log-all") && v) {
 			frame_all = frame_log_open(v);
