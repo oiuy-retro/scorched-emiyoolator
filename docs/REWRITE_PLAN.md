@@ -99,6 +99,19 @@ the Borland C runtime) and give each a name, in a map file the recompiler reads.
 translated C changes only in its names.
 Check: the generated code is identical apart from names; `scripts/check.sh` passes.
 
+*Started in stage 3*: `tools/names.txt`, read by `tools/recomp.c --names`. Every one of
+the 121 code segments has a part of the game (a module): 36 rest on firm ground (the
+eleven source files whose names the game prints in its error messages, the settings file,
+the timer and keyboard handlers, the mouse, the Fastgraph drawing routines already
+replaced in `src/hal.c`, the runtime) and 85 are guesses from what the code calls, draws
+and prints, marked with "?". Borland's linker put the source files in alphabetical order
+(comments.cpp at 1254 ... team.cpp at 3b5c), which bounds what each guessed file can be.
+82 functions have names so far, the ones whose code shows what they are (a message, a DOS
+call, a replaced routine, an interrupt handler). The rest keep their addresses until a
+later chunk works out what they do; a function is named when it is rewritten at the
+latest. `scripts/names-check.sh` translates the game with the names and without, takes
+the names back out, and needs the two to be the same byte for byte; it runs on Actions.
+
 ### 2. A way to swap one function
 
 A rewritten function is plain C that reads and writes the game's variables through named

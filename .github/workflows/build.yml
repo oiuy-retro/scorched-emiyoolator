@@ -85,5 +85,7 @@ jobs:
         run: make recompile && make -j4 host interp
       - name: native heap checks
         run: make test-nheap
+      - name: names change nothing but names (tools/names.txt)
+        run: scripts/names-check.sh
       - name: replays (compiled, interpreter, native routines, native heap)
         run: scripts/equivalence.sh

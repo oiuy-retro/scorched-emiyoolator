@@ -109,6 +109,7 @@ The `VGA ROM fonts` (`build/fonts.bin`) are dumped from DOSBox by `scripts/make-
 ```sh
 scripts/equivalence.sh       # compiled vs interpreter, and compiled at 30 fps: traces must be identical
 make test-nheap              # native heap checks (no game files needed)
+scripts/names-check.sh       # tools/names.txt changes only names in build/gen
 scripts/equivalence.sh arm   # also the Miyoo build under QEMU (docker, linux/arm/v7)
 ```
 
