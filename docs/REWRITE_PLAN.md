@@ -59,23 +59,34 @@ on someone playing; playing a build is welcome at any point, never required.
   they replace, so they give other pictures than the simulated hardware under this clock,
   and these checks run with the native routines on. The old sessions in `tests/` were
   timed for the instruction clock, so they keep it; new sessions are made for this one.
-- **Game state dump**: name the game's key variables (players, tanks, money, score, wind,
-  weapons, the ground's height per column, the round) and write them as text at the end
-  of every turn, independent of where they are stored. A rewritten version writes the same
-  text from its C structs. Check: identical dumps between every pair above.
+- **Game state record** (`--state-log`), *started in stage 2*: once a second of game time,
+  the wind, the aim being worked on, and each tank's angle, power and most power (its
+  health) whenever its record changed, then the rest as checksums: each tank's record, the
+  whole data segment and the native heap's blocks (the ground's columns live there). The
+  named part grows as the rewrite finds what each variable is; while the data still lives
+  where the original kept it, the checksums catch any difference the names miss. Before
+  data moves out of the DOS layout (chunk 10), every variable it moves must have a name
+  here, so the record stays the same when the layout changes.
 - **Full picture log** (`--frame-log-all`), *done in stage 1*: a hash of every frame.
-  Still to come: a log of every sound the game plays (frequency, start, length).
+  **Sound log** (`--sound-log`), *done in stage 2*: every change of the speaker's tone with
+  its time on the game's clock.
 - **More recordings**: computer-only matches (no input, so no timing questions) at every
   graphics mode and several settings files, plus scripted sessions through the shop,
   every menu and dialog, saving and loading, each weapon and accessory, and every
   terrain and sky type. Target: 90% of the functions that a long computer-only run reaches,
   with a list of the rest and why (error paths, hardware the port never has).
-  *Stage 1 added the first one* (`tests/ai4.txt`, four computer players at 640x480).
+  *Stage 1 added the first one* (`tests/ai4.txt`, four computer players at 640x480), and
+  *stage 2 three more*: 320x240 through to the final scores, 1024x768, and 640x480 with
+  more cash, arms level 4, strong changing wind, air viscosity and bouncing walls
+  (`tests/ai4_arms.cfg`).
 - **Coverage report** (`scripts/coverage.sh`), *done in stage 1*: which translated
   functions the recordings run, so every later chunk can show it only touched functions
-  that are covered. After stage 1: 660 of the 1155 (57%).
-- **Golden files**: the expected dumps and hashes (no game data, only text and hashes),
-  kept in `tests/golden/`, and `scripts/check.sh` that compares a build with them.
+  that are covered. After stage 1: 660 of the 1155 (57%); after stage 2: 683 (59%).
+- **Golden files**, *started in stage 2*: the checksums of the poll clock runs' frame,
+  sound and state logs, kept in `tests/golden/poll.sha256` and checked by
+  `scripts/equivalence.sh` (no game data, only checksums). They catch a change that
+  alters the game in the recompiled build and the interpreter alike, which comparing the
+  two with each other cannot.
 
 Checks for chunk 0 itself: two runs of everything are identical; all pairs above agree;
 the coverage list is in the PR.

@@ -82,6 +82,7 @@ void machine_event(void);
 
 /* ---- time ------------------------------------------------------------------------- */
 
+extern FILE *sound_log;      /* --sound-log: every change of the speaker's tone */
 void poll_clock_start(void); /* --poll-clock: time moves only when the game looks at it */
 void poll_stats(void);
 uint64_t time_us(void);      /* emulated microseconds since start */

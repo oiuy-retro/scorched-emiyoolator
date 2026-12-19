@@ -11,10 +11,14 @@
 # pieces twice as big (--scale-style pieces --picture-scale 2), and a
 # session that reaches the shop that way (tests/shop_big.txt).
 # On the poll clock (--poll-clock: time moves only when the game looks at it,
-# so the result does not depend on how many instructions any code takes), a
-# match of four computer players (tests/ai4.txt) must give the same trace in
-# the recompiled build and the interpreter, and the same picture in every one
-# of its 18,000 frames with the native heap and without it.
+# so the result does not depend on how many instructions any code takes),
+# matches of four computer players (tests/ai4*.txt: 640x480, 320x240 to the
+# final scores, 1024x768, and 640x480 with the settings in tests/ai4_arms.cfg)
+# must give the same trace, state record (--state-log) and sound log
+# (--sound-log) in the recompiled build and the interpreter, and the same
+# picture in every frame and the same sounds with the native heap and
+# without it, and the frames, sounds and states must match the checksums
+# kept in tests/golden/poll.sha256.
 # The interpreter runs also list the game functions they reach: the summary
 # (scripts/coverage.sh) is in build/eq/coverage.txt.
 # Usage: scripts/equivalence.sh [arm]   (arm: also run the Miyoo build under
@@ -25,15 +29,16 @@ cd "$ROOT" || exit 1
 OUT=build/eq
 mkdir -p "$OUT" build/shots
 
-ms() { case $1 in ai4) echo 300000;; cover) echo 90000;; mouse) echo 7000;; big) echo 60000;; shop_big) echo 120000;; walkfire) echo 18500;; mod2) echo 21600;; rounds) echo 240000;; weapons) echo 150000;; esac; }
-pad() { case $1 in cover|ai4) echo "";; *) echo "--pad";; esac; }
+ms() { case $1 in ai4|ai4_320|ai4_arms) echo 300000;; ai4_1024) echo 120000;; cover) echo 90000;; mouse) echo 7000;; big) echo 60000;; shop_big) echo 120000;; walkfire) echo 18500;; mod2) echo 21600;; rounds) echo 240000;; weapons) echo 150000;; esac; }
+pad() { case $1 in cover|ai4*) echo "";; *) echo "--pad";; esac; }
 fresh() { # a clean game directory with the port's first-start settings
 	rm -rf "$1"; mkdir -p "$1"
 	cp Original_EXE/* "$1"/
 	printf 'GRAPHICS_MODE=%s\n' "${2:-320x240}" > "$1/SCORCH.CFG"
+	if [ -n "${3:-}" ] && [ -f "tests/$3.cfg" ]; then cat "tests/$3.cfg" >> "$1/SCORCH.CFG"; fi
 }
 run() { # binary test name extra-args [graphics mode]
-	d=$OUT/run_$3; fresh "$d" "${5:-}"
+	d=$OUT/run_$3; fresh "$d" "${5:-}" "$2"
 	./build/host/$1 --dir "$d" --headless $(pad $2) $4 --ms "$(ms $2)" --script tests/$2.txt \
 		--trace-events "$OUT/$3.txt" --log "$OUT/$3.log"
 }
@@ -54,9 +59,14 @@ run scorch big n_pieces "--native --scale-style pieces --picture-scale 2" 3840x2
 run scorch-interp big ni_pieces "--native --scale-style pieces --picture-scale 2" 3840x2160 &
 run scorch shop_big n_shop "--native --scale-style pieces --picture-scale 2" 3840x2160 &
 run scorch-interp shop_big ni_shop "--native --scale-style pieces --picture-scale 2" 3840x2160 &
-run scorch ai4 p_ai4 "--native --poll-clock --frame-log-all $OUT/p_ai4.frames" 640x480 &
-run scorch-interp ai4 pi_ai4 "--native --poll-clock --entries-out $OUT/pi_ai4.ent" 640x480 &
-run scorch ai4 pd_ai4 "--native --no-native-heap --poll-clock --frame-log-all $OUT/pd_ai4.frames" 640x480 &
+poll() { # test mode: the poll clock runs
+	l="--native --poll-clock"
+	run scorch $1 p_$1 "$l --frame-log-all $OUT/p_$1.frames --sound-log $OUT/p_$1.snd --state-log $OUT/p_$1.state" $2 &
+	run scorch-interp $1 pi_$1 "$l --sound-log $OUT/pi_$1.snd --state-log $OUT/pi_$1.state --entries-out $OUT/pi_$1.ent" $2 &
+	run scorch $1 pd_$1 "$l --no-native-heap --frame-log-all $OUT/pd_$1.frames --sound-log $OUT/pd_$1.snd" $2 &
+}
+POLL="ai4:640x480 ai4_320:320x240 ai4_1024:1024x768 ai4_arms:640x480"
+for tm in $POLL; do poll "${tm%%:*}" "${tm#*:}"; done
 wait
 fail=0
 for t in cover mouse walkfire mod2 rounds weapons; do
@@ -91,19 +101,47 @@ else
 fi
 echo "shop_big (3840x2160, 2x): native vs interpreter native: $r ($(wc -l < "$OUT/ni_shop.txt") events)"
 grep -h "^exit" "$OUT/n_shop.log"
-if cmp -s "$OUT/p_ai4.txt" "$OUT/pi_ai4.txt" && grep -q "poll clock: .* 0 waits without one" "$OUT/p_ai4.log"; then
-	r=identical
+same() { # file file: identical and not empty
+	[ -s "$1" ] && cmp -s "$1" "$2"
+}
+for tm in $POLL; do
+	t=${tm%%:*}
+	if same "$OUT/p_$t.txt" "$OUT/pi_$t.txt" && same "$OUT/p_$t.state" "$OUT/pi_$t.state" &&
+		same "$OUT/p_$t.snd" "$OUT/pi_$t.snd" && grep -q "poll clock: .* 0 waits without one" "$OUT/p_$t.log"; then
+		r=identical
+	else
+		r=DIFFERENT; fail=1
+	fi
+	echo "$t (poll clock): native vs interpreter native, trace, state and sound: $r ($(wc -l < "$OUT/pi_$t.txt") events, $(grep -c '^t=' "$OUT/p_$t.state") states, $(wc -l < "$OUT/p_$t.snd") sound changes)"
+	if same "$OUT/p_$t.frames" "$OUT/pd_$t.frames" && same "$OUT/p_$t.snd" "$OUT/pd_$t.snd"; then
+		r=identical
+	else
+		r=DIFFERENT; fail=1
+	fi
+	echo "$t (poll clock): every frame and sound, native heap vs DOS heap: $r ($(wc -l < "$OUT/p_$t.frames") frames)"
+	grep -h "^exit" "$OUT/p_$t.log"
+done
+# the poll clock runs' frames, sounds and states must also match the expected
+# ones in tests/golden (only checksums: the game is not in the repository).
+# They were made with the blank VGA fonts that GitHub Actions uses (9728 zero
+# bytes in build/fonts.bin); the real fonts change the hotkey letters' pixels.
+# A change that is meant to change the game updates them: UPDATE_GOLDEN=1.
+for tm in $POLL; do
+	t=${tm%%:*}
+	for k in frames snd state; do
+		(cd "$OUT" && sha256sum "p_$t.$k")
+	done
+done > "$OUT/golden.sha256"
+if [ "${UPDATE_GOLDEN:-0}" = 1 ]; then
+	cp "$OUT/golden.sha256" tests/golden/poll.sha256
+	echo "golden: tests/golden/poll.sha256 updated"
+elif cmp -s "$OUT/golden.sha256" tests/golden/poll.sha256; then
+	echo "golden (poll clock runs' frames, sounds and states): identical"
 else
-	r=DIFFERENT; fail=1
+	echo "golden (poll clock runs' frames, sounds and states): DIFFERENT"
+	diff tests/golden/poll.sha256 "$OUT/golden.sha256"
+	fail=1
 fi
-echo "ai4 (poll clock): native vs interpreter native: $r ($(wc -l < "$OUT/pi_ai4.txt") events)"
-if cmp -s "$OUT/p_ai4.frames" "$OUT/pd_ai4.frames" && [ "$(wc -l < "$OUT/p_ai4.frames")" -gt 17000 ]; then
-	r=identical
-else
-	r=DIFFERENT; fail=1
-fi
-echo "ai4 (poll clock): every frame, native heap vs DOS heap: $r ($(wc -l < "$OUT/p_ai4.frames") frames)"
-grep -h "^exit" "$OUT/p_ai4.log" "$OUT/pd_ai4.log"
 sh scripts/coverage.sh "$OUT"/*.ent > "$OUT/coverage.txt"
 head -3 "$OUT/coverage.txt"
 
