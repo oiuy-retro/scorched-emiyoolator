@@ -1,0 +1,217 @@
+# Names for the game's translated code, read by tools/recomp.c (--names): each
+# function becomes f_SEG_OFF_name in build/gen, and each segment's file says
+# which part of the game it is. The code itself does not change (scripts/names-check.sh
+# shows that). See docs/REWRITE_PLAN.md, chunk 1.
+#
+# module SEG name description: a code segment. Borland's linker puts each source file
+#   in a segment of its own, in alphabetical order of the files (the eleven whose
+#   names the game prints in error messages show it: comments.cpp at 1254 ... team.cpp
+#   at 3b5c). A description that starts with "?" is a guess from what the code calls,
+#   draws and prints; the others rest on a file name, a message, an interrupt the code
+#   handles or a routine already replaced in src/hal.c.
+# SEG:OFF name: a function, named only where the code shows what it is.
+
+module 0110 crt Borland C++ runtime: startup, heap, files, strings, printf, maths, the stack check
+module 0b79 ui_play ? two dialogs opened during play (uses the dialog code and the mouse)
+module 0bb8 fmt ? number formatting ("%4.4u", "%c.%ce%d"), used by many parts
+module 0c07 bigint ? arithmetic helpers that call only the runtime, used by the menus and the score
+module 0ecc lists ? lists for the shop and inventory screens ("$%ld/%d", "%s:")
+module 1199 list_help ? list helpers that 0ecc, the score and the player code share
+module 1242 unused1242 ? two functions nothing calls
+module 1254 comments source file comments.cpp: what tanks say (talk1.cfg, talk2.cfg)
+module 12c5 ai_comment ? computer players: picks what a tank says ("Some dumb tank: %s")
+module 1386 tank_ui ? small tank helpers called by 12c5 and the tank drawing
+module 13b5 config reads and writes scorch.cfg (MAXROUNDS, SOUND, GRAPHICS_MODE ...)
+module 157a cfg_file writes the settings file safely (".bak", "w+t")
+module 15d8 player_dlg ? the player setup dialog ("(of 4)", "%s %d %s")
+module 162b fx_flight ? shot flight effects (sound, delay, drawing)
+module 16b0 fx_trail ? a shot's path, with floating point (21%)
+module 173c fx_sound ? short sound effects used by 20 other parts
+module 176a misc176a ? small helpers (3 functions)
+module 1786 misc1786 ? small helpers (3 functions)
+module 17aa misc17aa ? one helper called at start-up
+module 17c3 equip source file equip.cpp: equipment ("Failed to identify item")
+module 182b explode ? explosions: sound, delay, drawing; called by the shots and the tanks
+module 18b8 extras source file extras.cpp: the extra items and their dialog
+module 1a27 fall_ui ? falling and settling steps with delays
+module 1a85 dirt ? falling dirt (one long loop)
+module 1b2e sky_ui ? sky drawing helper
+module 1b5a round ? a round of play: turns, falling tanks ("Tanks ~Fall"), the speed check ("Getting MIPS")
+module 1e1b firewall the game's error trap ("### FIREWALL", scorch.dbg)
+module 1e5f fx_misc ? effects with delays
+module 1ede fx_beam ? effects with sound and delays
+module 1f60 physics ? floating point movement (26% floating point)
+module 2081 icons source file icons.cpp: weapon icons
+module 20b0 teams_ui ? team and score lines ("Team %d", "%s: %d")
+module 2104 info_dlg ? a small information dialog
+module 2124 menus ? menu screens ("(of 4)", "%s %d %s")
+module 22ed misc22ed ? one helper of the mouse code
+module 22f6 keyboard the keyboard handler (INT 9) and the game's key buffer
+module 234a land ? the ground: columns, sky, mountains
+module 2429 weapon_fx ? weapon effects with delays and floating point
+module 2492 unused2492 ? one function nothing calls
+module 24b1 main start-up and the main loop: title, "<<Press any key>>", the copyright
+module 25f0 market the free market prices (scorch.mkt)
+module 263c fx_263c ? effect drawing
+module 2691 fx_2691 ? effect drawing with sound
+module 26e5 fx_26e5 ? effect with sound and floating point
+module 273c misc273c ? three functions
+module 2777 msgbox ? message boxes ("%s: %d")
+module 27f4 misc27f4 ? one small function
+module 27f6 fx_27f6 ? effect drawing with delays
+module 2880 options ? the Play Options dialog
+module 28e2 fx_28e2 ? effect drawing, floating point
+module 2979 misc2979 ? three functions called by main
+module 29c5 play source file play.cpp: a tank's turn, the status line
+module 2b26 player source file player.cpp: the players
+module 2d03 misc2d03 ? two small functions
+module 2d09 vector ? floating point helpers (29%) used by 32 parts
+module 2d54 ranges source file ranges.cpp: mountain files (*.mtn)
+module 2dd4 shop ? the shop and the players/teams screens ("~Players", "~Teams", "%d tank%s")
+module 2f86 sliders ? number settings ("Minimum", "~%d")
+module 3005 dlg3005 ? a dialog with drawing
+module 3086 fx_3086 ? effect, floating point
+module 30cd unused30cd ? two functions nothing calls
+module 311b save_dlg ? dialogs that save settings
+module 31a8 score source file score.cpp: scoring
+module 3205 score_ui ? the score screens ("(of 4)", "%s: %d")
+module 326d shark source file shark.cpp: a computer player kind
+module 32a1 shields source file shields.cpp: shields ("%s activating %s")
+module 331d ai_331d ? computer player helper (called by shark.cpp)
+module 3359 turn ? turn order helpers
+module 33d2 screen ? the screen: sky columns, message box backgrounds
+module 3561 fx_3561 ? effect with sound
+module 35c2 ai_35c2 ? computer player helper
+module 35fd title the title screen and its menus ("** Shareware Version **")
+module 3823 gauges ? the gauges ("%d%%", "%3d")
+module 3865 inventory ? the inventory screen
+module 391f fx_391f ? effect with sound
+module 3965 misc3965 ? four functions called by main
+module 39a1 cfg_text ? the settings file's text (its comment header)
+module 3a22 tank ? drawing tanks: turret, shields
+module 3ae4 tank_shape ? tank shapes and the preview
+module 3b5c team source file team.cpp: teams
+module 3c69 timer the timer handler (INT 8) and its tick count
+module 3c7b ai_3c7b ? computer player helper
+module 3cbc misc3cbc ? four functions called by the round
+module 3cf7 misc3cf7 ? one long function
+module 3d3f land_dlg the landscape dialog ("Mountains: %s")
+module 3d80 effects ? effect drawing used by 14 parts
+module 3e2e sounds ? sounds with delays
+module 3e7e gfx_text ? low level: text output (BIOS)
+module 3eab gfx_pal low level: the colour table
+module 3ebb gfx_util ? low level helpers used by 18 parts
+module 3edc gfx_coord ? low level coordinates (used by 14 parts)
+module 3f60 gfx_3f60 ? low level helpers
+module 3f70 debug debug output (scorch.dbg)
+module 3f8e gfx_mode graphics modes and the drawing switch
+module 3fb1 gfx_state ? graphics state (used by 30 parts)
+module 3fe0 gfx_save ? saving screen areas
+module 4025 gfx_4025 ? low level helpers
+module 4029 dialogs the dialog and menu system ("Bad arg to MenuSlider")
+module 45f7 mouse the mouse (INT 33h)
+module 467b gfx_467b ? low level helper (27 callers)
+module 4681 speaker low level: nosound and the speaker
+module 4699 text drawing text ("Buffer passed to dotext too long!")
+module 476a kbd_low ? low level keyboard
+module 476f joy_low ? low level joystick read
+module 4770 fg_line graphics library: lines
+module 48bd fg_image graphics library: saving areas
+module 491a fg_mode ? graphics library: modes
+module 4925 fg_pixel graphics library: reading pixels
+module 4944 fg_low1 ? graphics library: low level
+module 4948 fg_low2 ? graphics library: low level
+module 494d fg_joy ? graphics library: joystick check
+module 4957 fg_misc ? graphics library
+module 49e8 fg_point graphics library: points
+module 4a0b fg_put graphics library: putting areas back
+module 4a7d fg_rect graphics library: boxes
+module 4acb fg_4acb ? graphics library
+module 4adc fg_vga graphics library: VGA and the colour table
+module 4b31 fg_svga graphics library: SVGA banks (VESA)
+module 4c80 fg_4c80 ? graphics library
+module 4cb0 fpu_emu ? floating point start-up (INT 3)
+module 4f83 overlay ? runtime helpers with malloc and free
+
+0110:0000 startup
+0110:015a dos_terminate
+0110:0178 restore_vectors
+0110:01bb set_vectors
+0110:02ed save_vectors
+0110:04a1 reset_vectors
+0110:1665 dos_chmod
+0110:16aa getvect
+0110:16bd setvect
+0110:17bd getdate
+0110:17d4 gettime
+0110:17eb dos_getvect
+0110:17fe dos_setvect
+0110:19d5 ioctl
+0110:1abc lseek
+0110:1fce dos_read
+0110:2212 unlink
+0110:3236 free
+0110:3340 malloc
+0110:334a farmalloc
+0110:34a7 realloc
+0110:3757 isatty
+0110:3b29 dos_exit
+0110:3fd3 dos_access
+0110:4020 dos_close
+0110:4053 dos_eof
+0110:42fb findfirst
+0110:4332 findnext
+0110:4dea dos_creat
+0110:4e09 dos_write_raw
+0110:4fb5 dos_open
+0110:55cf rename
+0110:5f94 dos_write
+0110:9af6 delay
+0110:9c93 kbhit
+0110:a209 dos_setblock
+0110:a281 sound
+0110:a2ce stack_overflow
+1254:02c7 load_talk_files
+13b5:141a config_write
+157a:049d write_with_backup
+17c3:004b identify_item
+1b5a:01c4 measure_mips
+1e1b:005f firewall_report
+1e1b:00da firewall_exception
+1e1b:0108 firewall_exception_at
+1e1b:03c2 debug_options
+22f6:012e keyboard_isr
+24b1:054a press_any_key
+25f0:0252 market_load
+29c5:0000 tank_plays
+2d54:0676 find_mtn_file
+32a1:0455 activate_shield
+35fd:01af submenu_add
+35fd:1870 title_screen
+3c69:0000 timer_isr
+3eab:0006 pal_read
+3eab:003b pal_rotate
+3eab:00db pal_write
+3f70:000d debug_open
+3f8e:00c7 draw_hline
+3f8e:00f2 draw_vline
+3f8e:011d draw_box
+3f8e:0217 draw_point
+3f8e:0001 init_graphics
+4029:36db dialog_layout
+4029:3dfa menu_slider
+4681:0168 nosound
+4699:0684 dotext
+4770:0d7e line_x
+4770:0f38 line_vesa
+48bd:02cb getimage_x
+48bd:033d getimage_vesa
+4925:0145 getpixel_x
+4925:0182 getpixel_vesa
+49e8:0177 point_x
+49e8:01b6 point_vesa
+4a0b:043b putimage_x
+4a0b:04b6 putimage_vesa
+4a7d:022c rect_x
+4a7d:029a rect_vesa
+4adc:0533 dac_load

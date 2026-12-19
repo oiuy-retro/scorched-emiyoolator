@@ -130,11 +130,12 @@ build/tools/recomp: tools/recomp.c src/decode.c src/insn.h src/cpu.h src/hal_lis
 	$(BUILD_CC) $(CFLAGS_COMMON) -o $@ tools/recomp.c src/decode.c
 
 # regenerate when the exe, the entry list or the recompiler changed
-build/gen/index.c: $(EXE) $(wildcard tools/entries.txt) tools/recomp.c src/decode.c src/insn.h src/hal_list.h
+# (tools/names.txt names the functions and parts of the game: names only)
+build/gen/index.c: $(EXE) $(wildcard tools/entries.txt) tools/names.txt tools/recomp.c src/decode.c src/insn.h src/hal_list.h
 	$(MAKE) build/tools/recomp
 	@mkdir -p build/gen
 	rm -f build/gen/seg_*.c build/gen/index.c
-	build/tools/recomp $(EXE) build/gen $(wildcard tools/entries.txt)
+	build/tools/recomp $(EXE) build/gen $(wildcard tools/entries.txt) --names tools/names.txt
 
 gen: build/gen/index.c
 
