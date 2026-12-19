@@ -17,6 +17,7 @@
 #include "insn.h"
 #include "ops.h"
 #include "hal.h"
+#include "rewrite.h"
 
 typedef void (*CompiledFn)(void);
 

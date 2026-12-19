@@ -25,6 +25,11 @@
  *     --frame-log-all F the same for every frame, settled or not
  *     --sound-log FILE  write every change of the speaker's tone, with its time
  *     --state-log FILE  write a record of the game's data each second of game time
+ *     --no-rewrite     the translated code for every function, also those rewritten
+ *                      as plain C (src/rewrite.c; SCORCH_REWRITE=0 does the same)
+ *     --rewrite-check N  test runs: every Nth call of a rewritten function runs the
+ *                      original too, from the same state, and logs any difference
+ *                      (SCORCH_REWRITE_CHECK=N does the same)
  *     --poll-clock     test runs: time moves only when the game looks at it, so
  *                      runs do not depend on how many instructions code takes
  *     --trace          log every interpreted instruction
@@ -53,6 +58,7 @@
 #include "settings.h"
 #include "embedded.h"
 #include "nheap.h"
+#include "rewrite.h"
 
 #include <signal.h>
 #include <stdlib.h>
@@ -365,6 +371,7 @@ void machine_exit(int code)
 	hal_stats();
 	nheap_stats();
 	poll_stats();
+	rw_stats();
 	LOG("exit %d after %llu instructions (%lld interpreted), %.1f s emulated, %llu frames, at %04x:%04x",
 	    code, (unsigned long long)cpu.icount, machine_interp_count(), time_us() / 1e6,
 	    (unsigned long long)frames, sCS, cpu.ip);
@@ -519,6 +526,7 @@ int main(int argc, char **argv)
 {
 	const char *dir = ".", *exe = NULL, *script = NULL;
 	int i, dir_set = 0, mips_set = 0, pace_set = 0, native_opt = -1, native_heap = 1, poll_clock = 0;
+	int rewrite = 1, rewrite_check = 0;
 	const char *settings_file = NULL, *display_opts[32][2];
 	int n_display_opts = 0, unpacked = 0;
 	static char auto_dir[1024];
@@ -544,6 +552,10 @@ int main(int argc, char **argv)
 				mcfg.realtime = 0;
 		} else if (!strcmp(a, "--virtual")) {
 			mcfg.realtime = 0;
+		} else if (!strcmp(a, "--no-rewrite")) {
+			rewrite = 0;
+		} else if (!strcmp(a, "--rewrite-check") && i + 1 < argc) {
+			rewrite_check = atoi(argv[++i]);
 		} else if (!strcmp(a, "--poll-clock")) {
 			poll_clock = 1;
 		} else if (!strcmp(a, "--mips") && v) {
@@ -722,6 +734,16 @@ int main(int argc, char **argv)
 	if (getenv("SCORCH_NATIVE_HEAP"))
 		native_heap = atoi(getenv("SCORCH_NATIVE_HEAP")) != 0;
 	nheap_enable(hal_on && native_heap);
+	/* the game's functions rewritten as plain C: on in desktop builds (they
+	 * do exactly what the original does), off on the Miyoo */
+#ifndef NATIVE_HEAP
+	rewrite = 0;
+#endif
+	if (getenv("SCORCH_REWRITE"))
+		rewrite = atoi(getenv("SCORCH_REWRITE")) != 0;
+	if (getenv("SCORCH_REWRITE_CHECK"))
+		rewrite_check = atoi(getenv("SCORCH_REWRITE_CHECK"));
+	rw_init(rewrite, rewrite_check);
 	if (poll_clock) {
 		if (mcfg.realtime)
 			fprintf(stderr, "--poll-clock needs --headless or --virtual; ignored\n");
