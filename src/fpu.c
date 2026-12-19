@@ -655,3 +655,104 @@ void fpu_load_i16(uint32_t a)
 {
 	push((int16_t)rd16(a));
 }
+
+/* ---- x87.h: the FPU for plain C ------------------------------------------------- */
+
+void x87_fld(double v)
+{
+	push(v);
+}
+
+double x87_st(int i)
+{
+	return *st(i);
+}
+
+void x87_fld_m32(uint32_t a)
+{
+	push(rd_f32(a));
+}
+
+void x87_fld_m64(uint32_t a)
+{
+	push(rd_f64(a));
+}
+
+void x87_fild_m16(uint32_t a)
+{
+	push((int16_t)rd16(a));
+}
+
+void x87_fild_m32(uint32_t a)
+{
+	push((int32_t)rd32(a));
+}
+
+void x87_fst_m32(uint32_t a, int and_pop)
+{
+	wr_f32(a, *st(0));
+	if (and_pop)
+		pop();
+}
+
+void x87_fst_m64(uint32_t a, int and_pop)
+{
+	wr_f64(a, *st(0));
+	if (and_pop)
+		pop();
+}
+
+void x87_fist_m16(uint32_t a, int and_pop)
+{
+	store_int(a, *st(0), 2);
+	if (and_pop)
+		pop();
+}
+
+void x87_fist_m32(uint32_t a, int and_pop)
+{
+	store_int(a, *st(0), 4);
+	if (and_pop)
+		pop();
+}
+
+void x87_op_m32(int op, uint32_t a)
+{
+	arith_mem(op, rd_f32(a));
+}
+
+void x87_op_m64(int op, uint32_t a)
+{
+	arith_mem(op, rd_f64(a));
+}
+
+void x87_op_i16(int op, uint32_t a)
+{
+	arith_mem(op, (int16_t)rd16(a));
+}
+
+void x87_op_i32(int op, uint32_t a)
+{
+	arith_mem(op, (int32_t)rd32(a));
+}
+
+void x87_fstsw_m(uint32_t a)
+{
+	wr16(a, fpu_status());
+}
+
+void x87_fldcw_m(uint32_t a)
+{
+	fpu.cw = rd16(a);
+}
+
+void x87_fstcw_m(uint32_t a)
+{
+	wr16(a, fpu.cw);
+}
+
+/* a register form: esc 0..7 (D8..DF), modrm 0xC0..0xFF (0: done) */
+int x87_reg(int esc, int modrm)
+{
+	return reg_form(esc, (modrm >> 3) & 7, modrm & 7);
+}

@@ -340,10 +340,13 @@ static const uint8_t rw_calls_out[RW_COUNT] = {
 	[RW_mtn_land] = 1, [RW_mtn_set_name] = 1, [RW_mtn_pick] = 1, [RW_mtn_destroy] = 1,
 	[RW_find_mtn_file] = 1, [RW_mtn_count] = 1,
 	[RW_set_colour] = 1, [RW_sky_palette_show] = 1, [RW_sky_point] = 1, [RW_sky_extras] = 1,
-	[RW_sky_free] = 1,
+	[RW_sky_free] = 1, [RW_shots_step] = 1, [RW_shot_pixel] = 1, [RW_shot_plot] = 1,
+	[RW_path_follow] = 1, [RW_explode_flash] = 1, [RW_explode_dot] = 1,
+	[RW_explode_dots4] = 1, [RW_explode_undot] = 1, [RW_explode_rays] = 1,
 };
 static int rw_inside, check_every;
 static FILE *trace_f;
+static uint64_t trace_run = 0xcbf29ce484222325ull, trace_n[RW_COUNT];
 static int rw_rewrite = 1, rw_skip;
 
 static int sig_ok(uint16_t cs, uint16_t ip, const char *sig)
@@ -393,8 +396,10 @@ void rw_stats(void)
 			    "(%llu of them over all memory), %llu different",
 			    rw_tab[i].name, (unsigned long long)rw_calls[i], (unsigned long long)rw_back[i],
 			    (unsigned long long)rw_checked[i], (unsigned long long)rw_full[i], (unsigned long long)rw_bad[i]);
-	if (trace_f)
+	if (trace_f) {
+		fprintf(trace_f, "end run %016llx\n", (unsigned long long)trace_run);
 		fclose(trace_f);
+	}
 	trace_f = NULL;
 }
 
@@ -639,7 +644,10 @@ static int rw_check(int id, int full)
  * function starts and returns, and the same run with --no-rewrite (where the
  * hooks still write the trace but run the original) has to give the same
  * file, line for line. With --no-rewrite the original runs through rw_skip:
- * its translated code starts with the hook, which then lets it run.
+ * its translated code starts with the hook, which then lets it run. A shot's
+ * flight calls its functions millions of times, so not every line is written:
+ * the running checksum on each line covers all of them before it, and the
+ * file's last line all of them.
  */
 
 static uint64_t hash_bytes(uint64_t h, uint32_t a, uint32_t n)
@@ -661,14 +669,52 @@ static uint64_t hash_seg(uint64_t h, uint16_t seg, uint16_t off, uint32_t n)
 	return h;
 }
 
+/* every start and return goes into one running checksum (run); the first
+ * TRACE_ALL of each function's starts and returns, and then every
+ * TRACE_EVERY-th, are also written out whole */
+#define TRACE_ALL 4000
+#define TRACE_EVERY 4096
+
+static uint64_t hash_mix(uint64_t h, uint64_t v)
+{
+	int i;
+	for (i = 0; i < 8; i++, v >>= 8)
+		h = (h ^ (v & 0xff)) * 0x100000001b3ull;
+	return h;
+}
+
 static void trace(int id, char what)
 {
-	uint64_t ns, looks, h = 0xcbf29ce484222325ull;
+	uint64_t ns, looks, h = 0xcbf29ce484222325ull, f = 0xcbf29ce484222325ull, n;
+	size_t fn, i;
+	const uint8_t *fs;
+	uint16_t fl = 0;
+	int all;
 	if (!trace_f)
 		return;
 	poll_state(&ns, &looks, 0);
-	/* the stack around the call, and on return the game's data segment */
+	/* the stack around the call and the FPU's registers */
 	h = hash_seg(h, sSS, (uint16_t)(rSP - 64), 80);
+	fs = fpu_state(&fn);
+	for (i = 0; i < fn; i++)
+		f = (f ^ fs[i]) * 0x100000001b3ull;
+	if (what == 'X')
+		fl = flags_get() & 0x8d5;
+	trace_run = hash_mix(trace_run, ((uint64_t)id << 8) | (uint8_t)what);
+	trace_run = hash_mix(trace_run, cpu.icount);
+	trace_run = hash_mix(trace_run, ((uint64_t)sCS << 48) | ((uint64_t)cpu.ip << 32) | ((uint64_t)rAX << 16) | rBX);
+	trace_run = hash_mix(trace_run, ((uint64_t)rCX << 48) | ((uint64_t)rDX << 32) | ((uint64_t)rSI << 16) | rDI);
+	trace_run = hash_mix(trace_run, ((uint64_t)rBP << 48) | ((uint64_t)rSP << 32) | ((uint64_t)sDS << 16) | sES);
+	trace_run = hash_mix(trace_run, ((uint64_t)sSS << 48) | fl);
+	trace_run = hash_mix(trace_run, h);
+	trace_run = hash_mix(trace_run, f);
+	if (what == 'X')
+		trace_run = hash_mix(trace_run, looks);
+	n = ++trace_n[id];
+	all = n <= TRACE_ALL || n % TRACE_EVERY == 0;
+	if (!all)
+		return;
+	/* on a written return, also the game's data segment */
 	if (what == 'X')
 		h = hash_seg(h, sDS, 0, 0x10000);
 	fprintf(trace_f, "%s %c %llu cs:ip %04x:%04x ax %04x bx %04x cx %04x dx %04x si %04x di %04x bp %04x sp %04x "
@@ -676,8 +722,9 @@ static void trace(int id, char what)
 	        rw_tab[id].name, what, (unsigned long long)cpu.icount, sCS, cpu.ip, rAX, rBX, rCX, rDX, rSI, rDI, rBP,
 	        rSP, sDS, sES, sSS);
 	if (what == 'X')
-		fprintf(trace_f, " flags %03x looks %llu", flags_get() & 0x8d5, (unsigned long long)looks);
-	fprintf(trace_f, " mem %016llx\n", (unsigned long long)h);
+		fprintf(trace_f, " flags %03x looks %llu", fl, (unsigned long long)looks);
+	fprintf(trace_f, " fpu %016llx mem %016llx run %016llx\n", (unsigned long long)f, (unsigned long long)h,
+	        (unsigned long long)trace_run);
 }
 
 /* run the original's translated code from its hook */

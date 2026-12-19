@@ -75,6 +75,14 @@ static inline int came_back(uint16_t cs, uint16_t ip)
 		CALLF(ts_, to_, ret);                                               \
 	} while (0)
 
+/* call far dword es:[bx + o] (a function pointer in a record) */
+#define CALLF_ESBX(o, ret)                                                          \
+	do {                                                                        \
+		uint32_t a_ = LIN(sES, (uint16_t)(rBX + (o)));                      \
+		uint16_t to_ = rd16(a_), ts_ = rd16(a_ + 2);                        \
+		CALLF(ts_, to_, ret);                                               \
+	} while (0)
+
 /* the backward jump of a loop to ip: a waiting interrupt comes in here */
 #define LOOP(ip)                                                                    \
 	do {                                                                        \
@@ -139,6 +147,14 @@ static inline void les_bx(uint16_t o)
 static inline void les_bx_es(uint16_t o)
 {
 	uint32_t a = LIN(sES, (uint16_t)(rBX + o));
+	rBX = rd16(a);
+	sES = rd16(a + 2);
+}
+
+/* les bx, dword ds:[o] */
+static inline void les_bx_ds(uint16_t o)
+{
+	uint32_t a = DSA(o);
 	rBX = rd16(a);
 	sES = rd16(a + 2);
 }
