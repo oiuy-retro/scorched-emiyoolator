@@ -59,3 +59,14 @@ RW(sky_point, 0x33d2, 0x1519, "c8 1a 00 00 56 57 8b 7e 06 8b 76 08 39 26 9a 51 7
 RW(sky_extras, 0x33d2, 0x1789, "55 8b ec 39 26 9a 51 77 05 9a ce a2 10 01 83 7e 06 02 75 02 eb 4a a1 10")
 RW(sky_free, 0x33d2, 0x17eb, "55 8b ec 56 39 26 9a 51 77 05 9a ce a2 10 01 a1 46 62 0b 06 48 62 74 41")
 RW(screen_save_drawing, 0x33d2, 0x187f, "55 8b ec 39 26 9a 51 77 05 9a ce a2 10 01 8b 16 fe 22 a1 fc 22 89 16 1e")
+/* the shots in flight (1b5a, rw_shot.c) */
+RW(shots_step, 0x1b5a, 0x0b1f, "c8 1c 00 00 56 57 39 26 9a 51 77 05 9a ce a2 10 01 83 3e 78 1c 00 75 03")
+RW(shot_pixel, 0x1b5a, 0x1349, "c8 08 00 00 56 57 8b 76 06 8b 7e 08 39 26 9a 51 77 05 9a ce a2 10 01 3b")
+RW(shot_plot, 0x1b5a, 0x1f5a, "c8 06 00 00 56 57 8b 76 06 39 26 9a 51 77 05 9a ce a2 10 01 8b 1e da e4")
+/* the line walker and the explosions (182b, rw_explode.c) */
+RW(path_follow, 0x182b, 0x0733, "c8 16 00 00 56 57 39 26 9a 51 77 05 9a ce a2 10 01 8b 46 06 89 46 fe 8b")
+RW(explode_flash, 0x182b, 0x03b5, "c8 02 00 00 56 57 39 26 9a 51 77 05 9a ce a2 10 01 be e8 03 33 ff eb 43")
+RW(explode_dot, 0x182b, 0x0427, "55 8b ec 56 57 8b 76 06 8b 7e 08 39 26 9a 51 77 05 9a ce a2 10 01 3b 3e")
+RW(explode_dots4, 0x182b, 0x04a3, "55 8b ec 56 57 8b 76 06 8b 7e 08 39 26 9a 51 77 05 9a ce a2 10 01 a1 36")
+RW(explode_undot, 0x182b, 0x050e, "55 8b ec 56 57 8b 76 06 8b 7e 08 39 26 9a 51 77 05 9a ce a2 10 01 57 56")
+RW(explode_rays, 0x182b, 0x0543, "c8 1a 00 00 56 57 8b 7e 06 39 26 9a 51 77 05 9a ce a2 10 01 c7 46 fe 00")

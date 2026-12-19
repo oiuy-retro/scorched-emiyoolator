@@ -208,6 +208,28 @@ calls a match) stays translated: it is mostly x87 floating-point code for the su
 colours, which waits for a way to write such code in plain C (module 5's flight paths
 need the same).
 
+*Module 5 started in stage 8*: floating point and the shots and explosions. The port's
+x87 keeps each register as a C `double` (`src/fpu.c`), so the replays are defined by
+that, not by a real x87's 80-bit numbers; `src/x87.h` gives plain C the same operations
+(load, store, the arithmetic with memory or registers, compare, the status word) through
+the very code the translated instructions use, so a rewrite's floating point gives the
+same bits. The rewrite trace now also records a checksum of the FPU's state at each start
+and return, and, so that functions called millions of times can be traced, it keeps a
+running checksum of every start and return (written at the end, `end run`) and writes
+full lines only for the first 4000 of each function and every 4096th after that (each
+with the data segment's checksum on return). A deliberate change in the last bits of
+the wind's effect on one shot showed in the trace at once. Rewritten: the shots
+in flight (1b5a, `src/rw_shot.c`, 3 functions: one step of every shot, with speed limit,
+friction, gravity, wind, the field's edges and bounces; what each pixel of the path hits;
+the shot's dot) and the line walker and explosions (182b, `src/rw_explode.c`, 6
+functions: the Bresenham walker that both use, the tank's flash, the burst of rays with
+its dots, the disc cleared back to sky). In `tests/ai4_arms.txt` that is about 11.5
+million calls each of the shot step, the pixel test and the walker. Still translated in
+these two parts: the dispatcher for a tank's death (182b:0005, eleven calls a match, a
+jump table over twelve kinds of death), 182b:081b (two calls) and the round's sky
+(33d2:00ff `sky_new`, five calls a match: it has hooks of the native drawing in the
+middle, a jump table and a call to itself), left for a later stage.
+
 ### 9. The C runtime and files
 
 The game's copy of the Borland C runtime (`printf`, strings, file access) gives way to the

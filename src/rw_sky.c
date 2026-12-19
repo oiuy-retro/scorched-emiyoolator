@@ -21,14 +21,6 @@
 
 #define SEG 0x33d2
 
-/* les bx, dword ds:[o] */
-static inline void les_bx_ds(uint16_t o)
-{
-	uint32_t a = DSA(o);
-	rBX = rd16(a);
-	sES = rd16(a + 2);
-}
-
 /* the bit of pixel ([bp-2], row) in the table of changed pixels: set
  * (row in rSI or rDI; [bp-4..-12] the original's locals) */
 static void sky_mark_bit(uint16_t row)
