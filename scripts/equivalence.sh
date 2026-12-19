@@ -10,6 +10,13 @@
 # interpreter too, and so does the same session at 3840x2160 with the
 # pieces twice as big (--scale-style pieces --picture-scale 2), and a
 # session that reaches the shop that way (tests/shop_big.txt).
+# On the poll clock (--poll-clock: time moves only when the game looks at it,
+# so the result does not depend on how many instructions any code takes), a
+# match of four computer players (tests/ai4.txt) must give the same trace in
+# the recompiled build and the interpreter, and the same picture in every one
+# of its 18,000 frames with the native heap and without it.
+# The interpreter runs also list the game functions they reach: the summary
+# (scripts/coverage.sh) is in build/eq/coverage.txt.
 # Usage: scripts/equivalence.sh [arm]   (arm: also run the Miyoo build under
 # QEMU via docker --platform linux/arm/v7 and compare it with the PC)
 set -u
@@ -18,8 +25,8 @@ cd "$ROOT" || exit 1
 OUT=build/eq
 mkdir -p "$OUT" build/shots
 
-ms() { case $1 in cover) echo 90000;; mouse) echo 7000;; big) echo 60000;; shop_big) echo 120000;; walkfire) echo 18500;; mod2) echo 21600;; rounds) echo 240000;; weapons) echo 150000;; esac; }
-pad() { case $1 in cover) echo "";; *) echo "--pad";; esac; }
+ms() { case $1 in ai4) echo 300000;; cover) echo 90000;; mouse) echo 7000;; big) echo 60000;; shop_big) echo 120000;; walkfire) echo 18500;; mod2) echo 21600;; rounds) echo 240000;; weapons) echo 150000;; esac; }
+pad() { case $1 in cover|ai4) echo "";; *) echo "--pad";; esac; }
 fresh() { # a clean game directory with the port's first-start settings
 	rm -rf "$1"; mkdir -p "$1"
 	cp Original_EXE/* "$1"/
@@ -34,10 +41,10 @@ run() { # binary test name extra-args [graphics mode]
 make host interp >/dev/null || exit 1
 for t in cover mouse walkfire mod2 rounds weapons; do
 	run scorch $t c_$t "" &
-	run scorch-interp $t i_$t "" &
+	run scorch-interp $t i_$t "--entries-out $OUT/i_$t.ent" &
 	run scorch $t f30_$t "--fps 30" &
 	run scorch $t n_$t "--native" &
-	run scorch-interp $t ni_$t "--native" &
+	run scorch-interp $t ni_$t "--native --entries-out $OUT/ni_$t.ent" &
 	run scorch $t nd_$t "--native --no-native-heap" &
 	run scorch-interp $t nid_$t "--native --no-native-heap" &
 done
@@ -47,6 +54,9 @@ run scorch big n_pieces "--native --scale-style pieces --picture-scale 2" 3840x2
 run scorch-interp big ni_pieces "--native --scale-style pieces --picture-scale 2" 3840x2160 &
 run scorch shop_big n_shop "--native --scale-style pieces --picture-scale 2" 3840x2160 &
 run scorch-interp shop_big ni_shop "--native --scale-style pieces --picture-scale 2" 3840x2160 &
+run scorch ai4 p_ai4 "--native --poll-clock --frame-log-all $OUT/p_ai4.frames" 640x480 &
+run scorch-interp ai4 pi_ai4 "--native --poll-clock --entries-out $OUT/pi_ai4.ent" 640x480 &
+run scorch ai4 pd_ai4 "--native --no-native-heap --poll-clock --frame-log-all $OUT/pd_ai4.frames" 640x480 &
 wait
 fail=0
 for t in cover mouse walkfire mod2 rounds weapons; do
@@ -81,6 +91,21 @@ else
 fi
 echo "shop_big (3840x2160, 2x): native vs interpreter native: $r ($(wc -l < "$OUT/ni_shop.txt") events)"
 grep -h "^exit" "$OUT/n_shop.log"
+if cmp -s "$OUT/p_ai4.txt" "$OUT/pi_ai4.txt" && grep -q "poll clock: .* 0 waits without one" "$OUT/p_ai4.log"; then
+	r=identical
+else
+	r=DIFFERENT; fail=1
+fi
+echo "ai4 (poll clock): native vs interpreter native: $r ($(wc -l < "$OUT/pi_ai4.txt") events)"
+if cmp -s "$OUT/p_ai4.frames" "$OUT/pd_ai4.frames" && [ "$(wc -l < "$OUT/p_ai4.frames")" -gt 17000 ]; then
+	r=identical
+else
+	r=DIFFERENT; fail=1
+fi
+echo "ai4 (poll clock): every frame, native heap vs DOS heap: $r ($(wc -l < "$OUT/p_ai4.frames") frames)"
+grep -h "^exit" "$OUT/p_ai4.log" "$OUT/pd_ai4.log"
+sh scripts/coverage.sh "$OUT"/*.ent > "$OUT/coverage.txt"
+head -3 "$OUT/coverage.txt"
 
 if [ "${1:-}" = arm ]; then
 	[ -x build/miyoo/scorch ] || scripts/build-miyoo.sh >/dev/null

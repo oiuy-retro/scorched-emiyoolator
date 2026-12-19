@@ -82,6 +82,8 @@ void machine_event(void);
 
 /* ---- time ------------------------------------------------------------------------- */
 
+void poll_clock_start(void); /* --poll-clock: time moves only when the game looks at it */
+void poll_stats(void);
 uint64_t time_us(void);      /* emulated microseconds since start */
 uint64_t time_ns(void);
 void time_sleep_until_us(uint64_t t); /* real-time mode: wait; virtual: advance */

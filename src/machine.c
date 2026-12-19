@@ -62,8 +62,97 @@ static uint64_t host_ns(void)
  * runs identical on every machine) */
 static uint64_t v_ipus = 25;
 
+/*
+ * The poll clock (--poll-clock, test runs only). The ordinary test clock is
+ * the instruction count, so code that does the same work in fewer or more
+ * instructions changes when the game sees a timer tick or a key (a held key
+ * raised a number 3 steps further in one test). A rewritten function has no
+ * instruction count at all. With the poll clock, time moves only when the
+ * game looks at it: when it reads its own tick counter or keyboard state
+ * (what its interrupt handlers write, found by watching them; poll_watch),
+ * the BIOS keyboard buffer or tick count, or the retrace and timer ports,
+ * outside the handlers themselves. Each look moves time on by POLL_STEP_NS,
+ * and what fell due (timer ticks, keys from the script, frames) comes in at
+ * the next checkpoint. A delay or a HLT moves it to its end. Code that does
+ * the same looks in the same order then sees exactly the same times.
+ *
+ * A wait that looks at nothing on that list would stand still, so if the
+ * game makes no look for POLL_IDLE_CHECKS * POLL_WD_INSNS instructions, time
+ * moves on anyway and the log names the place, to add what it reads.
+ */
+int poll_on;
+uint16_t isr_sp;
+uint8_t poll_watch[POLL_WATCH_END];
+static uint64_t poll_ns, poll_looks, poll_wd_looks, poll_wd_at;
+static int poll_idle;
+static uint64_t poll_unobserved;
+#define POLL_STEP_NS 10000ull      /* each look: 10 us, under a tenth of the game's 274 us tick */
+#define POLL_WD_INSNS 4000000ull
+#define POLL_IDLE_CHECKS 25 /* 100 million: well past any real computing the game does */
+
+static void poll_mark(uint32_t a, uint32_t n)
+{
+	while (n--)
+		if (a < POLL_WATCH_END)
+			poll_watch[a++] = 1;
+}
+
+void poll_clock_start(void)
+{
+	uint32_t dg = LIN(LOAD_SEG + 0x4F38, 0); /* the game's data segment */
+	poll_on = 1;
+	poll_ns = 0;
+	poll_wd_at = POLL_WD_INSNS;
+	poll_mark(0x417, 2);         /* BIOS: shift state */
+	poll_mark(0x41A, 0x24);      /* BIOS: keyboard buffer, head and tail */
+	poll_mark(0x46C, 5);         /* BIOS: tick count */
+	poll_mark(dg + 0xEE78, 2);   /* the game's timer tick count (its INT 8 handler) */
+	poll_mark(dg + 0x5034, 2);   /* the game's keyboard handler (INT 9): its state, */
+	poll_mark(dg + 0xD0B2, 2);   /* its key buffer */
+	poll_mark(dg + 0xD0B8, 2);
+	poll_mark(dg + 0xD2BE, 0x42); /* and its tables of keys held */
+	poll_mark(dg + 0xD3BE, 0x42);
+	LOG("poll clock: time moves %llu us at each look at it", POLL_STEP_NS / 1000);
+}
+
+void poll_observe(uint32_t a)
+{
+	if (!poll_on || isr_sp)
+		return; /* off, or the interrupt handlers' own reads */
+	poll_ns += POLL_STEP_NS;
+	poll_looks++;
+	cpu.deadline = cpu.icount; /* what fell due comes in at the next checkpoint */
+}
+
+static void poll_watchdog(void)
+{
+	if (cpu.icount < poll_wd_at)
+		return;
+	if (poll_looks == poll_wd_looks) {
+		if (++poll_idle >= POLL_IDLE_CHECKS) {
+			poll_ns += POLL_STEP_NS;
+			if (poll_unobserved++ < 10)
+				LOG("poll clock: no look at the time for %llu instructions, at %04x:%04x",
+				    (unsigned long long)(POLL_IDLE_CHECKS * POLL_WD_INSNS), sCS, cpu.ip);
+		}
+	} else {
+		poll_idle = 0;
+	}
+	poll_wd_looks = poll_looks;
+	poll_wd_at = cpu.icount + POLL_WD_INSNS;
+}
+
+void poll_stats(void)
+{
+	if (poll_on)
+		LOG("poll clock: %llu looks at the time, %llu waits without one", (unsigned long long)poll_looks,
+		    (unsigned long long)poll_unobserved);
+}
+
 uint64_t time_ns(void)
 {
+	if (poll_on)
+		return poll_ns;
 	if (mcfg.realtime && !time_paced)
 		return host_ns() - host_t0;
 	return cpu.icount * 1000 / v_ipus + time_offset_ns;
@@ -140,6 +229,9 @@ void time_sleep_until_us(uint64_t t)
 			sleeps++;
 			pit_update_slept(after);
 		}
+	} else if (poll_on) {
+		if (t * 1000 > poll_ns)
+			poll_ns = t * 1000;
 	} else {
 		uint64_t now = time_us();
 		if (t > now)
@@ -284,6 +376,9 @@ void port_register(uint16_t first, uint16_t last, PortIn in, PortOut out)
 static uint8_t port_in8(uint16_t port)
 {
 	HWMAP('I', port);
+	/* the retrace and the timer: looks at the time (poll clock) */
+	if (unlikely(poll_on) && (port == 0x3DA || port == 0x3BA || (port >= 0x40 && port <= 0x42) || port == 0x61))
+		poll_observe(0);
 	if (port < PORTS && port_in_tab[port])
 		return port_in_tab[port](port);
 	if (mcfg.log_io)
@@ -364,6 +459,9 @@ static void schedule(uint64_t now)
 		if (insns > RT_QUANTUM)
 			insns = RT_QUANTUM;
 		cpu.deadline = cpu.icount + (uint64_t)insns;
+	} else if (poll_on) {
+		/* nothing falls due until the game looks at the time again */
+		cpu.deadline = t <= now ? cpu.icount + 1 : poll_wd_at;
 	} else {
 		uint64_t d = icount_at(t);
 		cpu.deadline = d > cpu.icount ? d : cpu.icount + 1;
@@ -391,8 +489,11 @@ static void deliver_irq(void)
 		if (mouse_waiting()) {
 			if (event_trace)
 				trace_event();
-			if (mouse_deliver())
+			if (mouse_deliver()) {
 				cpu.halted = 0;
+				if (!isr_sp)
+					isr_sp = (uint16_t)(rSP + 4); /* the far call frame below the IRET one */
+			}
 		}
 		return;
 	}
@@ -400,6 +501,8 @@ static void deliver_irq(void)
 		trace_event();
 	cpu.halted = 0;
 	cpu_interrupt(vec, cpu.ip);
+	if (!isr_sp)
+		isr_sp = rSP;
 }
 
 static void check_exit(uint64_t now)
@@ -469,6 +572,8 @@ void machine_event(void)
 {
 	uint64_t now;
 
+	if (poll_on)
+		poll_watchdog();
 	pace_cpu();
 	now = time_us();
 	pit_update(now);

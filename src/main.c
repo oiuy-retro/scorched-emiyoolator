@@ -22,6 +22,9 @@
  *     --no-native-heap the game's malloc/new in its own 640 KB, as on DOS, instead
  *                      of host memory (with the native routines; desktop builds)
  *     --frame-log FILE write a checksum of every new picture (comparing runs)
+ *     --frame-log-all F the same for every frame, settled or not
+ *     --poll-clock     test runs: time moves only when the game looks at it, so
+ *                      runs do not depend on how many instructions code takes
  *     --trace          log every interpreted instruction
  *     --log FILE       log file (default stderr)
  *     --entries-out F  write the entry points the interpreter ran to F
@@ -215,17 +218,19 @@ static void render_stop(void)
 
 /* --frame-log: a checksum of each picture that stays on screen for a few
  * frames, once per change, so runs that differ only in timing compare */
-static FILE *frame_log;
+static FILE *frame_log, *frame_all; /* --frame-log, --frame-log-all */
 static Picture frame_pic;
 static uint32_t frame_last, frame_logged;
 static int frame_same;
 
-static void frame_log_open(const char *path)
+static FILE *frame_log_open(const char *path)
 {
-	frame_log = fopen(path, "w");
-	if (!frame_log)
+	FILE *f = fopen(path, "w");
+	if (!f)
 		fprintf(stderr, "cannot write %s\n", path);
-	frame_pic.pic = calloc(1, PIC_MAX);
+	if (!frame_pic.pic)
+		frame_pic.pic = calloc(1, PIC_MAX);
+	return f;
 }
 
 static void frame_log_picture(void)
@@ -241,6 +246,11 @@ static void frame_log_picture(void)
 	for (i = 0; i < 256; i++)
 		h = (h ^ frame_pic.pal[i]) * 16777619u;
 	h = (h ^ (uint32_t)frame_pic.sw ^ (uint32_t)frame_pic.sh << 16) * 16777619u;
+	if (frame_all) /* every frame, with its time */
+		fprintf(frame_all, "%dx%d %08x at %llu us\n", frame_pic.sw, frame_pic.sh, h,
+		        (unsigned long long)time_us());
+	if (!frame_log)
+		return;
 	if (h != frame_last) {
 		frame_last = h;
 		frame_same = 0;
@@ -264,7 +274,7 @@ void frontend_frame(void)
 	uidirty = ui_needs_redraw();
 
 	frames++;
-	if (frame_log)
+	if (frame_log || frame_all)
 		frame_log_picture();
 	if (!changed && !uidirty && !resized)
 		return;
@@ -300,6 +310,7 @@ void machine_exit(int code)
 	hwmap_write();
 	hal_stats();
 	nheap_stats();
+	poll_stats();
 	LOG("exit %d after %llu instructions (%lld interpreted), %.1f s emulated, %llu frames, at %04x:%04x",
 	    code, (unsigned long long)cpu.icount, machine_interp_count(), time_us() / 1e6,
 	    (unsigned long long)frames, sCS, cpu.ip);
@@ -453,7 +464,7 @@ static void settings_setup(const char *file, const char *dir, int in_dir)
 int main(int argc, char **argv)
 {
 	const char *dir = ".", *exe = NULL, *script = NULL;
-	int i, dir_set = 0, mips_set = 0, pace_set = 0, native_opt = -1, native_heap = 1;
+	int i, dir_set = 0, mips_set = 0, pace_set = 0, native_opt = -1, native_heap = 1, poll_clock = 0;
 	const char *settings_file = NULL, *display_opts[32][2];
 	int n_display_opts = 0, unpacked = 0;
 	static char auto_dir[1024];
@@ -479,6 +490,8 @@ int main(int argc, char **argv)
 				mcfg.realtime = 0;
 		} else if (!strcmp(a, "--virtual")) {
 			mcfg.realtime = 0;
+		} else if (!strcmp(a, "--poll-clock")) {
+			poll_clock = 1;
 		} else if (!strcmp(a, "--mips") && v) {
 			mcfg.mips = atof(v);
 			mips_set = 1;
@@ -508,7 +521,10 @@ int main(int argc, char **argv)
 		} else if (!strcmp(a, "--no-native-heap")) {
 			native_heap = 0;
 		} else if (!strcmp(a, "--frame-log") && v) {
-			frame_log_open(v);
+			frame_log = frame_log_open(v);
+			i++;
+		} else if (!strcmp(a, "--frame-log-all") && v) {
+			frame_all = frame_log_open(v);
 			i++;
 		} else if (!strcmp(a, "--no-native")) {
 			native_opt = 0;
@@ -642,6 +658,12 @@ int main(int argc, char **argv)
 	if (getenv("SCORCH_NATIVE_HEAP"))
 		native_heap = atoi(getenv("SCORCH_NATIVE_HEAP")) != 0;
 	nheap_enable(hal_on && native_heap);
+	if (poll_clock) {
+		if (mcfg.realtime)
+			fprintf(stderr, "--poll-clock needs --headless or --virtual; ignored\n");
+		else
+			poll_clock_start();
+	}
 	ui_init(pad_mode || PLATFORM_IS_HANDHELD);
 	if (script)
 		script_load(script);

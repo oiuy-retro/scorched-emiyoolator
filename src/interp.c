@@ -255,6 +255,7 @@ int interp_step(void)
 		cpu.ip = pop16();
 		sCS = pop16();
 		flags_set(pop16());
+		POLL_IRET();
 		cpu.icount++;
 		return 1;
 	case OP_INT:

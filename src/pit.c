@@ -479,8 +479,13 @@ static void advance(uint64_t now_us, int limit)
 		next_irq_ns += p;
 	}
 	/* in real time, new ticks beyond `limit` owed are dropped; virtual time
-	 * delivers every one (runs stay reproducible) */
-	if (mcfg.realtime && owed + add > limit) {
+	 * delivers every one (runs stay reproducible). The poll clock keeps none
+	 * beyond the one waiting, as the PIC does: a tick that falls due while
+	 * the last one waits is lost, so the timer can never shut out the
+	 * keyboard when the game looks at the time often between checkpoints */
+	if (poll_on)
+		limit = pic_requested(0) ? 0 : 1;
+	if ((mcfg.realtime || poll_on) && owed + add > limit) {
 		int keep = owed < limit ? limit - owed : 0;
 		pit_dropped += (uint64_t)(add - keep);
 		add = keep;
