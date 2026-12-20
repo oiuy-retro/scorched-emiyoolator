@@ -253,6 +253,16 @@ the translated code as the original's jump does (`jump_any` in `src/rewrite_impl
 others by the trace. The timer handler (3c69:0000, about a million calls) stays
 translated for now: it is an interrupt handler.
 
+*Stage 11: the round shapes.* The effects module (3d80, `src/rw_fx.c`, all 14 functions:
+circles, filled round shapes, rings and discs round a centre, each point placed, clipped,
+wrapped at the field's sides and drawn by a callback) and the six functions of 3e2e that
+use it (the sky put back under smoke, puffs with sounds, and the like) are plain C,
+drafted by `tools/rw_from_gen.py` and read over. The original's names are unknown, so they
+keep their addresses (`fx_0a4e` and so on). All twenty run in the five matches, and the
+traces are the same as the originals'. The "sky helpers" that the call counts listed
+(33d2:1543, 1548, 154b, 15ec, 1668) turned out to be places inside `sky_point` that the
+interpreter counts as entries; they were rewritten with it in stage 7.
+
 ### 9. The C runtime and files
 
 The game's copy of the Borland C runtime (`printf`, strings, file access) gives way to the

@@ -345,6 +345,11 @@ static const uint8_t rw_calls_out[RW_COUNT] = {
 	[RW_explode_dots4] = 1, [RW_explode_undot] = 1, [RW_explode_rays] = 1,
 	[RW_tank_death] = 1, [RW_death_drop] = 1, [RW_sky_new] = 1,
 	[RW_point] = 1, [RW_draw_point] = 1, [RW_key_check] = 1,
+	[RW_fx_002b] = 1, [RW_fx_0a4e] = 1, [RW_fx_015c] = 1, [RW_fx_01ed] = 1,
+	[RW_fx_026f] = 1, [RW_fx_034c] = 1, [RW_fx_054a] = 1, [RW_fx_0590] = 1,
+	[RW_fx_061b] = 1, [RW_fx_07b0] = 1, [RW_fx_07f6] = 1, [RW_fx_0886] = 1,
+	[RW_fx_0984] = 1, [RW_fx_09ca] = 1, [RW_snd_0021] = 1, [RW_snd_00ae] = 1,
+	[RW_snd_0118] = 1, [RW_snd_015a] = 1, [RW_snd_039f] = 1, [RW_snd_03e3] = 1,
 };
 static int rw_inside, check_every;
 static FILE *trace_f;
