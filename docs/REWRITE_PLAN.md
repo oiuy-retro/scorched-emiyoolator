@@ -273,6 +273,18 @@ by the trace; the computer-player matches don't use the mouse, which the recorde
 sessions with a mouse (`tests/mouse.txt` and others) reach, where the build is compared
 with the interpreter.
 
+*Stage 13: the keyboard's helpers, boxes and lines, the round.* `src/rw_round.c` holds
+the keyboard code's helpers (22f6, 7 functions: the key buffer, a key read and waited
+for), the library's filled box (4a7d:0006 `fg_rect`, which picks the screen mode's code
+from its table and runs it as the original's jump does), the drawing switch's lines,
+boxes and pictures (3f8e, 5 functions) and the round of play (1b5a, 13 functions: the
+speed check, a turn's shots, the turn's screen, a fill that calls itself, what follows
+the shots). All are checked by the trace: three keyboard helpers that call nothing
+change the key buffer's place, so running them twice from the same state, as the check
+on every call does, would read a key twice. The keyboard and timer handlers stay
+translated (interrupt handlers). `tools/rw_from_gen.py` now writes a jump table's
+unknown target as `jump_any`, as the original jumps.
+
 ### 9. The C runtime and files
 
 The game's copy of the Borland C runtime (`printf`, strings, file access) gives way to the

@@ -359,6 +359,12 @@ static const uint8_t rw_calls_out[RW_COUNT] = {
 	[RW_mouse_03f9] = 1, [RW_mouse_0533] = 1, [RW_mouse_0575] = 1, [RW_mouse_061c] = 1,
 	[RW_mouse_063e] = 1, [RW_mouse_066b] = 1, [RW_mouse_069c] = 1, [RW_mouse_06c0] = 1,
 	[RW_mouse_074d] = 1,
+	[RW_round_000d] = 1, [RW_round_002d] = 1, [RW_round_00c3] = 1, [RW_measure_mips] = 1,
+	[RW_round_02f2] = 1, [RW_round_0763] = 1, [RW_round_1b74] = 1, [RW_round_211c] = 1,
+	[RW_round_2228] = 1, [RW_round_2337] = 1, [RW_round_23f8] = 1, [RW_round_2827] = 1,
+	[RW_round_2a0e] = 1, [RW_round_2a40] = 1, [RW_kbd_0006] = 1, [RW_kbd_0096] = 1, [RW_kbd_00da] = 1, [RW_kbd_0039] = 1, [RW_kbd_02d1] = 1,
+	[RW_kbd_03ab] = 1, [RW_kbd_03f3] = 1, [RW_draw_hline] = 1, [RW_draw_vline] = 1,
+	[RW_draw_box] = 1, [RW_gfx_0168] = 1, [RW_gfx_01dc] = 1, [RW_fg_rect] = 1,
 };
 static int rw_inside, check_every;
 static FILE *trace_f;
