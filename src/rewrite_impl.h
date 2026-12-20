@@ -189,6 +189,17 @@ static inline int jump_any(uint16_t cs, uint16_t ip)
 	return 1;
 }
 
+/* "call ip": a near call to the rewrite's own segment (the return address
+ * only on the stack) */
+#define CALL_NEAR(ip, ret)                                                          \
+	do {                                                                        \
+		uint16_t cs_ = sCS;                                                 \
+		push16(ret);                                                        \
+		call_any(cs_, (ip), cs_, (ret));                                    \
+		if (!came_back(cs_, (ret)))                                         \
+			return 1;                                                   \
+	} while (0)
+
 #define RW(name, cs, ip, sig) int rw_##name(void);
 #include "rewrite_list.h"
 #undef RW

@@ -135,7 +135,8 @@ playing field (`src/rw_land.c`), the mountain files (`src/rw_mtn.c`), the sky
 (`src/rw_shot.c`) and the explosions (`src/rw_explode.c`), with floating point through
 `src/x87.h`, and the busiest parts of the graphics library and the keyboard check
 (`src/rw_gfx.c`), the round shapes that effects are drawn with (`src/rw_fx.c`), the tanks and the mouse
-(`src/rw_tank.c`), and the keyboard's helpers, boxes, lines and the round of play (`src/rw_round.c`)) and run in place of their translated code on desktop
+(`src/rw_tank.c`), the keyboard's helpers, boxes, lines and the round of play (`src/rw_round.c`), and the
+C runtime's busiest routines and the menu screens (`src/rw_crt.c`, `src/rw_menu.c`)) and run in place of their translated code on desktop
 builds. `--no-rewrite` runs the translated
 code only, and `--rewrite-check N` runs every call both ways from the same state and logs
 any difference (every Nth call, and the first 100 of each function, compared over all of

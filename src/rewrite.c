@@ -365,6 +365,18 @@ static const uint8_t rw_calls_out[RW_COUNT] = {
 	[RW_round_2a0e] = 1, [RW_round_2a40] = 1, [RW_kbd_0006] = 1, [RW_kbd_0096] = 1, [RW_kbd_00da] = 1, [RW_kbd_0039] = 1, [RW_kbd_02d1] = 1,
 	[RW_kbd_03ab] = 1, [RW_kbd_03f3] = 1, [RW_draw_hline] = 1, [RW_draw_vline] = 1,
 	[RW_draw_box] = 1, [RW_gfx_0168] = 1, [RW_gfx_01dc] = 1, [RW_fg_rect] = 1,
+	[RW_crt_04dc] = 1, [RW_crt_0fc8] = 1, [RW_crt_1254] = 1, [RW_crt_15b6] = 1,
+	[RW_crt_15cd] = 1, [RW_crt_1639] = 1, [RW_crt_17bd] = 1, [RW_crt_17d4] = 1,
+	[RW_crt_1a16] = 1, [RW_crt_1c5a] = 1, [RW_crt_201c] = 1, [RW_crt_2150] = 1,
+	[RW_crt_279a] = 1, [RW_crt_27b4] = 1, [RW_crt_27ca] = 1, [RW_crt_3688] = 1,
+	[RW_crt_36bd] = 1, [RW_crt_3bfb] = 1, [RW_crt_4650] = 1, [RW_crt_476b] = 1,
+	[RW_crt_4c6f] = 1, [RW_crt_4d07] = 1, [RW_crt_570f] = 1, [RW_crt_5754] = 1,
+	[RW_crt_577a] = 1, [RW_crt_584d] = 1, [RW_crt_5902] = 1, [RW_crt_5aa4] = 1,
+	[RW_crt_5b46] = 1, [RW_crt_5d42] = 1, [RW_menu_000e] = 1, [RW_menu_0029] = 1,
+	[RW_menu_00d2] = 1, [RW_menu_02fe] = 1, [RW_menu_0330] = 1, [RW_menu_0860] = 1,
+	[RW_menu_08d8] = 1, [RW_menu_08f8] = 1, [RW_menu_0ca5] = 1, [RW_menu_0cee] = 1,
+	[RW_menu_14cb] = 1, [RW_menu_19e5] = 1, [RW_menu_1a52] = 1, [RW_menu_1b47] = 1,
+	[RW_menu_1bb4] = 1, [RW_menu_1bc9] = 1,
 };
 static int rw_inside, check_every;
 static FILE *trace_f;
