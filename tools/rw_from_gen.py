@@ -80,7 +80,7 @@ for n, l in enumerate(lines):
     l = l.replace('cpu.icount += ', 'IC(').replace('IC(', 'IC(')
     l = re.sub(r'IC\((\d+);', r'IC(\1);', l)
     l = re.sub(r'CHECK\((0x[0-9a-f]+)\);', r'LOOP(\1);', l)
-    l = re.sub(r'JUMP_ANY\(0x[0-9a-f]+, t\);', 'BAIL_RW(t);', l)
+    l = re.sub(r'JUMP_ANY\((0x[0-9a-f]+), t\);', r'return jump_any(\1, t);', l)
     l = re.sub(r'\bBAIL\((0x[0-9a-f]+)\);', r'BAIL_RW(\1);', l)
     l = l.replace('exec_leave();', 'leave();')
     if s == 'cpu.ip = pop16(); sCS = pop16(); return;':

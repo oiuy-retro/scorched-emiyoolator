@@ -275,6 +275,7 @@ module 4f83 overlay ? runtime helpers with malloc and free
 4acb:0009 set_colour_fg
 4a0b:043b putimage_x
 4a0b:04b6 putimage_vesa
+4a7d:0006 fg_rect
 4a7d:022c rect_x
 4a7d:029a rect_vesa
 4adc:0533 dac_load
