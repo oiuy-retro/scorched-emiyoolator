@@ -305,6 +305,13 @@ entry, 0110:2678, stays translated: it is a target of the printf-type scanner's 
 in the middle of a routine, not a function of its own. The runtime's start-up code, run
 once, also stays translated.
 
+*Stage 16: the dialog system and the text drawing.* `src/rw_dialog.c` holds every
+function of the dialog and menu system (4029) that the recordings reach (36: dialog
+layout, buttons, sliders, edit fields, the mouse in dialogs), and `src/rw_text.c` every
+function of the text drawing (4699, 10). The hooks of the bigger pieces (`hal.c`) stay
+where the translated code has them, inside the functions, so the 2x dialogs and text of
+the big-screen sessions run the same native code as before. All are checked by the trace.
+
 ### 9. The C runtime and files
 
 The game's copy of the Borland C runtime (`printf`, strings, file access) gives way to the
