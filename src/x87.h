@@ -27,6 +27,8 @@ void x87_fld(double v);
 double x87_st(int i);
 void x87_fld_m32(uint32_t a);
 void x87_fld_m64(uint32_t a);
+void x87_fld_m80(uint32_t a);
+void x87_fstp_m80(uint32_t a);
 void x87_fild_m16(uint32_t a);
 void x87_fild_m32(uint32_t a);
 void x87_fst_m32(uint32_t a, int and_pop);
