@@ -196,9 +196,12 @@ if m and t.count('goto %s;' % m.group(1)) == 1:
 t = re.sub(r'push16\(rBP\); rBP = rSP; rSP = \(uint16_t\)\(rSP - (0x[0-9a-f]+)\);', r'enter(\1);', t)
 def sc(m):
     n, lab, ip = m.group(1), m.group(2), m.group(3)
-    return '\tSTACK_CHECK(%s, %s);\n' % (n, ip)
+    return '\tSTACK_CHECK(%s, %s);\n%s:;\n' % (n, ip, lab)
 t2 = re.sub(r'\t\(void\)alu_sub\(DGW\(0x519a\), rSP, 0, 2, 0x3f\);\n\tIC\((\d+)\);\n\tif \(cond\(7\)\)\n\t\tgoto (L_[0-9a-f]+);\n\tIC\(1\);\n\tCALLF\(0x0110, 0xa2ce, (0x[0-9a-f]+)\);\n\2:;\n', sc, t)
 t = t2
+# the label after the stack check stays only where a jump goes back to it
+used2 = set(re.findall(r'goto (L_[0-9a-f]+);', t))
+t = '\n'.join(x for x in t.split('\n') if not (re.match(r'^L_[0-9a-f]+:;$', x) and x[:-2] not in used2))
 t = t.replace('push16((uint16_t)(0x0));', 'push16(0);')
 t = re.sub(r'\(uint16_t\)\((0x[0-9a-f]+)\)', r'\1', t)
 

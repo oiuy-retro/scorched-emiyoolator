@@ -312,6 +312,17 @@ function of the text drawing (4699, 10). The hooks of the bigger pieces (`hal.c`
 where the translated code has them, inside the functions, so the 2x dialogs and text of
 the big-screen sessions run the same native code as before. All are checked by the trace.
 
+*Stage 17 (three stages' worth): the players, helpers, start-up and more graphics.* 143
+functions, every one of 17 parts that the recordings reach: `src/rw_play.c` (the players
+2b26, a turn and the status line 29c5, shields 32a1, small tank helpers 1386, what tanks
+say 12c5 and 1254), `src/rw_util.c` (the arithmetic of menus and scores 0c07, list helpers
+1199, runtime helpers with malloc and free 4f83, the settings file writer 157a),
+`src/rw_main.c` (start-up and the main loop 24b1, the title screen 35fd) and
+`src/rw_gfx2.c` (low level coordinates 3edc, the graphics library 4c80 and 4adc, effects
+with sound 2691, short sound effects 173c). All are checked by the trace.
+`tools/rw_from_gen.py` now keeps the label after the stack check where a loop jumps back
+to it.
+
 ### 9. The C runtime and files
 
 The game's copy of the Borland C runtime (`printf`, strings, file access) gives way to the
