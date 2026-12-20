@@ -396,6 +396,18 @@ static const uint8_t rw_calls_out[RW_COUNT] = {
 	[RW_list_0105] = 1, [RW_list_01ca] = 1, [RW_list_0364] = 1, [RW_shop_000f] = 1,
 	[RW_shop_0184] = 1, [RW_shop_04d3] = 1, [RW_shop_0523] = 1, [RW_shop_0983] = 1,
 	[RW_shop_1666] = 1,
+	[RW_dlg_004c] = 1, [RW_dlg_00e2] = 1, [RW_dlg_019c] = 1, [RW_dlg_024c] = 1,
+	[RW_dlg_045d] = 1, [RW_dlg_17d0] = 1, [RW_dlg_17da] = 1, [RW_dlg_1951] = 1,
+	[RW_dlg_24a1] = 1, [RW_dlg_2535] = 1, [RW_dlg_2577] = 1, [RW_dlg_2862] = 1,
+	[RW_dlg_2a9b] = 1, [RW_dlg_2c62] = 1, [RW_dlg_2cd1] = 1, [RW_dlg_30be] = 1,
+	[RW_dlg_36db] = 1, [RW_dlg_3781] = 1, [RW_dlg_37bc] = 1, [RW_dlg_3a81] = 1,
+	[RW_dlg_3d91] = 1, [RW_dlg_3dfa] = 1, [RW_dlg_3fb1] = 1, [RW_dlg_3ffd] = 1,
+	[RW_dlg_43c2] = 1, [RW_dlg_466b] = 1, [RW_dlg_4695] = 1, [RW_dlg_46f1] = 1,
+	[RW_dlg_4808] = 1, [RW_dlg_490e] = 1, [RW_dlg_4a2a] = 1, [RW_dlg_4d6a] = 1,
+	[RW_dlg_5524] = 1, [RW_dlg_5824] = 1, [RW_dlg_5c8d] = 1, [RW_dlg_5cc4] = 1,
+	[RW_text_0000] = 1, [RW_text_0679] = 1, [RW_text_0684] = 1, [RW_text_085c] = 1,
+	[RW_text_08a1] = 1, [RW_text_0a1f] = 1, [RW_text_0a51] = 1, [RW_text_0b87] = 1,
+	[RW_text_0bd4] = 1, [RW_text_0c6d] = 1,
 };
 static int rw_inside, check_every;
 static FILE *trace_f;
