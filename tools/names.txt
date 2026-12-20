@@ -205,6 +205,7 @@ module 4f83 overlay ? runtime helpers with malloc and free
 1e1b:0108 firewall_exception_at
 1e1b:03c2 debug_options
 22f6:012e keyboard_isr
+22f6:0220 key_check
 234a:0004 wind_point
 234a:0052 restore_point
 234a:00a3 wind_text_point
@@ -265,10 +266,13 @@ module 4f83 overlay ? runtime helpers with malloc and free
 4770:0f38 line_vesa
 48bd:02cb getimage_x
 48bd:033d getimage_vesa
+4925:0007 getpixel
 4925:0145 getpixel_x
 4925:0182 getpixel_vesa
+49e8:000d point
 49e8:0177 point_x
 49e8:01b6 point_vesa
+4acb:0009 set_colour_fg
 4a0b:043b putimage_x
 4a0b:04b6 putimage_vesa
 4a7d:022c rect_x

@@ -344,6 +344,7 @@ static const uint8_t rw_calls_out[RW_COUNT] = {
 	[RW_path_follow] = 1, [RW_explode_flash] = 1, [RW_explode_dot] = 1,
 	[RW_explode_dots4] = 1, [RW_explode_undot] = 1, [RW_explode_rays] = 1,
 	[RW_tank_death] = 1, [RW_death_drop] = 1, [RW_sky_new] = 1,
+	[RW_point] = 1, [RW_draw_point] = 1, [RW_key_check] = 1,
 };
 static int rw_inside, check_every;
 static FILE *trace_f;

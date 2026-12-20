@@ -240,6 +240,19 @@ addresses, its jump tables as switches, the native drawing's hooks in the middle
 and the sky types 0 to 5 (type 6 is the mountain file's picture, which no recording
 picks yet); their traces are the same as the originals'.
 
+*Stage 10: the busiest code still translated.* Counting the calls in the interpreter's
+runs of the five matches (`build/eq/pi_*.ent`) put first the graphics library's pixel
+reading (4925:0007 `getpixel`, 16 to 20 million calls a match), the keyboard check that
+the game makes many times a frame (22f6:0220 `key_check`, 3 to 11 million), and the points
+with their colour (49e8:000d `point`, 4acb:0009 `set_colour_fg`, 3f8e:0217 `draw_point`,
+1 to 3.5 million). They are in `src/rw_gfx.c`. The library picks the code for the screen
+mode from a table in its code segment; the rewrites do the VESA modes and mode X (with
+hal.c's native routines in their place where they are on), and send any other mode on to
+the translated code as the original's jump does (`jump_any` in `src/rewrite_impl.h`).
+`getpixel` and `set_colour_fg` are checked against the original on every call, the
+others by the trace. The timer handler (3c69:0000, about a million calls) stays
+translated for now: it is an interrupt handler.
+
 ### 9. The C runtime and files
 
 The game's copy of the Borland C runtime (`printf`, strings, file access) gives way to the
