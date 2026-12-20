@@ -350,6 +350,15 @@ static const uint8_t rw_calls_out[RW_COUNT] = {
 	[RW_fx_061b] = 1, [RW_fx_07b0] = 1, [RW_fx_07f6] = 1, [RW_fx_0886] = 1,
 	[RW_fx_0984] = 1, [RW_fx_09ca] = 1, [RW_snd_0021] = 1, [RW_snd_00ae] = 1,
 	[RW_snd_0118] = 1, [RW_snd_015a] = 1, [RW_snd_039f] = 1, [RW_snd_03e3] = 1,
+	[RW_tank_0007] = 1, [RW_tank_00f1] = 1, [RW_tank_0126] = 1, [RW_tank_015d] = 1,
+	[RW_tank_021f] = 1, [RW_tank_03ed] = 1, [RW_tank_0465] = 1, [RW_tank_04b2] = 1,
+	[RW_tank_0526] = 1, [RW_tank_08d5] = 1, [RW_tank_091b] = 1, [RW_tank_09a9] = 1,
+	[RW_tshape_0007] = 1, [RW_tshape_0177] = 1, [RW_tshape_0335] = 1, [RW_tshape_037b] = 1,
+	[RW_tshape_0463] = 1, [RW_tshape_04d9] = 1, [RW_tshape_05e7] = 1, [RW_tshape_0636] = 1,
+	[RW_mouse_00bf] = 1, [RW_mouse_0147] = 1, [RW_mouse_01c5] = 1, [RW_mouse_0213] = 1,
+	[RW_mouse_03f9] = 1, [RW_mouse_0533] = 1, [RW_mouse_0575] = 1, [RW_mouse_061c] = 1,
+	[RW_mouse_063e] = 1, [RW_mouse_066b] = 1, [RW_mouse_069c] = 1, [RW_mouse_06c0] = 1,
+	[RW_mouse_074d] = 1,
 };
 static int rw_inside, check_every;
 static FILE *trace_f;

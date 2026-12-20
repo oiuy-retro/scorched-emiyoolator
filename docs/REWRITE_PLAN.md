@@ -263,6 +263,16 @@ traces are the same as the originals'. The "sky helpers" that the call counts li
 (33d2:1543, 1548, 154b, 15ec, 1668) turned out to be places inside `sky_point` that the
 interpreter counts as entries; they were rewritten with it in stage 7.
 
+*Stage 12: tanks and the mouse.* The tank shapes and the preview (3ae4, 9 functions), the
+tank drawing with its turret and shield (3a22, the 13 of its 15 functions that the
+recordings reach) and the mouse code (45f7, the 16 of its 19 that they reach) are plain C
+in `src/rw_tank.c`, drafted by `tools/rw_from_gen.py` and read over, with hal.c's hooks
+for the bigger pieces kept where the original has them. They keep their addresses as
+names. The five with no calls are checked against the original on every call, the rest
+by the trace; the computer-player matches don't use the mouse, which the recorded
+sessions with a mouse (`tests/mouse.txt` and others) reach, where the build is compared
+with the interpreter.
+
 ### 9. The C runtime and files
 
 The game's copy of the Borland C runtime (`printf`, strings, file access) gives way to the
