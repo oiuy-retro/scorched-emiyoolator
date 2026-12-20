@@ -295,6 +295,16 @@ The runtime's own routines call each other with near calls, which
 near returns. This starts chunk 9 by rewriting rather than replacing: the routines still
 do exactly what Borland's did, so the saved games and settings files stay the same.
 
+*Stage 15: the rest of the C runtime that the recordings reach, and the shop.*
+`src/rw_crt2.c` holds 62 more runtime routines (file opening, reading, writing, seeking and
+closing through DOS, stream buffers, string and memory helpers, floating point with 80-bit
+loads and stores, which `x87.h` now has as `x87_fld_m80` and `x87_fstp_m80`), and
+`src/rw_shop.c` every function of the shop's lists (0ecc, 4) and of the shop and players
+screens (2dd4, 6) that the recordings reach. All are checked by the trace. One runtime
+entry, 0110:2678, stays translated: it is a target of the printf-type scanner's jump table
+in the middle of a routine, not a function of its own. The runtime's start-up code, run
+once, also stays translated.
+
 ### 9. The C runtime and files
 
 The game's copy of the Borland C runtime (`printf`, strings, file access) gives way to the

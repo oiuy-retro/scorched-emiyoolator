@@ -678,6 +678,17 @@ void x87_fld_m64(uint32_t a)
 	push(rd_f64(a));
 }
 
+void x87_fld_m80(uint32_t a)
+{
+	push(ext_to_double(a));
+}
+
+void x87_fstp_m80(uint32_t a)
+{
+	double_to_ext(*st(0), a);
+	pop();
+}
+
 void x87_fild_m16(uint32_t a)
 {
 	push((int16_t)rd16(a));
