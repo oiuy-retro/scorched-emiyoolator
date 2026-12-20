@@ -174,6 +174,21 @@ static inline void les_bx_ds(uint16_t o)
 			return 1;                                                   \
 	} while (0)
 
+/* "jmp word cs:[table + bx]" to a place the rewrite doesn't handle: on to
+ * the translated code there, as the translated jump does (JUMP_ANY in
+ * gen.h), or to the interpreter where there is none */
+static inline int jump_any(uint16_t cs, uint16_t ip)
+{
+	CompiledFn f = compiled_lookup(cs, ip);
+	sCS = cs;
+	cpu.ip = ip;
+	if (f)
+		f();
+	else
+		cpu.bail = 1;
+	return 1;
+}
+
 #define RW(name, cs, ip, sig) int rw_##name(void);
 #include "rewrite_list.h"
 #undef RW

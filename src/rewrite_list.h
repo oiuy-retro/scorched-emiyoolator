@@ -74,3 +74,9 @@ RW(tank_death, 0x182b, 0x0005, "c8 08 00 00 56 57 39 26 9a 51 77 05 9a ce a2 10 
 RW(death_drop, 0x182b, 0x081b, "c8 06 00 00 39 26 9a 51 77 05 9a ce a2 10 01 ff 76 08 ff 76 06 9a e5 19")
 /* the round's sky (33d2, rw_sky.c) */
 RW(sky_new, 0x33d2, 0x00ff, "c8 2a 00 00 56 57 39 26 9a 51 77 05 9a ce a2 10 01 a1 10 51 89 46 fe a1")
+/* the graphics library and the keyboard (rw_gfx.c) */
+RW(getpixel, 0x4925, 0x0007, "55 8b ec 8b 56 06 8b 46 08 8e 06 48 9a 8b 1e ee 99 2e ff a7 bb 01 8b da")
+RW(point, 0x49e8, 0x000d, "55 8b ec 8b 46 06 3b 06 06 9a 7c 24 3b 06 08 9a 7f 1e 8b d0 8b 46 08 3b")
+RW(set_colour_fg, 0x4acb, 0x0009, "55 8b ec 8b 46 06 8b 1e ee 99 2e ff a7 d9 00 a2 cc 99 a2 c9 99 e9 b4 00")
+RW(draw_point, 0x3f8e, 0x0217, "55 8b ec ff 76 0a 9a 09 00 cb 4a 59 ff 76 08 ff 76 06 9a 0d 00 e8 49 83")
+RW(key_check, 0x22f6, 0x0220, "c8 04 00 00 56 39 26 9a 51 77 05 9a ce a2 10 01 a1 b2 d0 89 46 fc 83 3e")

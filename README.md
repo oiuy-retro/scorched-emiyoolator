@@ -133,7 +133,8 @@ Some of the game's functions are rewritten as plain C (`src/rewrite.c`, listed i
 playing field (`src/rw_land.c`), the mountain files (`src/rw_mtn.c`), the sky
 (`src/rw_sky.c`), the falling ground and tanks (`src/rw_dirt.c`), the shots in flight
 (`src/rw_shot.c`) and the explosions (`src/rw_explode.c`), with floating point through
-`src/x87.h`) and run in place of their translated code on desktop
+`src/x87.h`, and the busiest parts of the graphics library and the keyboard check
+(`src/rw_gfx.c`)) and run in place of their translated code on desktop
 builds. `--no-rewrite` runs the translated
 code only, and `--rewrite-check N` runs every call both ways from the same state and logs
 any difference (every Nth call, and the first 100 of each function, compared over all of
