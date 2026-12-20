@@ -323,6 +323,19 @@ with sound 2691, short sound effects 173c). All are checked by the trace.
 `tools/rw_from_gen.py` now keeps the label after the stack check where a loop jumps back
 to it.
 
+*Stage 18: the rest of what the recordings reach.* 233 functions: `src/rw_crt3.c` the last
+reached routines of the runtime (mostly its start-up code, run once) and `src/rw_rest.c`
+every remaining function of the other parts that any recording reaches, the menu, mouse
+and settings sessions included (each part is headed by its name from `tools/names.txt`).
+`tools/rw_from_gen.py` now writes a jump straight into another translated function as
+`jump_any`. Left translated: the timer and keyboard interrupt handlers; the mode cases of
+the graphics library's dispatchers (4925:0145, 49e8:0177, 4acb:00c8) and the printf-type
+scanner's case 0110:2678, which are jump-table targets inside functions that are already
+rewritten with those cases inline; 4adc:00b6, which starts inside another function;
+0110:309a (`pushf`) and 0110:0c4b (`fbstp`), which the drafting tool does not handle yet.
+With this stage every function the recordings run, but those, is plain C; the rest of the
+game needs new recordings before it can be checked the same way.
+
 ### 9. The C runtime and files
 
 The game's copy of the Borland C runtime (`printf`, strings, file access) gives way to the

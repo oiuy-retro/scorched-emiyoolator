@@ -203,6 +203,8 @@ t = t2
 used2 = set(re.findall(r'goto (L_[0-9a-f]+);', t))
 t = '\n'.join(x for x in t.split('\n') if not (re.match(r'^L_[0-9a-f]+:;$', x) and x[:-2] not in used2))
 t = t.replace('push16((uint16_t)(0x0));', 'push16(0);')
+# a jump straight into another translated function: the same jump, as jump_any
+t = re.sub(r'cpu\.ip = (0x[0-9a-f]+); f_([0-9a-f]{4})_[0-9a-f]{4}[a-z_0-9]*\(\); return;', r'return jump_any(0x\2, \1);', t)
 t = re.sub(r'\(uint16_t\)\((0x[0-9a-f]+)\)', r'\1', t)
 
 sys.stdout.write(t)
