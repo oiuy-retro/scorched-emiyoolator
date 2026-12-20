@@ -54,10 +54,12 @@ def fpu(esc, modrm, a):
 INSN = re.compile(r'Insn I = \{(\d+),\d+,\d+,0x[0-9a-f]+,(\d+),\d+,0x[0-9a-f]+,(\d+),0x([0-9a-f]+),0x[0-9a-f]+,\{(\d+),(\d+),(\d+),(\d+),(\d+),0x([0-9a-f]+)')
 out = []
 pending_own = False
+lastcomment = ''
 for n, l in enumerate(lines):
     s = l.strip()
     ind = l[:len(l) - len(l.lstrip())]
     if s.startswith('/*'):
+        lastcomment = s
         continue
     mm = INSN.search(l)
     if mm:
@@ -73,6 +75,10 @@ for n, l in enumerate(lines):
             else:
                 out.append(ind + '{ uint32_t a_ = %s; uint16_t to_ = rd16(a_), ts_ = rd16(a_ + 2); CALLF(ts_, to_, %s); }' % (addr(segn, ea, disp), ret))
             continue
+        if op == 97:  # call word [ea]: a near call through a pointer
+            ret = re.search(r'push16\((0x[0-9a-f]+)\); call_any', l).group(1)
+            out.append(ind + '{ uint16_t t_ = rd16(%s); CALL_NEAR(t_, %s); }' % (addr(segn, ea, disp), ret))
+            continue
         if op == 93:  # jmp word cs:[bx+disp] (jump table)
             out.append(ind + '{ uint16_t t = rd16(%s);' % addr(segn, ea, disp))
             continue
@@ -87,6 +93,8 @@ for n, l in enumerate(lines):
         out.append(ind + 'return retf();'); continue
     if s == 'return;':
         out.append(ind + 'return 1;'); continue
+    if s.startswith('cpu.ip = pop16();') and s.endswith(' return;'):
+        out.append(ind + s[:-len('return;')] + 'return 1;'); continue
     mc = re.match(r'push16\(0x%04x\); push16\((0x[0-9a-f]+)\);$' % SEGV, s)
     if mc:
         nx = lines[n + 1].strip()
@@ -99,6 +107,19 @@ for n, l in enumerate(lines):
     if mo and n + 1 < len(lines):
         nx = lines[n + 1].strip()
         md = re.match(r'sCS = 0x%04x; cpu\.ip = (0x[0-9a-f]+); f_\w+\(\); RETURNED\(0x[0-9a-f]+, (0x[0-9a-f]+)\);$' % SEGV, nx)
+        def prev_is_push_cs():
+            for k in range(len(out) - 1, -1, -1):
+                t = out[k].strip()
+                if t.startswith('IC('):
+                    continue
+                return t in ('push16((uint16_t)(sCS));', 'push16(sCS);')
+            return False
+        if md and re.match(r'/\* [0-9a-f]+: call 0x', lastcomment) and not prev_is_push_cs():
+            # a near call: only the return address is pushed
+            assert md.group(2) == mo.group(1)
+            out.append(ind + 'CALL_NEAR(%s, %s);' % (md.group(1), mo.group(1)))
+            lines[n + 1] = '/* consumed */'
+            continue
         if md:
             assert md.group(2) == mo.group(1)
             # drop the "push16(sCS)" emitted before

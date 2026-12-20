@@ -285,6 +285,16 @@ on every call does, would read a key twice. The keyboard and timer handlers stay
 translated (interrupt handlers). `tools/rw_from_gen.py` now writes a jump table's
 unknown target as `jump_any`, as the original jumps.
 
+*Stage 14: the C runtime's busiest routines and the menu screens.* `src/rw_crt.c` holds 30
+routines of the game's Borland runtime that the recordings reach most (the interrupt
+caller that writes "int n; retf" on the stack, `int86`, time and date, stream reading,
+the printf engine and `sprintf`, a few floating-point and memory routines), and
+`src/rw_menu.c` every function of the menu screens (2124) that the recordings reach (16).
+The runtime's own routines call each other with near calls, which
+`tools/rw_from_gen.py` now writes as `CALL_NEAR` (also through a pointer), with their
+near returns. This starts chunk 9 by rewriting rather than replacing: the routines still
+do exactly what Borland's did, so the saved games and settings files stay the same.
+
 ### 9. The C runtime and files
 
 The game's copy of the Borland C runtime (`printf`, strings, file access) gives way to the
