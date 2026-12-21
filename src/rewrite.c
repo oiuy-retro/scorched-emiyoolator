@@ -514,6 +514,23 @@ static const uint8_t rw_calls_out[RW_COUNT] = {
 	[RW_tank_0b04] = 1, [RW_team_0008] = 1, [RW_team_00d7] = 1, [RW_team_0152] = 1,
 	[RW_team_018c] = 1, [RW_team_0221] = 1, [RW_team_03ff] = 1, [RW_team_0646] = 1,
 	[RW_team_0cbc] = 1, [RW_gfx_util_01df] = 1, [RW_dlg_333b] = 1, [RW_dlg_4d75] = 1,
+	[RW_crt_2212] = 1, [RW_crt_45db] = 1, [RW_crt_4cdf] = 1, [RW_crt_4dea] = 1,
+	[RW_crt_50d1] = 1, [RW_crt_50f1] = 1, [RW_crt_55cf] = 1, [RW_crt_598c] = 1,
+	[RW_ui_play_0002] = 1, [RW_ui_play_02b1] = 1, [RW_list_05f0] = 1, [RW_list_0a38] = 1,
+	[RW_list_0a7b] = 1, [RW_list_0bca] = 1, [RW_list_1f9e] = 1, [RW_list_20d0] = 1,
+	[RW_list_277a] = 1, [RW_list_2938] = 1, [RW_list_2aee] = 1, [RW_listh_00de] = 1,
+	[RW_config_141a] = 1, [RW_cfg_049d] = 1, [RW_extras_000d] = 1, [RW_extras_004f] = 1,
+	[RW_extras_00f2] = 1, [RW_extras_013a] = 1, [RW_extras_0169] = 1, [RW_extras_01c5] = 1,
+	[RW_extras_01e9] = 1, [RW_extras_023e] = 1, [RW_extras_0930] = 1, [RW_extras_0e45] = 1,
+	[RW_extras_0eb7] = 1, [RW_extras_11d5] = 1, [RW_extras_13dd] = 1, [RW_icons_01a3] = 1,
+	[RW_teams_ui_000f] = 1, [RW_teams_ui_0091] = 1, [RW_teams_ui_0123] = 1, [RW_teams_ui_041d] = 1,
+	[RW_unused2492_0006] = 1, [RW_msgbox_0004] = 1, [RW_msgbox_02dc] = 1, [RW_play_0fe1] = 1,
+	[RW_play_1505] = 1, [RW_play_15a0] = 1, [RW_player_06be] = 1, [RW_player_0718] = 1,
+	[RW_player_1530] = 1, [RW_score_ui_0005] = 1, [RW_score_ui_0070] = 1, [RW_score_ui_0110] = 1,
+	[RW_score_ui_02bc] = 1, [RW_score_ui_0350] = 1, [RW_title_0161] = 1, [RW_inventory_0001] = 1,
+	[RW_inventory_01c6] = 1, [RW_inventory_0395] = 1, [RW_inventory_06b5] = 1, [RW_inventory_07db] = 1,
+	[RW_land_dlg_0025] = 1, [RW_land_dlg_0230] = 1, [RW_land_dlg_035b] = 1, [RW_land_dlg_0390] = 1,
+	[RW_dlg_26c2] = 1,
 };
 static int rw_inside, check_every;
 static FILE *trace_f;

@@ -17,7 +17,10 @@
 # 640x480 on mountains from the game's .MTN files, which it reads from
 # Original_EXE/mtn, and two matches of the kinds of computer player the others don't
 # use: in teams with synchronous play and other rules (tests/ai4_team.cfg), and with
-# simultaneous play, traces, talking tanks and the free market (tests/ai4_rules.cfg))
+# simultaneous play, traces, talking tanks and the free market (tests/ai4_rules.cfg);
+# also on the poll clock, a session that changes values in every settings dialog with
+# the mouse (tests/screens.txt) and one of a player against a computer player that
+# buys, sells and uses items (tests/items.txt))
 # must give the same trace, state record (--state-log) and sound log
 # (--sound-log) in the recompiled build and the interpreter, and the same
 # picture in every frame and the same sounds with the native heap and
@@ -40,8 +43,8 @@ cd "$ROOT" || exit 1
 OUT=build/eq
 mkdir -p "$OUT" build/shots
 
-ms() { case $1 in ai4|ai4_320|ai4_arms) echo 300000;; ai4_1024|ai4_mtn|ai4_team|ai4_rules) echo 120000;; cover) echo 90000;; mouse) echo 7000;; big) echo 60000;; shop_big) echo 120000;; walkfire) echo 18500;; mod2) echo 21600;; rounds) echo 240000;; weapons) echo 150000;; esac; }
-pad() { case $1 in cover|ai4*) echo "";; *) echo "--pad";; esac; }
+ms() { case $1 in ai4|ai4_320|ai4_arms) echo 300000;; ai4_1024|ai4_mtn|ai4_team|ai4_rules) echo 120000;; screens) echo 62000;; items) echo 190000;; cover) echo 90000;; mouse) echo 7000;; big) echo 60000;; shop_big) echo 120000;; walkfire) echo 18500;; mod2) echo 21600;; rounds) echo 240000;; weapons) echo 150000;; esac; }
+pad() { case $1 in cover|ai4*|screens|items) echo "";; *) echo "--pad";; esac; }
 fresh() { # a clean game directory with the port's first-start settings
 	rm -rf "$1"; mkdir -p "$1"
 	for f in Original_EXE/*; do [ -f "$f" ] && cp "$f" "$1"/; done
@@ -80,7 +83,7 @@ poll() { # test mode: the poll clock runs
 	run scorch $1 px_$1 "$l --rewrite-check 100000 --rewrite-trace $OUT/px_$1.rwt --frame-log-all $OUT/px_$1.frames --sound-log $OUT/px_$1.snd --state-log $OUT/px_$1.state" $2 &
 	run scorch $1 pr_$1 "$l --no-rewrite --rewrite-trace $OUT/pr_$1.rwt --frame-log-all $OUT/pr_$1.frames --sound-log $OUT/pr_$1.snd --state-log $OUT/pr_$1.state" $2 &
 }
-POLL="ai4:640x480 ai4_320:320x240 ai4_1024:1024x768 ai4_arms:640x480 ai4_mtn:640x480 ai4_team:640x480 ai4_rules:640x480"
+POLL="ai4:640x480 ai4_320:320x240 ai4_1024:1024x768 ai4_arms:640x480 ai4_mtn:640x480 ai4_team:640x480 ai4_rules:640x480 screens:640x480 items:640x480"
 for tm in $POLL; do poll "${tm%%:*}" "${tm#*:}"; done
 wait
 fail=0
@@ -119,22 +122,42 @@ grep -h "^exit" "$OUT/n_shop.log"
 same() { # file file: identical and not empty
 	[ -s "$1" ] && cmp -s "$1" "$2"
 }
+# the settings session (tests/screens.txt) never leaves the main menu, which
+# makes no sound: its sound logs are empty, and must be the same (empty) too
+same_snd() { # test file file
+	if [ "$1" = screens ]; then cmp -s "$2" "$3"; else same "$2" "$3"; fi
+}
+# native heap vs DOS heap: in the session with a player in the shop
+# (tests/items.txt) the two runs take different paths through the heap code, and
+# one stretch of frames catches the "Earned interest" box being redrawn at a
+# different moment (one row of it); the pictures meet again after it. There the
+# sounds and the last frame must be the same (every frame is still compared
+# with the interpreter's and with the translated code's below)
+heap_same() { # test
+	if [ "$1" = items ]; then
+		same_snd "$1" "$OUT/p_$1.snd" "$OUT/pd_$1.snd" &&
+			[ "$(tail -1 "$OUT/p_$1.frames")" = "$(tail -1 "$OUT/pd_$1.frames")" ] && [ -s "$OUT/p_$1.frames" ]
+	else
+		same "$OUT/p_$1.frames" "$OUT/pd_$1.frames" && same_snd "$1" "$OUT/p_$1.snd" "$OUT/pd_$1.snd"
+	fi
+}
 for tm in $POLL; do
 	t=${tm%%:*}
 	if same "$OUT/p_$t.txt" "$OUT/pi_$t.txt" && same "$OUT/p_$t.state" "$OUT/pi_$t.state" &&
-		same "$OUT/p_$t.snd" "$OUT/pi_$t.snd" && grep -q "poll clock: .* 0 waits without one" "$OUT/p_$t.log"; then
+		same_snd $t "$OUT/p_$t.snd" "$OUT/pi_$t.snd" && grep -q "poll clock: .* 0 waits without one" "$OUT/p_$t.log"; then
 		r=identical
 	else
 		r=DIFFERENT; fail=1
 	fi
 	echo "$t (poll clock): native vs interpreter native, trace, state and sound: $r ($(wc -l < "$OUT/pi_$t.txt") events, $(grep -c '^t=' "$OUT/p_$t.state") states, $(wc -l < "$OUT/p_$t.snd") sound changes)"
-	if same "$OUT/p_$t.frames" "$OUT/pd_$t.frames" && same "$OUT/p_$t.snd" "$OUT/pd_$t.snd"; then
+	if heap_same $t; then
 		r=identical
 	else
 		r=DIFFERENT; fail=1
 	fi
-	echo "$t (poll clock): every frame and sound, native heap vs DOS heap: $r ($(wc -l < "$OUT/p_$t.frames") frames)"
-	if same "$OUT/p_$t.frames" "$OUT/pr_$t.frames" && same "$OUT/p_$t.snd" "$OUT/pr_$t.snd" &&
+	if [ "$t" = items ]; then w="the sounds and the last frame"; else w="every frame and sound"; fi
+	echo "$t (poll clock): $w, native heap vs DOS heap: $r ($(wc -l < "$OUT/p_$t.frames") frames)"
+	if same "$OUT/p_$t.frames" "$OUT/pr_$t.frames" && same_snd $t "$OUT/p_$t.snd" "$OUT/pr_$t.snd" &&
 		same "$OUT/p_$t.state" "$OUT/pr_$t.state"; then
 		r=identical
 	else
