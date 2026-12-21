@@ -15,7 +15,9 @@
 # matches of four computer players (tests/ai4*.txt: 640x480, 320x240 to the
 # final scores, 1024x768, 640x480 with the settings in tests/ai4_arms.cfg, and
 # 640x480 on mountains from the game's .MTN files, which it reads from
-# Original_EXE/mtn)
+# Original_EXE/mtn, and two matches of the kinds of computer player the others don't
+# use: in teams with synchronous play and other rules (tests/ai4_team.cfg), and with
+# simultaneous play, traces, talking tanks and the free market (tests/ai4_rules.cfg))
 # must give the same trace, state record (--state-log) and sound log
 # (--sound-log) in the recompiled build and the interpreter, and the same
 # picture in every frame and the same sounds with the native heap and
@@ -38,7 +40,7 @@ cd "$ROOT" || exit 1
 OUT=build/eq
 mkdir -p "$OUT" build/shots
 
-ms() { case $1 in ai4|ai4_320|ai4_arms) echo 300000;; ai4_1024|ai4_mtn) echo 120000;; cover) echo 90000;; mouse) echo 7000;; big) echo 60000;; shop_big) echo 120000;; walkfire) echo 18500;; mod2) echo 21600;; rounds) echo 240000;; weapons) echo 150000;; esac; }
+ms() { case $1 in ai4|ai4_320|ai4_arms) echo 300000;; ai4_1024|ai4_mtn|ai4_team|ai4_rules) echo 120000;; cover) echo 90000;; mouse) echo 7000;; big) echo 60000;; shop_big) echo 120000;; walkfire) echo 18500;; mod2) echo 21600;; rounds) echo 240000;; weapons) echo 150000;; esac; }
 pad() { case $1 in cover|ai4*) echo "";; *) echo "--pad";; esac; }
 fresh() { # a clean game directory with the port's first-start settings
 	rm -rf "$1"; mkdir -p "$1"
@@ -78,7 +80,7 @@ poll() { # test mode: the poll clock runs
 	run scorch $1 px_$1 "$l --rewrite-check 100000 --rewrite-trace $OUT/px_$1.rwt --frame-log-all $OUT/px_$1.frames --sound-log $OUT/px_$1.snd --state-log $OUT/px_$1.state" $2 &
 	run scorch $1 pr_$1 "$l --no-rewrite --rewrite-trace $OUT/pr_$1.rwt --frame-log-all $OUT/pr_$1.frames --sound-log $OUT/pr_$1.snd --state-log $OUT/pr_$1.state" $2 &
 }
-POLL="ai4:640x480 ai4_320:320x240 ai4_1024:1024x768 ai4_arms:640x480 ai4_mtn:640x480"
+POLL="ai4:640x480 ai4_320:320x240 ai4_1024:1024x768 ai4_arms:640x480 ai4_mtn:640x480 ai4_team:640x480 ai4_rules:640x480"
 for tm in $POLL; do poll "${tm%%:*}" "${tm#*:}"; done
 wait
 fail=0
