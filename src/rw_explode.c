@@ -304,10 +304,10 @@ int rw_explode_dots4(void)
 	for (int i = 0; i < 4; i++) {
 		if (i)
 			rSP = (uint16_t)alu_add(rSP, 4, 0, 2, 0x0);
-		rAX = MVW(ce36);
+		rAX = DGW(0xce36);
 		rAX = (uint16_t)((i & 1) ? alu_sub(rAX, rDI, 0, 2, 0x0) : alu_add(rAX, rDI, 0, 2, 0x0));
 		push16(rAX);
-		rAX = MVW(ce34);
+		rAX = DGW(0xce34);
 		rAX = (uint16_t)((i & 2) ? alu_sub(rAX, rSI, 0, 2, 0x3f) : alu_add(rAX, rSI, 0, 2, 0x3f));
 		push16(rAX);
 		IC(i ? 9 : 8);
@@ -395,9 +395,9 @@ int rw_explode_rays(void)
 	IC(6);
 	CALLF(0x467b, 0x0005, 0x058b); /* the colour's palette entry */
 	rSP = (uint16_t)alu_add(rSP, 8, 0, 2, 0x0);
-	SET_MVW(ce34, rDI);
+	SET_DGW(0xce34, rDI);
 	rAX = BPW(8);
-	SET_MVW(ce36, rAX);
+	SET_DGW(0xce36, rAX);
 	SET_BPW(-0xa, 5);
 	IC(6);
 	for (;;) {

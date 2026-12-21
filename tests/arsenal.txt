@@ -1,0 +1,449 @@
+# arsenal: two people (Seth and Ann) at one keyboard with $1,000,000, for the poll
+# clock. Each buys, by clicking the shop's rows, every weapon but the Missile, the
+# two nukes and the Tracer (the computer matches fire those), on both pages of the
+# list; then on every turn each presses D, Tab (the next weapon) and Space (fire),
+# so the weapons go off one after another, round after round (tests/arsenal.cfg).
+1500 key s
+2500 type Seth
+3200 key enter
+4000 key enter
+5000 type Ann
+5800 key enter
+6600 key enter
+9500 mickeys -4000 -4000
+9560 mickeys 200 282
+9700 click
+10200 mickeys -4000 -4000
+10260 mickeys 200 322
+10400 click
+10900 mickeys -4000 -4000
+10960 mickeys 200 362
+11100 click
+11600 mickeys -4000 -4000
+11660 mickeys 200 402
+11800 click
+12300 mickeys -4000 -4000
+12360 mickeys 200 442
+12500 click
+13000 mickeys -4000 -4000
+13060 mickeys 200 482
+13200 click
+13700 mickeys -4000 -4000
+13760 mickeys 200 562
+13900 click
+14400 mickeys -4000 -4000
+14460 mickeys 200 602
+14600 click
+15100 mickeys -4000 -4000
+15160 mickeys 200 642
+15300 click
+15800 mickeys -4000 -4000
+15860 mickeys 200 682
+16000 click
+16500 mickeys -4000 -4000
+16560 mickeys 200 722
+16700 click
+17200 mickeys -4000 -4000
+17260 mickeys 200 762
+17400 click
+17900 mickeys -4000 -4000
+17960 mickeys 200 802
+18100 click
+18600 mickeys -4000 -4000
+18660 mickeys 200 842
+18800 click
+19300 mickeys -4000 -4000
+19360 mickeys 200 882
+19500 click
+20000 mickeys -4000 -4000
+20060 mickeys 200 922
+20200 click
+20700 mickeys -4000 -4000
+20760 mickeys 416 920
+20900 click
+21400 mickeys -4000 -4000
+21460 mickeys 200 122
+21600 click
+22100 mickeys -4000 -4000
+22160 mickeys 200 162
+22300 click
+22800 mickeys -4000 -4000
+22860 mickeys 200 202
+23000 click
+23500 mickeys -4000 -4000
+23560 mickeys 200 242
+23700 click
+24200 mickeys -4000 -4000
+24260 mickeys 200 282
+24400 click
+24900 mickeys -4000 -4000
+24960 mickeys 200 322
+25100 click
+25600 mickeys -4000 -4000
+25660 mickeys 200 362
+25800 click
+26300 mickeys -4000 -4000
+26360 mickeys 200 402
+26500 click
+27000 mickeys -4000 -4000
+27060 mickeys 200 442
+27200 click
+27700 mickeys -4000 -4000
+27760 mickeys 200 482
+27900 click
+28400 mickeys -4000 -4000
+28460 mickeys 200 522
+28600 click
+29600 key d
+32600 mickeys -4000 -4000
+32660 mickeys 200 282
+32800 click
+33300 mickeys -4000 -4000
+33360 mickeys 200 322
+33500 click
+34000 mickeys -4000 -4000
+34060 mickeys 200 362
+34200 click
+34700 mickeys -4000 -4000
+34760 mickeys 200 402
+34900 click
+35400 mickeys -4000 -4000
+35460 mickeys 200 442
+35600 click
+36100 mickeys -4000 -4000
+36160 mickeys 200 482
+36300 click
+36800 mickeys -4000 -4000
+36860 mickeys 200 562
+37000 click
+37500 mickeys -4000 -4000
+37560 mickeys 200 602
+37700 click
+38200 mickeys -4000 -4000
+38260 mickeys 200 642
+38400 click
+38900 mickeys -4000 -4000
+38960 mickeys 200 682
+39100 click
+39600 mickeys -4000 -4000
+39660 mickeys 200 722
+39800 click
+40300 mickeys -4000 -4000
+40360 mickeys 200 762
+40500 click
+41000 mickeys -4000 -4000
+41060 mickeys 200 802
+41200 click
+41700 mickeys -4000 -4000
+41760 mickeys 200 842
+41900 click
+42400 mickeys -4000 -4000
+42460 mickeys 200 882
+42600 click
+43100 mickeys -4000 -4000
+43160 mickeys 200 922
+43300 click
+43800 mickeys -4000 -4000
+43860 mickeys 416 920
+44000 click
+44500 mickeys -4000 -4000
+44560 mickeys 200 122
+44700 click
+45200 mickeys -4000 -4000
+45260 mickeys 200 162
+45400 click
+45900 mickeys -4000 -4000
+45960 mickeys 200 202
+46100 click
+46600 mickeys -4000 -4000
+46660 mickeys 200 242
+46800 click
+47300 mickeys -4000 -4000
+47360 mickeys 200 282
+47500 click
+48000 mickeys -4000 -4000
+48060 mickeys 200 322
+48200 click
+48700 mickeys -4000 -4000
+48760 mickeys 200 362
+48900 click
+49400 mickeys -4000 -4000
+49460 mickeys 200 402
+49600 click
+50100 mickeys -4000 -4000
+50160 mickeys 200 442
+50300 click
+50800 mickeys -4000 -4000
+50860 mickeys 200 482
+51000 click
+51500 mickeys -4000 -4000
+51560 mickeys 200 522
+51700 click
+52700 key d
+58700 key d
+59000 key tab
+59400 key space
+64700 key d
+65000 key tab
+65400 key space
+70700 key d
+71000 key tab
+71400 key space
+76700 key d
+77000 key tab
+77400 key space
+82700 key d
+83000 key tab
+83400 key space
+88700 key d
+89000 key tab
+89400 key space
+94700 key d
+95000 key tab
+95400 key space
+100700 key d
+101000 key tab
+101400 key space
+106700 key d
+107000 key tab
+107400 key space
+112700 key d
+113000 key tab
+113400 key space
+118700 key d
+119000 key tab
+119400 key space
+124700 key d
+125000 key tab
+125400 key space
+130700 key d
+131000 key tab
+131400 key space
+136700 key d
+137000 key tab
+137400 key space
+142700 key d
+143000 key tab
+143400 key space
+148700 key d
+149000 key tab
+149400 key space
+154700 key d
+155000 key tab
+155400 key space
+160700 key d
+161000 key tab
+161400 key space
+166700 key d
+167000 key tab
+167400 key space
+172700 key d
+173000 key tab
+173400 key space
+178700 key d
+179000 key tab
+179400 key space
+184700 key d
+185000 key tab
+185400 key space
+190700 key d
+191000 key tab
+191400 key space
+196700 key d
+197000 key tab
+197400 key space
+202700 key d
+203000 key tab
+203400 key space
+208700 key d
+209000 key tab
+209400 key space
+214700 key d
+215000 key tab
+215400 key space
+220700 key d
+221000 key tab
+221400 key space
+226700 key d
+227000 key tab
+227400 key space
+232700 key d
+233000 key tab
+233400 key space
+238700 key d
+239000 key tab
+239400 key space
+244700 key d
+245000 key tab
+245400 key space
+250700 key d
+251000 key tab
+251400 key space
+256700 key d
+257000 key tab
+257400 key space
+262700 key d
+263000 key tab
+263400 key space
+268700 key d
+269000 key tab
+269400 key space
+274700 key d
+275000 key tab
+275400 key space
+280700 key d
+281000 key tab
+281400 key space
+286700 key d
+287000 key tab
+287400 key space
+292700 key d
+293000 key tab
+293400 key space
+298700 key d
+299000 key tab
+299400 key space
+304700 key d
+305000 key tab
+305400 key space
+310700 key d
+311000 key tab
+311400 key space
+316700 key d
+317000 key tab
+317400 key space
+322700 key d
+323000 key tab
+323400 key space
+328700 key d
+329000 key tab
+329400 key space
+334700 key d
+335000 key tab
+335400 key space
+340700 key d
+341000 key tab
+341400 key space
+346700 key d
+347000 key tab
+347400 key space
+352700 key d
+353000 key tab
+353400 key space
+358700 key d
+359000 key tab
+359400 key space
+364700 key d
+365000 key tab
+365400 key space
+370700 key d
+371000 key tab
+371400 key space
+376700 key d
+377000 key tab
+377400 key space
+382700 key d
+383000 key tab
+383400 key space
+388700 key d
+389000 key tab
+389400 key space
+394700 key d
+395000 key tab
+395400 key space
+400700 key d
+401000 key tab
+401400 key space
+406700 key d
+407000 key tab
+407400 key space
+412700 key d
+413000 key tab
+413400 key space
+418700 key d
+419000 key tab
+419400 key space
+424700 key d
+425000 key tab
+425400 key space
+430700 key d
+431000 key tab
+431400 key space
+436700 key d
+437000 key tab
+437400 key space
+442700 key d
+443000 key tab
+443400 key space
+448700 key d
+449000 key tab
+449400 key space
+454700 key d
+455000 key tab
+455400 key space
+460700 key d
+461000 key tab
+461400 key space
+466700 key d
+467000 key tab
+467400 key space
+472700 key d
+473000 key tab
+473400 key space
+478700 key d
+479000 key tab
+479400 key space
+484700 key d
+485000 key tab
+485400 key space
+490700 key d
+491000 key tab
+491400 key space
+496700 key d
+497000 key tab
+497400 key space
+502700 key d
+503000 key tab
+503400 key space
+508700 key d
+509000 key tab
+509400 key space
+514700 key d
+515000 key tab
+515400 key space
+520700 key d
+521000 key tab
+521400 key space
+526700 key d
+527000 key tab
+527400 key space
+532700 key d
+533000 key tab
+533400 key space
+538700 key d
+539000 key tab
+539400 key space
+544700 key d
+545000 key tab
+545400 key space
+550700 key d
+551000 key tab
+551400 key space
+556700 key d
+557000 key tab
+557400 key space
+562700 key d
+563000 key tab
+563400 key space
+568700 key d
+569000 key tab
+569400 key space
+574700 key d
+575000 key tab
+575400 key space
+580700 key d
+581000 key tab
+581400 key space
+586700 key d
+587000 key tab
+587400 key space

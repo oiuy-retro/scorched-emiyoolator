@@ -628,7 +628,7 @@ L_1997:;
 	goto L_19b4;
 L_19a6:;
 	rDX = (uint16_t)alu_sub(0, rDX, 0, 2, 0x0);
-	{ (void)alu_sub(rDX, MVW(c6b2), 0, 2, 0x3f); }
+	{ (void)alu_sub(rDX, DGW(0xc6b2), 0, 2, 0x3f); }
 	IC(3);
 	if (cond(15)) {
 		LOOP(0x1994);
@@ -3396,7 +3396,7 @@ L_5615:;
 	IC(2);
 	goto L_563f;
 L_562b:;
-	(void)alu_sub(MVW(c8c4), 0x0, 0, 2, 0x8);
+	(void)alu_sub(DGW(0xc8c4), 0x0, 0, 2, 0x8);
 	IC(2);
 	if (cond(5))
 		goto L_563f;
@@ -3404,7 +3404,7 @@ L_562b:;
 	IC(2);
 	if (cond(5))
 		goto L_563f;
-	SET_MVW(c8c4, 0x1);
+	SET_DGW(0xc8c4, 0x1);
 	IC(1);
 L_563f:;
 	les_bx(0x6);

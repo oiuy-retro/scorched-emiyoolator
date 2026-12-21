@@ -71,7 +71,7 @@ module 2dd4 shop ? the shop and the players/teams screens ("~Players", "~Teams",
 module 2f86 sliders ? number settings ("Minimum", "~%d")
 module 3005 dlg3005 ? a dialog with drawing
 module 3086 fx_3086 ? effect, floating point
-module 30cd unused30cd ? two functions nothing calls
+module 30cd unused30cd ? two functions reached only through a pointer, during play (sound, drawing, floating point); first thought unused
 module 311b save_dlg ? dialogs that save settings
 module 31a8 score source file score.cpp: scoring
 module 3205 score_ui ? the score screens ("(of 4)", "%s: %d")
