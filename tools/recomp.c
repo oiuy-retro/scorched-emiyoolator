@@ -950,9 +950,6 @@ static const char *const R32[8] = { "cpu.r[0].d", "cpu.r[1].d", "cpu.r[2].d", "c
 static const char *const SR[6] = { "sES", "sCS", "sSS", "sDS", "cpu.s[S_FS]", "cpu.s[S_GS]" };
 static const char *const RDF[5] = { "", "rd8", "rd16", "", "rd32" };
 static const char *const WRF[5] = { "", "wr8", "wr16", "", "wr32" };
-/* a constant offset in DS: no moved variable's guard there (src/cpu.h) */
-static const char *const RDD[5] = { "", "rdd8", "rdd16", "", "rdd32" };
-static const char *const WRD[5] = { "", "wrd8", "wrd16", "", "wrd32" };
 /* SS-relative: the stack is never video memory (cpu.h) */
 static const char *const RDS[5] = { "", "rds8", "rds16", "", "rds32" };
 static const char *const WRS[5] = { "", "wrs8", "wrs16", "", "wrs32" };
@@ -997,7 +994,7 @@ static void rd_expr(const Operand *o, int sz, const char *addr, char *b, size_t 
 			snprintf(l, sizeof(l), "%s", addr);
 		else
 			lin_expr(o, l, sizeof(l));
-		snprintf(b, n, "%s(%s)", o->seg == S_SS ? RDS[sz] : !addr && o->seg == S_DS && o->ea == EA_DISP ? RDD[sz] : RDF[sz], l);
+		snprintf(b, n, "%s(%s)", o->seg == S_SS ? RDS[sz] : RDF[sz], l);
 		break;
 	}
 }
@@ -1014,9 +1011,7 @@ static void wr_stmt(FILE *f, const Operand *o, int sz, const char *addr, const c
 			snprintf(l, sizeof(l), "%s", addr);
 		else
 			lin_expr(o, l, sizeof(l));
-		fprintf(f, "%s(%s, (%s)(%s));",
-		        o->seg == S_SS ? WRS[sz] : !addr && o->seg == S_DS && o->ea == EA_DISP ? WRD[sz] : WRF[sz], l,
-		        TY[sz], v);
+		fprintf(f, "%s(%s, (%s)(%s));", o->seg == S_SS ? WRS[sz] : WRF[sz], l, TY[sz], v);
 		break;
 	}
 }

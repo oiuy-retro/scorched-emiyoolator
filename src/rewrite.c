@@ -541,8 +541,13 @@ static const uint8_t rw_calls_out[RW_COUNT] = {
 	[RW_options_02fd] = 1, [RW_options_03eb] = 1, [RW_options_041d] = 1, [RW_fx_3086_000d] = 1,
 	[RW_fx_3086_0111] = 1, [RW_fx_3086_01c1] = 1, [RW_fx_3086_03bd] = 1, [RW_fx30cd_0003] = 1,
 	[RW_fx30cd_027b] = 1, [RW_misc3cbc_0000] = 1, [RW_snd_0002] = 1,
+	[RW_round_0a90] = 1, [RW_main_0e84] = 1, [RW_sliders_000c] = 1, [RW_sliders_002e] = 1,
+	[RW_sliders_00b2] = 1, [RW_sliders_0436] = 1, [RW_sliders_059a] = 1, [RW_sliders_0650] = 1,
+	[RW_save_dlg_000f] = 1, [RW_save_dlg_008b] = 1, [RW_save_dlg_00b6] = 1, [RW_save_dlg_0119] = 1,
+	[RW_save_dlg_012e] = 1, [RW_save_dlg_033a] = 1, [RW_save_dlg_0686] = 1, [RW_score_0001] = 1,
+	[RW_title_0066] = 1, [RW_cfg_text_05c6] = 1, [RW_dlg_39b5] = 1,
 };
-static int rw_inside, check_every, all_ok;
+static int rw_inside, check_every;
 static FILE *trace_f;
 static uint64_t trace_run = 0xcbf29ce484222325ull, trace_n[RW_COUNT];
 static int rw_rewrite = 1, rw_skip;
@@ -573,7 +578,6 @@ void rw_init(int on, int check, const char *trace_file)
 			LOG("rewrite: %s at %04x:%04x does not match this SCORCH.EXE, left to the original code",
 			    rw_tab[i].name, rw_tab[i].cs, rw_tab[i].ip);
 	}
-	all_ok = n == RW_COUNT;
 	check_every = check > 0 ? check : 0;
 	if (trace_file && !(trace_f = fopen(trace_file, "w")))
 		LOG("rewrite: can't write %s", trace_file);
@@ -851,9 +855,11 @@ static int rw_check(int id, int full)
 
 static uint64_t hash_bytes(uint64_t h, uint32_t a, uint32_t n)
 {
+	static uint8_t tmp[0x10000];
+	const uint8_t *m = mv_bytes(a, n, tmp); /* the data segment where it is (mv.h) */
 	uint32_t i;
 	for (i = 0; i < n; i++)
-		h = (h ^ mem[a + i]) * 0x100000001b3ull;
+		h = (h ^ m[i]) * 0x100000001b3ull;
 	return h;
 }
 
@@ -914,11 +920,8 @@ static void trace(int id, char what)
 	if (!all)
 		return;
 	/* on a written return, also the game's data segment */
-	if (what == 'X') {
-		mv_view_begin(); /* the moved variables at their place (mv.h) */
+	if (what == 'X')
 		h = hash_seg(h, sDS, 0, 0x10000);
-		mv_view_end();
-	}
 	fprintf(trace_f, "%s %c %llu cs:ip %04x:%04x ax %04x bx %04x cx %04x dx %04x si %04x di %04x bp %04x sp %04x "
 	                 "ds %04x es %04x ss %04x",
 	        rw_tab[id].name, what, (unsigned long long)cpu.icount, sCS, cpu.ip, rAX, rBX, rCX, rDX, rSI, rDI, rBP,
@@ -955,10 +958,9 @@ int rw_run(int id)
 		/* traced, not run twice */
 		rw_calls[id]++;
 		trace(id, 'E');
-		if (id == RW_main_001d && rw_rewrite && !check_every && all_ok) {
-			/* the game's main(): the moved variables (mv.h) live natively
-			 * while it runs, if every rewrite runs (an original that runs
-			 * instead could reach one without its guard) */
+		if (id == RW_main_001d && rw_rewrite && !check_every) {
+			/* the game's main(): its data segment (mv.h) lives natively
+			 * while it runs */
 			int done;
 			mv_start();
 			done = rw_tab[id].fn();

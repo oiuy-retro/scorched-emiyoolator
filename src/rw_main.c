@@ -10,6 +10,7 @@
  * where the translated code has them.
  */
 #include "rewrite_impl.h"
+#include "dg_names.h"
 #include "hal.h"
 #include "x87.h"
 
@@ -117,7 +118,7 @@ L_00dd:;
 	IC(3);
 	if (cond(5))
 		goto L_010a;
-	SET_DGW(0x6e26, rDI);
+	SET_DGW(DG_CFG_GRAPHICS_MODE, rDI);
 	SET_BPW(-0x2, 0x0);
 	SET_BPW(-0x8, 0x1);
 	IC(4);
@@ -126,7 +127,7 @@ L_010a:;
 	rDI = (uint16_t)alu_inc(rDI, 2, 0x0);
 	IC(1);
 L_010b:;
-	{ (void)alu_sub(rDI, DGW(0x6dca), 0, 2, 0x30); }
+	{ (void)alu_sub(rDI, DGW(DG_MODE_COUNT), 0, 2, 0x30); }
 	IC(2);
 	if (cond(12)) {
 		LOOP(0x00d0);
@@ -262,7 +263,7 @@ L_01d1:;
 	IC(3);
 	if (cond(13))
 		goto L_0220;
-	SET_DGW(0x5110, 0x0);
+	SET_DGW(DG_CFG_SKY, 0x0);
 	IC(1);
 L_0220:;
 	SET_DGW(0xef2a, 0x97);
@@ -409,7 +410,7 @@ L_0220:;
 	IC(5);
 	CALLF_PTR(0xeef4, 0x03a7);
 	rSP = (uint16_t)alu_add(rSP, 0x6, 0, 2, 0x0);
-	(void)alu_sub(DGW(0xef44), 0x0, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_POINTER), 0x0, 0, 2, 0x3f);
 	IC(3);
 	if (cond(4))
 		goto L_03c1;
@@ -419,7 +420,7 @@ L_0220:;
 	IC(2);
 	if (cond(5))
 		goto L_03c1;
-	SET_DGW(0x502e, 0x1);
+	SET_DGW(DG_CFG_BIOS_KEYBOARD, 0x1);
 	IC(1);
 L_03c1:;
 	push16(DGW(0xef2a));
@@ -542,14 +543,14 @@ L_04db:;
 	SET_DGW(0x50f6, 0x0);
 	IC(4);
 	CALLF(0x234a, 0x02bd, 0x04f2);
-	(void)alu_sub(DGW(0x516c), 0x0, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_INITIAL_CASH + 2), 0x0, 0, 2, 0x3f);
 	IC(2);
 	if (cond(12))
 		goto L_0525;
 	IC(1);
 	if (cond(15))
 		goto L_0503;
-	(void)alu_sub(DGW(0x516a), 0xbb8, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_INITIAL_CASH), 0xbb8, 0, 2, 0x3f);
 	IC(2);
 	if (cond(6))
 		goto L_0525;
@@ -602,7 +603,7 @@ int rw_main_05ee(void)
 	IC(1);
 	goto L_0696;
 L_05ff:;
-	rAX = DGW(0x5188);
+	rAX = DGW(DG_CFG_PLAY_MODE);
 	rAX = (uint16_t)alu_logic((uint32_t)(rAX) | (uint32_t)(rAX), 2, 0x3f);
 	IC(3);
 	if (cond(4))
@@ -639,7 +640,7 @@ L_0620:;
 	rCX = pop16();
 	IC(4);
 	CALL_OWN(0x0f25, 0x063d);
-	rAX = DGW(0x5188);
+	rAX = DGW(DG_CFG_PLAY_MODE);
 	rAX = (uint16_t)alu_logic((uint32_t)(rAX) | (uint32_t)(rAX), 2, 0x3f);
 	IC(3);
 	if (cond(4))
@@ -694,7 +695,7 @@ L_0678:;
 	goto L_06a2;
 L_0696:;
 	rAX = DGW(0xe342);
-	{ (void)alu_sub(rAX, DGW(0x5160), 0, 2, 0x3f); }
+	{ (void)alu_sub(rAX, DGW(DG_CFG_MAXROUNDS), 0, 2, 0x3f); }
 	IC(3);
 	if (cond(13))
 		goto L_06a2;
@@ -723,7 +724,7 @@ L_0708:;
 	CALLF(0x1b5a, 0x2a0e, 0x070d);
 	IC(1);
 	CALLF(0x22f6, 0x0220, 0x0712);
-	(void)alu_sub(DGW(0x50ee), 0x0, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_FAST_COMPUTERS), 0x0, 0, 2, 0x3f);
 	IC(2);
 	if (cond(4))
 		goto L_0729;
@@ -761,7 +762,7 @@ L_0748:;
 L_074a:;
 	rSI = (uint16_t)alu_inc(rSI, 2, 0x0);
 	rAX = rSI;
-	{ (void)alu_sub(rAX, DGW(0x50d4), 0, 2, 0x8); }
+	{ (void)alu_sub(rAX, DGW(DG_CFG_MAXPLAYERS), 0, 2, 0x8); }
 	IC(4);
 	if (cond(5))
 		goto L_0755;
@@ -820,7 +821,7 @@ L_07a2:;
 L_07ca:;
 	rSI = (uint16_t)alu_inc(rSI, 2, 0x0);
 	rAX = rSI;
-	{ (void)alu_sub(rAX, DGW(0x50d4), 0, 2, 0x3f); }
+	{ (void)alu_sub(rAX, DGW(DG_CFG_MAXPLAYERS), 0, 2, 0x3f); }
 	IC(4);
 	if (cond(5))
 		goto L_07d5;
@@ -1223,7 +1224,7 @@ int rw_main_0a43(void)
 	push16(rSI);
 	push16(rDI);
 	STACK_CHECK(5, 0x0a54);
-	rBX = DGW(0x519c);
+	rBX = DGW(DG_CFG_PLAY_ORDER);
 	{ (void)alu_sub(rBX, 0x3, 0, 2, 0x3f); }
 	IC(3);
 	if (cond(6))
@@ -1261,7 +1262,7 @@ L_0a6b:;
 	rSI = (uint16_t)alu_inc(rSI, 2, 0x0);
 	IC(8);
 L_0a82:;
-	{ (void)alu_sub(rSI, DGW(0x50d4), 0, 2, 0x3f); }
+	{ (void)alu_sub(rSI, DGW(DG_CFG_MAXPLAYERS), 0, 2, 0x3f); }
 	IC(2);
 	if (cond(12)) {
 		LOOP(0x0a6b);
@@ -1275,14 +1276,14 @@ L_0a82:;
 	IC(3);
 	goto L_0b04;
 L_0a94:;
-	push16(DGW(0x50d4));
+	push16(DGW(DG_CFG_MAXPLAYERS));
 	IC(2);
 	CALLF(0x2d09, 0x048b, 0x0a9d);
 	rCX = pop16();
 	rDI = rAX;
 	IC(2);
 L_0aa0:;
-	push16(DGW(0x50d4));
+	push16(DGW(DG_CFG_MAXPLAYERS));
 	IC(2);
 	CALLF(0x2d09, 0x048b, 0x0aa9);
 	rCX = pop16();
@@ -1328,7 +1329,7 @@ L_0b04:;
 		LOOP(0x0a94);
 		goto L_0a94;
 	}
-	push16(DGW(0x50d4));
+	push16(DGW(DG_CFG_MAXPLAYERS));
 	IC(2);
 	CALLF(0x2d09, 0x048b, 0x0b12);
 	rCX = pop16();
@@ -1350,7 +1351,7 @@ L_0b1d:;
 	rSI = (uint16_t)alu_inc(rSI, 2, 0x0);
 	IC(8);
 L_0b34:;
-	{ (void)alu_sub(rSI, DGW(0x50d4), 0, 2, 0x3f); }
+	{ (void)alu_sub(rSI, DGW(DG_CFG_MAXPLAYERS), 0, 2, 0x3f); }
 	IC(2);
 	if (cond(12)) {
 		LOOP(0x0b1d);
@@ -1364,14 +1365,14 @@ L_0b34:;
 	IC(3);
 	goto L_0bb6;
 L_0b46:;
-	push16(DGW(0x50d4));
+	push16(DGW(DG_CFG_MAXPLAYERS));
 	IC(2);
 	CALLF(0x2d09, 0x048b, 0x0b4f);
 	rCX = pop16();
 	rDI = rAX;
 	IC(2);
 L_0b52:;
-	push16(DGW(0x50d4));
+	push16(DGW(DG_CFG_MAXPLAYERS));
 	IC(2);
 	CALLF(0x2d09, 0x048b, 0x0b5b);
 	rCX = pop16();
@@ -1421,7 +1422,7 @@ L_0bb6:;
 	IC(2);
 	if (cond(5))
 		goto L_0bd1;
-	push16(DGW(0x50d4));
+	push16(DGW(DG_CFG_MAXPLAYERS));
 	IC(2);
 	CALLF(0x2d09, 0x048b, 0x0bcb);
 	rCX = pop16();
@@ -1433,7 +1434,7 @@ L_0bd1:;
 	rAX = (uint16_t)alu_inc(rAX, 2, 0x0);
 	SET_DGW(0xe4f4, rAX);
 	rAX = DGW(0xe4f4);
-	{ (void)alu_sub(rAX, DGW(0x50d4), 0, 2, 0x30); }
+	{ (void)alu_sub(rAX, DGW(DG_CFG_MAXPLAYERS), 0, 2, 0x30); }
 	IC(6);
 	if (cond(12))
 		goto L_0be7;
@@ -1465,7 +1466,7 @@ L_0c0e:;
 	rSI = (uint16_t)alu_inc(rSI, 2, 0x0);
 	IC(1);
 L_0c0f:;
-	{ (void)alu_sub(rSI, DGW(0x50d4), 0, 2, 0x30); }
+	{ (void)alu_sub(rSI, DGW(DG_CFG_MAXPLAYERS), 0, 2, 0x30); }
 	IC(2);
 	if (cond(12)) {
 		LOOP(0x0beb);
@@ -1480,7 +1481,7 @@ L_0c15:;
 	IC(6);
 	goto L_0d23;
 L_0c2b:;
-	push16(DGW(0x50d4));
+	push16(DGW(DG_CFG_MAXPLAYERS));
 	IC(2);
 	CALLF(0x2d09, 0x048b, 0x0c34);
 	rCX = pop16();
@@ -1498,11 +1499,11 @@ L_0c2b:;
 L_0c4b:;
 	rAX = rSI;
 	rAX = (uint16_t)alu_add(rAX, DGW(0xe4f4), 0, 2, 0x0);
-	{ (void)alu_sub(rAX, DGW(0x50d4), 0, 2, 0x30); }
+	{ (void)alu_sub(rAX, DGW(DG_CFG_MAXPLAYERS), 0, 2, 0x30); }
 	IC(4);
 	if (cond(13))
 		goto L_0c76;
-	rBX = DGW(0x50d4);
+	rBX = DGW(DG_CFG_MAXPLAYERS);
 	rBX = (uint16_t)alu_sub(rBX, rSI, 0, 2, 0x0);
 	rBX = (uint16_t)alu_add(rBX, rBX, 0, 2, 0x0);
 	rAX = (uint16_t)((uint16_t)(rBP + 0xffbe));
@@ -1515,7 +1516,7 @@ L_0c4b:;
 	IC(11);
 	goto L_0c97;
 L_0c76:;
-	rBX = DGW(0x50d4);
+	rBX = DGW(DG_CFG_MAXPLAYERS);
 	rBX = (uint16_t)alu_sub(rBX, rSI, 0, 2, 0x0);
 	rBX = (uint16_t)alu_add(rBX, rBX, 0, 2, 0x0);
 	rAX = (uint16_t)((uint16_t)(rBP + 0xffbe));
@@ -1525,7 +1526,7 @@ L_0c76:;
 	rAX = (uint16_t)alu_add(rAX, 0xd568, 0, 2, 0x0);
 	rBX = rSI;
 	rBX = (uint16_t)alu_add(rBX, DGW(0xe4f4), 0, 2, 0x0);
-	rBX = (uint16_t)alu_sub(rBX, DGW(0x50d4), 0, 2, 0x0);
+	rBX = (uint16_t)alu_sub(rBX, DGW(DG_CFG_MAXPLAYERS), 0, 2, 0x0);
 	IC(11);
 L_0c97:;
 	rBX = (uint16_t)alu_shift(23, rBX, 2, 2, 0x0);
@@ -1534,7 +1535,7 @@ L_0c97:;
 	rSI = (uint16_t)alu_inc(rSI, 2, 0x0);
 	IC(4);
 L_0ca3:;
-	{ (void)alu_sub(rSI, DGW(0x50d4), 0, 2, 0x3f); }
+	{ (void)alu_sub(rSI, DGW(DG_CFG_MAXPLAYERS), 0, 2, 0x3f); }
 	IC(2);
 	if (cond(12)) {
 		LOOP(0x0c4b);
@@ -1543,7 +1544,7 @@ L_0ca3:;
 	IC(1);
 	goto L_0d23;
 L_0cab:;
-	push16(DGW(0x50d4));
+	push16(DGW(DG_CFG_MAXPLAYERS));
 	IC(2);
 	CALLF(0x2d09, 0x048b, 0x0cb4);
 	rCX = pop16();
@@ -1561,7 +1562,7 @@ L_0cab:;
 L_0ccb:;
 	rAX = rSI;
 	rAX = (uint16_t)alu_add(rAX, DGW(0xe4f4), 0, 2, 0x0);
-	{ (void)alu_sub(rAX, DGW(0x50d4), 0, 2, 0x30); }
+	{ (void)alu_sub(rAX, DGW(DG_CFG_MAXPLAYERS), 0, 2, 0x30); }
 	IC(4);
 	if (cond(13))
 		goto L_0cf2;
@@ -1586,7 +1587,7 @@ L_0cf2:;
 	rAX = (uint16_t)alu_add(rAX, 0xd568, 0, 2, 0x0);
 	rBX = rSI;
 	rBX = (uint16_t)alu_add(rBX, DGW(0xe4f4), 0, 2, 0x0);
-	rBX = (uint16_t)alu_sub(rBX, DGW(0x50d4), 0, 2, 0x0);
+	rBX = (uint16_t)alu_sub(rBX, DGW(DG_CFG_MAXPLAYERS), 0, 2, 0x0);
 	IC(10);
 L_0d0f:;
 	rBX = (uint16_t)alu_shift(23, rBX, 2, 2, 0x0);
@@ -1595,7 +1596,7 @@ L_0d0f:;
 	rSI = (uint16_t)alu_inc(rSI, 2, 0x0);
 	IC(4);
 L_0d1b:;
-	{ (void)alu_sub(rSI, DGW(0x50d4), 0, 2, 0x3f); }
+	{ (void)alu_sub(rSI, DGW(DG_CFG_MAXPLAYERS), 0, 2, 0x3f); }
 	IC(2);
 	if (cond(12)) {
 		LOOP(0x0ccb);
@@ -1606,7 +1607,7 @@ L_0d1b:;
 L_0d23:;
 	IC(1);
 	CALLF(0x2124, 0x1a52, 0x0d28);
-	rAX = DGW(0x50d4);
+	rAX = DGW(DG_CFG_MAXPLAYERS);
 	SET_DGW(0xe340, rAX);
 	rAX = DGW(0xef3c);
 	rAX = (uint16_t)alu_sub(rAX, DGW(0xef42), 0, 2, 0x0);
@@ -1729,7 +1730,7 @@ L_0e0d:;
 	rSI = (uint16_t)alu_inc(rSI, 2, 0x0);
 	IC(3);
 L_0e6c:;
-	{ (void)alu_sub(rSI, DGW(0x50d4), 0, 2, 0x3f); }
+	{ (void)alu_sub(rSI, DGW(DG_CFG_MAXPLAYERS), 0, 2, 0x3f); }
 	IC(2);
 	if (cond(13))
 		goto L_0e75;
@@ -1863,11 +1864,11 @@ int rw_main_0ff5(void)
 	push16(rSI);
 	STACK_CHECK(4, 0x1005);
 	SET_BPW(-0x6, 0x0);
-	(void)alu_sub(DGW(0x50ea), 0x0, 0, 2, 0x8);
+	(void)alu_sub(DGW(DG_CFG_TEAM_MODE), 0x0, 0, 2, 0x8);
 	IC(3);
 	if (cond(4))
 		goto L_1018;
-	(void)alu_sub(DGW(0x50ea), 0x3, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_TEAM_MODE), 0x3, 0, 2, 0x3f);
 	IC(2);
 	if (cond(5))
 		goto L_1023;
@@ -1938,7 +1939,7 @@ int rw_main_1061(void)
 	push16(rSI);
 	push16(rDI);
 	STACK_CHECK(5, 0x1072);
-	(void)alu_sub(DGW(0x51a2), 0x0, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_BOMB_ICON), 0x0, 0, 2, 0x3f);
 	IC(2);
 	if (cond(5))
 		goto L_1087;
@@ -1963,7 +1964,7 @@ L_1093:;
 	IC(1);
 	goto L_10d1;
 L_10ac:;
-	rAX = DGW(0x5112);
+	rAX = DGW(DG_CFG_EXPLOSION_SCALE);
 	rAX = (uint16_t)alu_logic((uint32_t)(rAX) | (uint32_t)(rAX), 2, 0x8);
 	IC(3);
 	if (cond(4))
@@ -1989,7 +1990,7 @@ L_10cf:;
 	IC(1);
 	goto L_10f7;
 L_10d1:;
-	rAX = DGW(0x5112);
+	rAX = DGW(DG_CFG_EXPLOSION_SCALE);
 	{ (void)alu_sub(rAX, 0x1, 0, 2, 0x8); }
 	IC(3);
 	if (cond(4))
@@ -2094,7 +2095,7 @@ L_1169:;
 	IC(1);
 	goto L_1209;
 L_117c:;
-	(void)alu_sub(DGW(0x510a), 0x0, 0, 2, 0x8);
+	(void)alu_sub(DGW(DG_CFG_LOWMEM), 0x0, 0, 2, 0x8);
 	IC(2);
 	if (cond(4))
 		goto L_1186;
@@ -2160,7 +2161,7 @@ L_1186:;
 	IC(5);
 	goto L_123b;
 L_1209:;
-	(void)alu_sub(DGW(0x510a), 0x0, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_LOWMEM), 0x0, 0, 2, 0x3f);
 	IC(2);
 	if (cond(4))
 		goto L_123b;
@@ -2320,7 +2321,7 @@ int rw_title_0090(void)
 	les_bx(-0x4);
 	{ uint32_t A = LIN(sES, (uint16_t)(rBX + 0x0024)); uint16_t o_ = rd16(A), s_ = rd16(A + 2); rBX = o_; sES = s_; }
 	x87_fld_m64(LIN(sES, (uint16_t)(rBX + 0x26)));
-	rAX = DGW(0x50d4);
+	rAX = DGW(DG_CFG_MAXPLAYERS);
 	SET_BPW(-0x6, rAX);
 	x87_fild_m16(SSA(rBP - 0x6));
 	x87_reg(6, 0xd9);
@@ -2335,14 +2336,14 @@ int rw_title_0090(void)
 	x87_fld_m64(LIN(sES, (uint16_t)(rBX + 0x26)));
 	IC(4);
 	CALLF(0x0110, 0x14df, 0x00e4);
-	SET_DGW(0x50d4, rAX);
+	SET_DGW(DG_CFG_MAXPLAYERS, rAX);
 	rSI = 0x1;
 	IC(2);
 L_00ea:;
 	les_bx(-0x4);
 	{ uint32_t A = LIN(sES, (uint16_t)(rBX + 0x0028)); uint16_t o_ = rd16(A), s_ = rd16(A + 2); rBX = o_; sES = s_; }
 	x87_fld_m64(LIN(sES, (uint16_t)(rBX + 0x26)));
-	rAX = DGW(0x5160);
+	rAX = DGW(DG_CFG_MAXROUNDS);
 	SET_BPW(-0x6, rAX);
 	x87_fild_m16(SSA(rBP - 0x6));
 	x87_reg(6, 0xd9);
@@ -2357,7 +2358,7 @@ L_00ea:;
 	x87_fld_m64(LIN(sES, (uint16_t)(rBX + 0x26)));
 	IC(4);
 	CALLF(0x0110, 0x14df, 0x0120);
-	SET_DGW(0x5160, rAX);
+	SET_DGW(DG_CFG_MAXROUNDS, rAX);
 	rSI = 0x1;
 	IC(2);
 L_0126:;
@@ -2442,7 +2443,7 @@ L_18b7:;
 	SET_BPW(-0x30, 0xf);
 	IC(5);
 L_18d3:;
-	rAX = DGW(0x6e26);
+	rAX = DGW(DG_CFG_GRAPHICS_MODE);
 	SET_DGW(0x6312, rAX);
 	push16(DGW(0xef3a));
 	push16(0x64);
@@ -2488,7 +2489,7 @@ L_18d3:;
 	x87_fld_m32(DSA(0x6380));
 	rSP = (uint16_t)alu_sub(rSP, 0x8, 0, 2, 0x0);
 	x87_fst_m64(SSA(rBP - 0x86), 1);
-	rAX = DGW(0x50d4);
+	rAX = DGW(DG_CFG_MAXPLAYERS);
 	SET_BPW(-0x44, rAX);
 	x87_fild_m16(SSA(rBP - 0x44));
 	rSP = (uint16_t)alu_sub(rSP, 0x8, 0, 2, 0x0);
@@ -2518,7 +2519,7 @@ L_18d3:;
 	x87_fld_m32(DSA(0x633c));
 	rSP = (uint16_t)alu_sub(rSP, 0x8, 0, 2, 0x0);
 	x87_fst_m64(SSA(rBP - 0x86), 1);
-	rAX = DGW(0x5160);
+	rAX = DGW(DG_CFG_MAXROUNDS);
 	SET_BPW(-0x44, rAX);
 	x87_fild_m16(SSA(rBP - 0x44));
 	rSP = (uint16_t)alu_sub(rSP, 0x8, 0, 2, 0x0);
@@ -2875,22 +2876,22 @@ L_1d24:;
 	rCX = pop16();
 	IC(1);
 L_1d3a:;
-	rAX = DGW(0x516e);
+	rAX = DGW(DG_CFG_LAND1);
 	SET_BPW(-0x52, rAX);
-	rAX = DGW(0x5170);
+	rAX = DGW(DG_CFG_LAND2);
 	SET_BPW(-0x54, rAX);
-	rAX = DGW(0x5172);
+	rAX = DGW(DG_CFG_FLATLAND);
 	SET_BPW(-0x56, rAX);
-	SET_DGW(0x516e, 0x14);
-	SET_DGW(0x5170, 0x14);
-	SET_DGW(0x5172, 0x1);
-	rAX = DGW(0x5110);
+	SET_DGW(DG_CFG_LAND1, 0x14);
+	SET_DGW(DG_CFG_LAND2, 0x14);
+	SET_DGW(DG_CFG_FLATLAND, 0x1);
+	rAX = DGW(DG_CFG_SKY);
 	SET_BPW(-0x58, rAX);
 	(void)alu_sub(DGW(0x6e2c), 0x100, 0, 2, 0x30);
 	IC(13);
 	if (cond(12))
 		goto L_1d72;
-	SET_DGW(0x5110, 0x4);
+	SET_DGW(DG_CFG_SKY, 0x4);
 	IC(1);
 L_1d72:;
 	SET_DGW(0x6310, 0x1);
@@ -2921,13 +2922,13 @@ L_1d8f:;
 	CALLF(0x234a, 0x083f, 0x1da6);
 	rSP = (uint16_t)alu_add(rSP, 0xc, 0, 2, 0x3f);
 	rAX = BPW(-0x52);
-	SET_DGW(0x516e, rAX);
+	SET_DGW(DG_CFG_LAND1, rAX);
 	rAX = BPW(-0x54);
-	SET_DGW(0x5170, rAX);
+	SET_DGW(DG_CFG_LAND2, rAX);
 	rAX = BPW(-0x56);
-	SET_DGW(0x5172, rAX);
+	SET_DGW(DG_CFG_FLATLAND, rAX);
 	rAX = BPW(-0x58);
-	SET_DGW(0x5110, rAX);
+	SET_DGW(DG_CFG_SKY, rAX);
 	SET_DGW(0x6310, 0x0);
 	IC(11);
 	CALLF(0x33d2, 0x00da, 0x1dcc);
@@ -3195,18 +3196,18 @@ L_1f68:;
 	IC(4);
 	CALLF(0x4029, 0x024c, 0x2028);
 	rSP = (uint16_t)alu_add(rSP, 0x4, 0, 2, 0x0);
-	(void)alu_sub(DGW(0xef46), 0x0, 0, 2, 0x8);
+	(void)alu_sub(DGW(DG_CFG_SOUND), 0x0, 0, 2, 0x8);
 	IC(3);
 	if (cond(5))
 		goto L_2038;
-	SET_DGW(0x5146, 0x0);
+	SET_DGW(DG_CFG_FLY_SOUND, 0x0);
 	IC(1);
 L_2038:;
-	(void)alu_sub(DGW(0x51a2), 0x2, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_BOMB_ICON), 0x2, 0, 2, 0x3f);
 	IC(2);
 	if (cond(5))
 		goto L_204b;
-	SET_DGW(0x51a2, 0x0);
+	SET_DGW(DG_CFG_BOMB_ICON, 0x0);
 	SET_DGW(0x514e, 0x1);
 	IC(2);
 L_204b:;

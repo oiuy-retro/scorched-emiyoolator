@@ -23,6 +23,7 @@
  *   1d44 constants (1d2c the fastest a shot may go), 6e2a the border colour.
  */
 #include "rewrite_impl.h"
+#include "dg_names.h"
 #include "x87.h"
 
 #define SEG 0x1b5a
@@ -178,7 +179,7 @@ shot:
 		IC(30);
 	}
 	/* the whistle: its pitch from the speed */
-	(void)alu_sub(DGW(0x5146), 1, 0, 2, 0x8);
+	(void)alu_sub(DGW(DG_CFG_FLY_SOUND), 1, 0, 2, 0x8);
 	IC(2);
 	if (!cond(5)) {
 		x87_fld_m64(SSA(rBP - 8));
@@ -555,13 +556,13 @@ next_check:
 		goto out;
 	}
 	/* no shot left: the next round's edges */
-	(void)alu_sub(DGW(0x5146), 0, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_FLY_SOUND), 0, 0, 2, 0x3f);
 	IC(2);
 	if (!cond(4)) {
 		IC(1);
 		CALLF(0x4681, 0x0168, 0x12a0); /* nosound */
 	}
-	(void)alu_sub(DGW(0x5156), 7, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_ELASTIC), 7, 0, 2, 0x3f);
 	IC(2);
 	if (!cond(5)) {
 		push16(6);
@@ -710,12 +711,12 @@ int rw_shot_pixel(void)
 	if (!cond(5)) {
 		/* open sides: gone once past the margin */
 		rAX = DGW(0xef42);
-		rAX = (uint16_t)alu_sub(rAX, DGW(0x513e), 0, 2, 0x0);
+		rAX = (uint16_t)alu_sub(rAX, DGW(DG_CFG_EDGES_EXTEND), 0, 2, 0x0);
 		(void)alu_sub(rAX, rSI, 0, 2, 0x3f);
 		IC(4);
 		if (!cond(15)) {
 			rAX = DGW(0xef3c);
-			rAX = (uint16_t)alu_add(rAX, DGW(0x513e), 0, 2, 0x0);
+			rAX = (uint16_t)alu_add(rAX, DGW(DG_CFG_EDGES_EXTEND), 0, 2, 0x0);
 			(void)alu_sub(rAX, rSI, 0, 2, 0x3f);
 			IC(4);
 			if (cond(13)) {
@@ -1030,7 +1031,7 @@ ground_or_tank: /* 163a */
 			}
 		}
 	}
-	(void)alu_sub(DGW(0x513a), 0, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_TUNNELLING), 0, 0, 2, 0x3f);
 	IC(2);
 	if (cond(4))
 		goto hits;
@@ -1121,7 +1122,7 @@ beside_stops:
 	goto stop;
 
 sky: /* 1766: on through the sky; the whistle falls with height */
-	(void)alu_sub(DGW(0x5146), 2, 0, 2, 0x8);
+	(void)alu_sub(DGW(DG_CFG_FLY_SOUND), 2, 0, 2, 0x8);
 	IC(2);
 	if (!cond(5)) {
 		rAX = DGW(0xce96);

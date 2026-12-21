@@ -12,6 +12,7 @@
  *   eef4/eef8 putpixel and getpixel (far pointers).
  */
 #include "rewrite_impl.h"
+#include "dg_names.h"
 #include "x87.h"
 
 /* call far dword ss:[bp + o] (a callback passed as an argument) */
@@ -183,7 +184,7 @@ int rw_explode_flash(void)
 		IC(4);
 		CALLF_PTR(0xef04, 0x03f5);
 		rSP = (uint16_t)alu_add(rSP, 4, 0, 2, 0x0);
-		(void)alu_sub(DGW(0xef46), 0, 0, 2, 0x3f);
+		(void)alu_sub(DGW(DG_CFG_SOUND), 0, 0, 2, 0x3f);
 		IC(3);
 		if (!cond(4)) {
 			push16(rSI);
@@ -199,7 +200,7 @@ int rw_explode_flash(void)
 		rDI = (uint16_t)alu_inc(rDI, 2, 0x0);
 		IC(2);
 	}
-	(void)alu_sub(DGW(0xef46), 0, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_SOUND), 0, 0, 2, 0x3f);
 	IC(2);
 	if (!cond(4)) {
 		IC(1);
@@ -470,7 +471,7 @@ int rw_explode_rays(void)
 				rSI = (uint16_t)alu_sub(rSI, 0x5a, 0, 2, 0x0);
 				IC(1);
 			}
-			(void)alu_sub(DGW(0xef46), 0, 0, 2, 0x3f);
+			(void)alu_sub(DGW(DG_CFG_SOUND), 0, 0, 2, 0x3f);
 			IC(2);
 			if (!cond(4)) {
 				push16(0x2710);
@@ -488,7 +489,7 @@ int rw_explode_rays(void)
 			IC(9);
 			CALL_OWN(0x0733, 0x0657); /* path_follow(0, 0, end, explode_dots4) */
 			rSP = (uint16_t)alu_add(rSP, 0xc, 0, 2, 0x0);
-			(void)alu_sub(DGW(0xef46), 0, 0, 2, 0x3f);
+			(void)alu_sub(DGW(DG_CFG_SOUND), 0, 0, 2, 0x3f);
 			IC(3);
 			if (!cond(4)) {
 				IC(1);
@@ -602,11 +603,11 @@ int rw_tank_death(void)
 	push16(rSI);
 	push16(rDI);
 	STACK_CHECK(5, 0x0016);
-	(void)alu_sub(DGW(0x5188), 0x0, 0, 2, 0x8);
+	(void)alu_sub(DGW(DG_CFG_PLAY_MODE), 0x0, 0, 2, 0x8);
 	IC(2);
 	if (cond(4))
 		goto L_0024;
-	(void)alu_sub(DGW(0x5188), 0x2, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_PLAY_MODE), 0x2, 0, 2, 0x3f);
 	IC(2);
 	if (cond(5))
 		goto L_006d;
@@ -645,7 +646,7 @@ L_006d:;
 	IC(5);
 	CALLF(0x31a8, 0x0263, 0x0080);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x0);
-	(void)alu_sub(DGW(0x5118), 0x1, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_TALKING_TANKS), 0x1, 0, 2, 0x3f);
 	IC(3);
 	if (cond(15))
 		goto L_0094;
@@ -954,7 +955,7 @@ L_02a9:;
 L_02b3:;
 	IC(1);
 	CALLF(0x173c, 0x0238, 0x02b8);
-	(void)alu_sub(DGW(0x5188), 0x1, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_PLAY_MODE), 0x1, 0, 2, 0x3f);
 	IC(2);
 	if (cond(4))
 		goto L_02c2;
@@ -1001,7 +1002,7 @@ L_02c2:;
 	IC(17);
 	CALLF_PTR(0xef14, 0x0328);
 	rSP = (uint16_t)alu_add(rSP, 0xa, 0, 2, 0x0);
-	(void)alu_sub(DGW(0x5142), 0x0, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_STATUS_BAR), 0x0, 0, 2, 0x3f);
 	IC(3);
 	if (cond(4))
 		goto L_0396;

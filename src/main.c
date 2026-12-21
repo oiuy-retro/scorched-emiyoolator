@@ -25,10 +25,6 @@
  *     --frame-log-all F the same for every frame, settled or not
  *     --sound-log FILE  write every change of the speaker's tone, with its time
  *     --state-log FILE  write a record of the game's data each second of game time
- *     --mv-watch FILE   log any access to the data segment's copy of a variable
- *                       moved to native memory (src/mv.h), and count them
- *     --mv-profile LIST,OUT  move the words listed instead and count who uses
- *                       each (tools/mv_pick.py)
  *     --no-rewrite     the translated code for every function, also those rewritten
  *                      as plain C (src/rewrite.c; SCORCH_REWRITE=0 does the same)
  *     --rewrite-check N  test runs: every call of a rewritten function runs the
@@ -300,13 +296,15 @@ static uint64_t state_next_us;
 
 static uint32_t fnv(uint32_t a, uint32_t n)
 {
-	uint32_t h = 2166136261u;
-	while (n--)
-		h = (h ^ mem[a++]) * 16777619u;
+	static uint8_t tmp[0x10000];
+	const uint8_t *m = mv_bytes(a, n, tmp); /* the data segment where it is (mv.h) */
+	uint32_t h = 2166136261u, i;
+	for (i = 0; i < n; i++)
+		h = (h ^ m[i]) * 16777619u;
 	return h;
 }
 
-static void state_record_body(void)
+static void state_record(void)
 {
 	uint32_t dg = LIN(LOAD_SEG + 0x4F38, 0), blocks, heap, k;
 	heap = nheap_hash(&blocks);
@@ -326,12 +324,6 @@ static void state_record_body(void)
 	}
 }
 
-static void state_record(void)
-{
-	mv_view_begin(); /* the moved variables at their place (mv.h) */
-	state_record_body();
-	mv_view_end();
-}
 
 void frontend_frame(void)
 {
@@ -606,17 +598,6 @@ int main(int argc, char **argv)
 			native_heap = 0;
 		} else if (!strcmp(a, "--frame-log") && v) {
 			frame_log = frame_log_open(v);
-			i++;
-		} else if (!strcmp(a, "--mv-profile") && v && strchr(v, ',')) {
-			char l[1024];
-			snprintf(l, sizeof(l), "%s", v);
-			*strchr(l, ',') = 0;
-			mv_profile_open(l, strchr(v, ',') + 1);
-			atexit(mv_watch_close);
-			i++;
-		} else if (!strcmp(a, "--mv-watch") && v) {
-			mv_watch_open(v);
-			atexit(mv_watch_close);
 			i++;
 		} else if (!strcmp(a, "--state-log") && v) {
 			state_log = fopen(v, "w");

@@ -18,6 +18,7 @@
  * calls others.
  */
 #include "rewrite_impl.h"
+#include "dg_names.h"
 #include "hal.h"
 #include "x87.h"
 
@@ -1752,7 +1753,7 @@ int rw_snd_015a(void)
 	STACK_CHECK(6, 0x016e);
 	IC(1);
 	CALLF(0x22f6, 0x0220, 0x0173);
-	(void)alu_sub(DGW(0xef46), 0x0, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_SOUND), 0x0, 0, 2, 0x3f);
 	IC(2);
 	if (cond(4))
 		goto L_0182;
@@ -1797,7 +1798,7 @@ L_01b8:;
 	IC(2);
 	goto L_0203;
 L_01bd:;
-	(void)alu_sub(DGW(0xef46), 0x0, 0, 2, 0x8);
+	(void)alu_sub(DGW(DG_CFG_SOUND), 0x0, 0, 2, 0x8);
 	IC(2);
 	if (cond(4))
 		goto L_01d6;
@@ -1855,7 +1856,7 @@ L_020f:;
 	IC(2);
 	goto L_025f;
 L_0214:;
-	(void)alu_sub(DGW(0xef46), 0x0, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_SOUND), 0x0, 0, 2, 0x3f);
 	IC(2);
 	if (cond(4))
 		goto L_0245;
@@ -1907,7 +1908,7 @@ L_025f:;
 		LOOP(0x0214);
 		goto L_0214;
 	}
-	(void)alu_sub(DGW(0xef46), 0x0, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_SOUND), 0x0, 0, 2, 0x3f);
 	IC(2);
 	if (cond(4))
 		goto L_0270;
@@ -1946,7 +1947,7 @@ L_0283:;
 	IC(2);
 	goto L_02aa;
 L_029e:;
-	(void)alu_sub(DGW(0xef46), 0x0, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_SOUND), 0x0, 0, 2, 0x3f);
 	IC(2);
 	if (cond(4))
 		goto L_02aa;
@@ -2043,7 +2044,7 @@ L_037f:;
 	rSI = (uint16_t)alu_inc(rSI, 2, 0x0);
 	IC(1);
 L_0380:;
-	{ (void)alu_sub(rSI, DGW(0x50d4), 0, 2, 0x3f); }
+	{ (void)alu_sub(rSI, DGW(DG_CFG_MAXPLAYERS), 0, 2, 0x3f); }
 	IC(2);
 	if (cond(13))
 		goto L_0389;
@@ -2132,7 +2133,7 @@ int rw_snd_03e3(void)
 	IC(3);
 	goto L_0463;
 L_041b:;
-	(void)alu_sub(DGW(0xef46), 0x0, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_SOUND), 0x0, 0, 2, 0x3f);
 	IC(2);
 	if (cond(4))
 		goto L_043b;
@@ -2184,7 +2185,7 @@ L_0463:;
 	IC(2);
 	goto L_04b7;
 L_046c:;
-	(void)alu_sub(DGW(0xef46), 0x0, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_SOUND), 0x0, 0, 2, 0x3f);
 	IC(2);
 	if (cond(4))
 		goto L_049d;
@@ -2236,7 +2237,7 @@ L_04b7:;
 		LOOP(0x046c);
 		goto L_046c;
 	}
-	(void)alu_sub(DGW(0xef46), 0x0, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_SOUND), 0x0, 0, 2, 0x3f);
 	IC(2);
 	if (cond(4))
 		goto L_04c8;

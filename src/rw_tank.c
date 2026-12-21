@@ -13,6 +13,7 @@
  * note on each says what it does as far as its calls show.
  */
 #include "rewrite_impl.h"
+#include "dg_names.h"
 #include "hal.h"
 #include "x87.h"
 
@@ -570,7 +571,7 @@ L_04a6:;
 	rSI = (uint16_t)alu_inc(rSI, 2, 0x0);
 	IC(1);
 L_04a7:;
-	{ (void)alu_sub(rSI, DGW(0x50d4), 0, 2, 0x3f); }
+	{ (void)alu_sub(rSI, DGW(DG_CFG_MAXPLAYERS), 0, 2, 0x3f); }
 	IC(2);
 	if (cond(12)) {
 		LOOP(0x0479);
@@ -2405,7 +2406,7 @@ L_00cd:;
 	IC(1);
 	goto L_00f8;
 L_00ea:;
-	(void)alu_sub(DGW(0xef44), 0x0, 0, 2, 0x8);
+	(void)alu_sub(DGW(DG_CFG_POINTER), 0x0, 0, 2, 0x8);
 	IC(2);
 	if (cond(4))
 		goto L_00fc;
@@ -2423,7 +2424,7 @@ L_00fc:;
 	IC(2);
 	if (cond(5))
 		goto L_010a;
-	(void)alu_sub(DGW(0xef44), 0x0, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_POINTER), 0x0, 0, 2, 0x3f);
 	IC(2);
 	if (cond(4))
 		goto L_0110;

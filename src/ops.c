@@ -74,14 +74,20 @@ void str_stos(int size, int rep)
 	if (step > 0 && size <= 2) {
 		uint32_t bytes = (uint32_t)rCX * size, a = LIN(sES, rDI);
 		if ((uint32_t)rDI + bytes <= 0x10000u && (a + bytes <= 0xA0000u || a >= 0xC0000u)) {
-			MV_TOUCH_RANGE(a, bytes, 1);
+			/* in the data segment, while it is moved (mv.c): its native home */
+			uint8_t *p = mem + a;
+			if (a + bytes > MV_DGLIN && a < MV_DGLIN + mv_lim) {
+				if (a < MV_DGLIN || a + bytes > MV_DGLIN + mv_lim)
+					goto slow; /* across one of its ends */
+				p = mv_mem + (a - MV_DGLIN);
+			}
 			if (size == 1) {
-				memset(mem + a, (int)v, bytes);
+				memset(p, (int)v, bytes);
 			} else {
 				uint32_t i;
 				for (i = 0; i < bytes; i += 2) {
-					mem[a + i] = (uint8_t)v;
-					mem[a + i + 1] = (uint8_t)(v >> 8);
+					p[i] = (uint8_t)v;
+					p[i + 1] = (uint8_t)(v >> 8);
 				}
 			}
 			rDI = (uint16_t)(rDI + bytes);
@@ -89,6 +95,7 @@ void str_stos(int size, int rep)
 			return;
 		}
 	}
+slow:
 	while (rCX) {
 		wrn(LIN(sES, rDI), v, size);
 		rDI += step;

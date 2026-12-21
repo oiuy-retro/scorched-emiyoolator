@@ -526,24 +526,20 @@ static void check_exit(uint64_t now)
 	}
 }
 
-static void trace_event_body(void)
+static void trace_event(void)
 {
 	/* state at this interrupt point, for comparing interpreter and compiled runs */
-	uint32_t h = 2166136261u, a, ds = LIN(LOAD_SEG + 0x4F38, 0);
-	for (a = ds; a < ds + 0x10000; a += 4)
-		h = (h ^ (mem[a] | (mem[a + 1] << 8) | (mem[a + 2] << 16) | ((uint32_t)mem[a + 3] << 24))) * 16777619u;
+	static uint8_t tmp[0x10000];
+	const uint8_t *m = mv_bytes(LIN(LOAD_SEG + 0x4F38, 0), 0x10000, tmp); /* where it is (mv.h) */
+	uint32_t h = 2166136261u, a;
+	for (a = 0; a < 0x10000; a += 4)
+		h = (h ^ (m[a] | (m[a + 1] << 8) | (m[a + 2] << 16) | ((uint32_t)m[a + 3] << 24))) * 16777619u;
 	fprintf(event_trace, "%llu %04x:%04x ax=%04x bx=%04x cx=%04x dx=%04x si=%04x di=%04x bp=%04x sp=%04x "
 	        "ds=%04x es=%04x ss=%04x f=%03x dgroup=%08x\n",
 	        (unsigned long long)cpu.icount, sCS, cpu.ip, rAX, rBX, rCX, rDX, rSI, rDI, rBP, rSP, sDS, sES, sSS,
 	        flags_get() & 0x700, h); /* status flags may differ where they are dead */
 }
 
-static void trace_event(void)
-{
-	mv_view_begin(); /* the moved variables at their place (mv.h) */
-	trace_event_body();
-	mv_view_end();
-}
 
 /*
  * Paced real time (the Windows build): the game runs on its own clock, the

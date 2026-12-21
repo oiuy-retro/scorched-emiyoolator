@@ -21,7 +21,8 @@
 # also on the poll clock, a session that changes values in every settings dialog with
 # the mouse (tests/screens.txt) and one of a player against a computer player that
 # buys, sells and uses items (tests/items.txt), and two people at one keyboard who
-# buy nearly every weapon and fire them one after another (tests/arsenal.txt))
+# buy nearly every weapon and fire them one after another (tests/arsenal.txt), and
+# two who open the game's System Menu and try what it offers (tests/sysmenu.txt))
 # must give the same trace, state record (--state-log) and sound log
 # (--sound-log) in the recompiled build and the interpreter, and the same
 # picture in every frame and the same sounds with the native heap and
@@ -34,10 +35,9 @@
 # the data the function owns (the first 100 calls of each function and every
 # 100000th in all of the memory and the picture: comparing all of it takes
 # about 10 ms, too long for each of 69 million calls).
-# The game's variables that only the rewrites use live outside the DOS data
-# segment while main() runs (src/mv.h): every run of the recompiled build logs
-# any other access to the data segment's copy of them (--mv-watch), and there
-# must be none, in every session.
+# The game's data segment lives outside the DOS memory while main() runs with
+# the rewrites (src/mv.h): every such run must say it moved, and the runs above
+# (moved) must match the interpreter's and the translated code's (not moved).
 # The interpreter runs also list the game functions they reach: the summary
 # (scripts/coverage.sh) is in build/eq/coverage.txt.
 # Usage: scripts/equivalence.sh [arm]   (arm: also run the Miyoo build under
@@ -48,8 +48,8 @@ cd "$ROOT" || exit 1
 OUT=build/eq
 mkdir -p "$OUT" build/shots
 
-ms() { case $1 in ai4|ai4_320|ai4_arms) echo 300000;; ai4_1024|ai4_mtn|ai4_team|ai4_rules) echo 120000;; screens) echo 62000;; items) echo 190000;; arsenal) echo 600000;; cover) echo 90000;; mouse) echo 7000;; big) echo 60000;; shop_big) echo 120000;; walkfire) echo 18500;; mod2) echo 21600;; rounds) echo 240000;; weapons) echo 150000;; esac; }
-pad() { case $1 in cover|ai4*|screens|items|arsenal) echo "";; *) echo "--pad";; esac; }
+ms() { case $1 in ai4|ai4_320|ai4_arms) echo 300000;; ai4_1024|ai4_mtn|ai4_team|ai4_rules) echo 120000;; screens) echo 62000;; items) echo 190000;; arsenal) echo 600000;; sysmenu) echo 80000;; cover) echo 90000;; mouse) echo 7000;; big) echo 60000;; shop_big) echo 120000;; walkfire) echo 18500;; mod2) echo 21600;; rounds) echo 240000;; weapons) echo 150000;; esac; }
+pad() { case $1 in cover|ai4*|screens|items|arsenal|sysmenu) echo "";; *) echo "--pad";; esac; }
 fresh() { # a clean game directory with the port's first-start settings
 	rm -rf "$1"; mkdir -p "$1"
 	for f in Original_EXE/*; do [ -f "$f" ] && cp "$f" "$1"/; done
@@ -60,12 +60,9 @@ fresh() { # a clean game directory with the port's first-start settings
 }
 run() { # binary test name extra-args [graphics mode]
 	d=$OUT/run_$3; fresh "$d" "${5:-}" "$2"
-	# the recompiled build watches the variables moved out of the data segment
-	if [ "$1" = scorch ]; then w="--mv-watch $OUT/$3.mvw"; else w=""; fi
-	./build/host/$1 --dir "$d" --headless $(pad $2) $4 $w --ms "$(ms $2)" --script tests/$2.txt \
+	./build/host/$1 --dir "$d" --headless $(pad $2) $4 --ms "$(ms $2)" --script tests/$2.txt \
 		--trace-events "$OUT/$3.txt" --log "$OUT/$3.log"
 }
-rm -f "$OUT"/*.mvw
 
 make host interp >/dev/null || exit 1
 for t in cover mouse walkfire mod2 rounds weapons; do
@@ -91,7 +88,7 @@ poll() { # test mode: the poll clock runs
 	run scorch $1 px_$1 "$l --rewrite-check 100000 --rewrite-trace $OUT/px_$1.rwt --frame-log-all $OUT/px_$1.frames --sound-log $OUT/px_$1.snd --state-log $OUT/px_$1.state" $2 &
 	run scorch $1 pr_$1 "$l --no-rewrite --rewrite-trace $OUT/pr_$1.rwt --frame-log-all $OUT/pr_$1.frames --sound-log $OUT/pr_$1.snd --state-log $OUT/pr_$1.state" $2 &
 }
-POLL="ai4:640x480 ai4_320:320x240 ai4_1024:1024x768 ai4_arms:640x480 ai4_mtn:640x480 ai4_team:640x480 ai4_rules:640x480 screens:640x480 items:640x480 arsenal:640x480"
+POLL="ai4:640x480 ai4_320:320x240 ai4_1024:1024x768 ai4_arms:640x480 ai4_mtn:640x480 ai4_team:640x480 ai4_rules:640x480 screens:640x480 items:640x480 arsenal:640x480 sysmenu:640x480"
 for tm in $POLL; do poll "${tm%%:*}" "${tm#*:}"; done
 wait
 fail=0
@@ -212,23 +209,18 @@ else
 	diff tests/golden/poll.sha256 "$OUT/golden.sha256"
 	fail=1
 fi
-# the variables moved out of the data segment (src/mv.h): in every run of the
-# recompiled build with the rewrites they were moved, and nothing but the
-# rewrites touched the data segment's copy (none had to be given back); the
-# runs above found the game the same with them moved
+# the data segment (src/mv.h): moved in every run of the recompiled build with
+# the rewrites (but --rewrite-check, which compares all of memory), so all the
+# comparisons above that involve those runs had it in native memory
 mv=0; mvn=0
-for f in "$OUT"/*.mvw; do
-	n=$(basename "$f" .mvw)
+for f in "$OUT"/*.log; do
+	n=$(basename "$f" .log)
+	case $n in c_*|f30_*|n_*|nd_*|p_*|pd_*) ;; *) continue ;; esac
 	mvn=$((mvn + 1))
-	if ! tail -1 "$f" | grep -q "given back: 0$"; then
-		mv=1; echo "$n: $(tail -1 "$f")"; head -5 "$f"
-	fi
-	case $n in px_*|pr_*) ;; *)
-		grep -q "^moved [0-9]* variables out of the data segment" "$OUT/$n.log" || { mv=1; echo "$n: not moved"; } ;;
-	esac
+	grep -q "^moved the data segment out of the DOS memory" "$f" || { mv=1; echo "$n: not moved"; }
 done
 if [ $mv = 0 ] && [ $mvn -gt 0 ]; then r=identical; else r=DIFFERENT; fail=1; fi
-echo "moved variables ($(grep -c '^MV(' src/mv_list.h) of them): moved in every run with the rewrites, no other access in $mvn runs: $r"
+echo "data segment out of the DOS memory: moved in all $mvn runs with the rewrites: $r"
 sh scripts/coverage.sh "$OUT"/*.ent > "$OUT/coverage.txt"
 head -3 "$OUT/coverage.txt"
 

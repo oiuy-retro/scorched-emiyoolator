@@ -18,6 +18,7 @@
  *   bottom), 99c9/99ca/99cc the colour.
  */
 #include "rewrite_impl.h"
+#include "dg_names.h"
 #include "hal.h"
 
 /* 4925:0007 int getpixel(int x, int y): the colour at (x, y) */
@@ -30,7 +31,7 @@ int rw_getpixel(void)
 	rBP = rSP;
 	rDX = BPW(6);
 	rAX = BPW(8);
-	sES = DGW(0x9a48);
+	sES = DGW(DG_FG_VSEG);
 	rBX = DGW(0x99ee);
 	IC(7);
 	t = rd16(LIN(sCS, (uint16_t)(rBX + 0x1bb)));
@@ -39,7 +40,7 @@ int rw_getpixel(void)
 		if (!(unlikely(hal_on) && hal_run(HAL_getpixel_x))) {
 			rBX = rDX;
 			rCX = rDX;
-			rDX = DGW(0xb964);
+			rDX = DGW(DG_FG_PITCH);
 			alu_mul1(0, rDX, 2, 0x0);
 			rBX = (uint16_t)alu_shift(24, rBX, 1, 2, 0x0);
 			rBX = (uint16_t)alu_shift(24, rBX, 1, 2, 0x0);
@@ -59,12 +60,12 @@ int rw_getpixel(void)
 		/* VESA: y * row + x in 64 KB banks */
 		if (!(unlikely(hal_on) && hal_run(HAL_getpixel_v))) {
 			rBX = rDX;
-			rDX = DGW(0xb964);
+			rDX = DGW(DG_FG_PITCH);
 			alu_mul1(0, rDX, 2, 0x0);
 			rBX = (uint16_t)alu_add(rBX, rAX, 0, 2, 0x1);
 			rDL = (uint8_t)alu_add(rDL, rd8(DSA(0x9ff0)), cpu.cf, 1, 0x3f);
 			IC(6);
-			CALLF_PTR(0x9fd4, 0x0194); /* the bank */
+			CALLF_PTR(DG_FG_RBANK, 0x0194); /* the bank */
 			rAL = rd8(LIN(sES, rBX));
 			IC(2);
 		}
@@ -105,7 +106,7 @@ int rw_point(void)
 	IC(2);
 	if (cond(15))
 		goto clipped;
-	sES = DGW(0x9a48);
+	sES = DGW(DG_FG_VSEG);
 	rBX = DGW(0x99ee);
 	IC(3);
 	t = rd16(LIN(sCS, (uint16_t)(rBX + 0x1f5)));
@@ -114,7 +115,7 @@ int rw_point(void)
 		if (!(unlikely(hal_on) && hal_run(HAL_point_x))) {
 			rBX = rDX;
 			rCX = rDX;
-			alu_mul1(0, DGW(0xb964), 2, 0x0);
+			alu_mul1(0, DGW(DG_FG_PITCH), 2, 0x0);
 			rBX = (uint16_t)alu_shift(24, rBX, 1, 2, 0x0);
 			rBX = (uint16_t)alu_shift(24, rBX, 1, 2, 0x0);
 			rBX = (uint16_t)alu_add(rBX, rAX, 0, 2, 0x0);
@@ -129,7 +130,7 @@ int rw_point(void)
 			}
 			IC(11);
 			port_out(rDX, rAX, 2); /* the plane to write */
-			rAL = rd8(DSA(0x99c9));
+			rAL = rd8(DSA(DG_FG_COLOR));
 			wr8(LIN(sES, rBX), rAL);
 			IC(4);
 		}
@@ -139,13 +140,13 @@ int rw_point(void)
 		/* VESA */
 		if (!(unlikely(hal_on) && hal_run(HAL_point_v))) {
 			rBX = rDX;
-			rDX = DGW(0xb964);
+			rDX = DGW(DG_FG_PITCH);
 			alu_mul1(0, rDX, 2, 0x0);
 			rBX = (uint16_t)alu_add(rBX, rAX, 0, 2, 0x1);
 			rDL = (uint8_t)alu_add(rDL, rd8(DSA(0x9ff0)), cpu.cf, 1, 0x3f);
 			IC(6);
-			CALLF_PTR(0x9fdc, 0x01c8); /* the bank */
-			rAL = rd8(DSA(0x99c9));
+			CALLF_PTR(DG_FG_WBANK, 0x01c8); /* the bank */
+			rAL = rd8(DSA(DG_FG_COLOR));
 			wr8(LIN(sES, rBX), rAL);
 			IC(3);
 		}
@@ -179,9 +180,9 @@ int rw_set_colour_fg(void)
 	if (t != 0x00c8)
 		return jump_any(0x4acb, t);
 	wr8(DSA(0x99cc), rAL);
-	wr8(DSA(0x99c9), rAL);
+	wr8(DSA(DG_FG_COLOR), rAL);
 	rAH = rAL;
-	SET_DGW(0x99ca, rAX);
+	SET_DGW(DG_FG_COLORW, rAX);
 	IC(5);
 	rAX = (uint16_t)alu_logic((uint32_t)rAX ^ (uint32_t)rAX, 2, 0x3f);
 	rBP = pop16();
@@ -224,9 +225,9 @@ int rw_key_check(void)
 	enter(4);
 	push16(rSI);
 	STACK_CHECK(4, 0x0230);
-	rAX = DGW(0xd0b2);
+	rAX = DGW(DG_KEY_BUF_HEAD);
 	SET_BPW(-4, rAX);
-	(void)alu_sub(DGW(0x502e), 0, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_BIOS_KEYBOARD), 0, 0, 2, 0x3f);
 	IC(4);
 	if (!cond(4)) {
 		IC(1);

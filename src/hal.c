@@ -43,6 +43,10 @@ static uint64_t hal_runs[HAL_COUNT], hal_fallbacks[HAL_COUNT];
 /* checking mode (SCORCH_NATIVE_CHECK=N) */
 int hal_checking;
 static int check_every, check_id = -1;
+
+/* the whole-memory comparison of SCORCH_NATIVE_CHECK wants the data segment
+ * in place (mv.c) */
+int hal_check_active(void);
 static const char *check_only; /* SCORCH_NATIVE_CHECK_ONLY: names containing this */
 static uint64_t check_n[HAL_COUNT], check_runs[HAL_COUNT], check_bad[HAL_COUNT];
 
@@ -157,6 +161,11 @@ static void check_start(int id)
 	check_id = id;
 	hal_checking = 1;
 	check_runs[id]++;
+}
+
+int hal_check_active(void)
+{
+	return check_every > 0;
 }
 
 void hal_check_done(int id)
@@ -1373,6 +1382,17 @@ static int xm_of(uint16_t r)
 	return k >= MODES_GAME && k < MODES_GAME + xm_n ? k - MODES_GAME : -1;
 }
 
+/* the string at linear address a is s (read through rd8) */
+static int far_str_is(uint32_t a, const char *s)
+{
+	for (;; a++, s++) {
+		if (rd8(a) != (uint8_t)*s)
+			return 0;
+		if (!*s)
+			return 1;
+	}
+}
+
 static uint32_t xm_rec(int i)
 {
 	return LIN(BIOS_SEG, (uint16_t)(XM_REC + i * MODE_LEN));
@@ -1441,7 +1461,7 @@ void hal_big_modes(const char *game_dir)
 		{ 1152, 864 }, { 1280, 960 }, { 1280, 1024 }, { 1600, 900 }, { 1600, 1200 },
 		{ 1920, 1080 }, { 1920, 1200 }, { 2560, 1440 }, { 3840, 2160 },
 	};
-	int dw = 0, dh = 0, cw, ch, i;
+	int dw = 0, dh = 0, cw, ch, i, k;
 	uint32_t last = LIN(DG, MODES + (MODES_GAME - 1) * MODE_LEN), name;
 	char s[16];
 
@@ -1450,7 +1470,7 @@ void hal_big_modes(const char *game_dir)
 		return;
 	/* the game's list as this code knows it: nine, the last 1024x768 */
 	if (rd16(LIN(DG, MODE_COUNT)) != MODES_GAME || rd16(last + 0x42) != FG_MODE ||
-	    strcmp((const char *)mem + LIN(rd16(last + 2), rd16(last)), "1024x768")) {
+	    !far_str_is(LIN(rd16(last + 2), rd16(last)), "1024x768")) {
 		LOG("screen modes: the game's list is not as expected, no bigger modes");
 		return;
 	}
@@ -1470,7 +1490,8 @@ void hal_big_modes(const char *game_dir)
 	name = LIN(BIOS_SEG, XM_NAME);
 	for (i = 0; i < xm_n; i++) {
 		uint32_t r = xm_rec(i);
-		memcpy(mem + r, mem + last, MODE_LEN);
+		for (k = 0; k < MODE_LEN; k++) /* through rd8: the list is in the data segment (mv.c) */
+			wr8(r + (uint32_t)k, rd8(last + (uint32_t)k));
 		snprintf(s, sizeof(s), "%dx%d", xm_w[i], xm_h[i]);
 		memcpy(mem + name, s, strlen(s) + 1);
 		wr16(r, (uint16_t)(name - LIN(BIOS_SEG, 0)));

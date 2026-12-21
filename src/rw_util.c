@@ -11,6 +11,7 @@
  * where the translated code has them.
  */
 #include "rewrite_impl.h"
+#include "dg_names.h"
 #include "hal.h"
 #include "x87.h"
 
@@ -4295,7 +4296,7 @@ int rw_listh_0038(void)
 	rBX = 0x22;
 	IC(3);
 	CALLF(0x0110, 0x2d25, 0x0052);
-	(void)alu_sub(DGW(0x50ea), 0x0, 0, 2, 0x8);
+	(void)alu_sub(DGW(DG_CFG_TEAM_MODE), 0x0, 0, 2, 0x8);
 	IC(2);
 	if (cond(4))
 		goto L_009c;
@@ -4354,7 +4355,7 @@ int rw_listh_0166(void)
 	rBX = 0x150;
 	IC(3);
 	CALLF(0x0110, 0x2d25, 0x0180);
-	(void)alu_sub(DGW(0x50ea), 0x0, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_TEAM_MODE), 0x0, 0, 2, 0x3f);
 	IC(2);
 	if (cond(4))
 		goto L_01b8;
@@ -4474,7 +4475,7 @@ int rw_listh_044d(void)
 	rBP = rSP;
 	push16(rSI);
 	STACK_CHECK(5, 0x045c);
-	(void)alu_sub(DGW(0x50ea), 0x0, 0, 2, 0x8);
+	(void)alu_sub(DGW(DG_CFG_TEAM_MODE), 0x0, 0, 2, 0x8);
 	IC(2);
 	if (cond(4))
 		goto L_0480;
@@ -4493,7 +4494,7 @@ L_0467:;
 	rSI = (uint16_t)alu_inc(rSI, 2, 0x0);
 	IC(2);
 L_047a:;
-	{ (void)alu_sub(rSI, DGW(0x50d4), 0, 2, 0x30); }
+	{ (void)alu_sub(rSI, DGW(DG_CFG_MAXPLAYERS), 0, 2, 0x30); }
 	IC(2);
 	if (cond(12)) {
 		LOOP(0x0467);
@@ -4515,7 +4516,7 @@ L_0484:;
 	rSI = (uint16_t)alu_inc(rSI, 2, 0x0);
 	IC(2);
 L_0498:;
-	{ (void)alu_sub(rSI, DGW(0x50d4), 0, 2, 0x3f); }
+	{ (void)alu_sub(rSI, DGW(DG_CFG_MAXPLAYERS), 0, 2, 0x3f); }
 	IC(2);
 	if (cond(12)) {
 		LOOP(0x0484);
