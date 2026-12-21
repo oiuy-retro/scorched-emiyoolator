@@ -116,7 +116,7 @@ shot:
 	rDX = rd16(ESA(0x2c));
 	rAX = rd16(ESA(0x2a));
 	SET_DGW(0x5184, rDX);
-	SET_DGW(0x5182, rAX);
+	SET_DGW(DG_CUR_TANK, rAX);
 	shot_bx(0x0);
 	rAX = rd16(ESA(0x4c));
 	rAX = (uint16_t)alu_logic(rAX | rd16(ESA(0x4e)), 2, 0x8);
@@ -918,7 +918,7 @@ on_field:
 		BAIL_RW(0x1549);
 	}
 	rAX = (uint16_t)alu_imul(rAX, 0xca, 2, 0x0);
-	rAX = (uint16_t)alu_add(rAX, 0xd568, 0, 2, 0x0);
+	rAX = (uint16_t)alu_add(rAX, DG_TANKS, 0, 2, 0x0);
 	SET_DGW(0xe1e6, sDS);
 	SET_DGW(0xe1e4, rAX);
 	rAX = BPW(-4);
@@ -939,7 +939,7 @@ on_field:
 	rAX = DGW(0xe1e4);
 	(void)alu_sub(rDX, DGW(0x5184), 0, 2, 0x8);
 	IC(5);
-	if (cond(5) || ((void)alu_sub(rAX, DGW(0x5182), 0, 2, 0x8), IC(2), !cond(4))) {
+	if (cond(5) || ((void)alu_sub(rAX, DGW(DG_CUR_TANK), 0, 2, 0x8), IC(2), !cond(4))) {
 		/* not its own tank: a tank whose shield takes it whole is not hit */
 		les_bx_ds(0xe1e4);
 		rDX = ESW(0xc8);
@@ -963,7 +963,7 @@ on_field:
 	(void)alu_sub(rDX, DGW(0x5184), 0, 2, 0x8);
 	IC(4);
 	if (!cond(5)) {
-		(void)alu_sub(rAX, DGW(0x5182), 0, 2, 0x8);
+		(void)alu_sub(rAX, DGW(DG_CUR_TANK), 0, 2, 0x8);
 		IC(2);
 		if (cond(4))
 			goto ground_or_tank;
@@ -1014,7 +1014,7 @@ ground_or_tank: /* 163a */
 	(void)alu_sub(rDX, DGW(0x5184), 0, 2, 0x8);
 	IC(4);
 	if (!cond(5)) {
-		(void)alu_sub(rAX, DGW(0x5182), 0, 2, 0x8);
+		(void)alu_sub(rAX, DGW(DG_CUR_TANK), 0, 2, 0x8);
 		IC(2);
 		if (!cond(5)) {
 			(void)alu_sub(DGW(0xe1e8), 1, 0, 2, 0x8);

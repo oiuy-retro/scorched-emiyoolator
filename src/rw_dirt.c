@@ -1201,13 +1201,13 @@ next_tank: /* 0947 */
 		}
 		/* 09d5: landed on a tank: that tank shares the damage */
 		rDX = DGW(0x5184);
-		rAX = DGW(0x5182);
+		rAX = DGW(DG_CUR_TANK);
 		SET_BPW(-18, rDX);
 		SET_BPW(-20, rAX);
 		rDX = BPW(-2);
 		rAX = BPW(-4);
 		SET_DGW(0x5184, rDX);
-		SET_DGW(0x5182, rAX);
+		SET_DGW(DG_CUR_TANK, rAX);
 		push16(0x1e);
 		push16(0xc8);
 		IC(11);
@@ -1233,7 +1233,7 @@ next_tank: /* 0947 */
 		rDX = BPW(-18);
 		rAX = BPW(-20);
 		SET_DGW(0x5184, rDX);
-		SET_DGW(0x5182, rAX);
+		SET_DGW(DG_CUR_TANK, rAX);
 		push16(1);
 		les_bx(-4);
 		rBX = ESW(0xa0);

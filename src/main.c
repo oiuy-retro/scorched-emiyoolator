@@ -285,13 +285,17 @@ static void frame_log_picture(void)
 static FILE *state_log;
 static uint64_t state_next_us;
 #define DG_WIND 0x515A       /* int: the wind, as the status line shows it */
-#define DG_ANGLE 0xD59A      /* int: the aim being worked on (the status line's angle */
-#define DG_POWER 0xD59C      /* and power while a tank aims) */
-#define DG_TANKS 0xD560      /* the tanks' records, TANK_SIZE bytes each */
+#define DG_ANGLE 0xD59A      /* int: the first tank's aim being worked on (its record's */
+#define DG_POWER 0xD59C      /* +0x32 and +0x34, the status line's angle and power while it aims) */
+/* The tanks' records start at 0xD568 (src/dg_names.h, DG_TANKS and TANK_*,
+ * found in stage 24); this record began 8 bytes earlier, so its windows and
+ * offsets are the records' less 8. They stay so that the logs of every run
+ * still compare with the ones recorded before. */
+#define DG_TANKS 0xD560      /* 8 bytes before the tanks' records, TANK_SIZE bytes each */
 #define TANK_SIZE 0xCA
-#define TANK_ANGLE 0x9A      /* in a tank's record: its angle, */
-#define TANK_POWER 0xA6      /* its power */
-#define TANK_MAXPOWER 0xA4   /* and the most power it can have */
+#define TANK_ANGLE 0x9A      /* in that window: the tank's angle (TANK_ANGLE 0x92), */
+#define TANK_POWER 0xA6      /* its power (0x9e) */
+#define TANK_MAXPOWER 0xA4   /* and the most power it can have (0x9c) */
 #define TANK_SLOTS 10        /* the game's most players */
 
 static uint32_t fnv(uint32_t a, uint32_t n)

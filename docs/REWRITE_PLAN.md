@@ -493,6 +493,59 @@ session of their own.
 Checks: as before, with the new session; every run of the recompiled build with the
 rewrites must log that it moved the data segment.
 
+*Stage 24: the host's C library, the tanks' records, one more session.* Chunk 9 starts:
+the runtime's string and memory routines that the rewritten code calls most are done by
+the host's C library (`src/rw_libc.c`): strlen, strcpy, strcat, strcmp, strchr, stricmp,
+memcpy, setmem (which memset calls), tolower and toupper. They work on the game's memory
+where it lives (the 1 MB area, the native heap, the moved data segment) with `memchr`,
+`memcpy`, `memset`, `memcmp`, `strchr` and `toupper`, and Borland's loops are gone; the
+rewrites of stages 14 to 18 stay, as `rwo_crt_*`, for the calls the host can't take (a
+string or buffer across the end of a segment or of the moved data segment, in the VGA
+window, over a byte whose reading is a look at the test clock, a null pointer) and, for
+the two with loops, when an interrupt could fall due inside the loop. What callers can
+see stays the original's: the result, the registers, flags and stack bytes left, and
+the count of instructions (the fixed test clock is counted in instructions). The runs log
+how many calls each did on the host: in the poll clock sessions, over 99.9% of about
+568,000 calls. The rest of the runtime (printf and its engine, the streams and files,
+time and date, floating point) stays rewritten as Borland's instructions: their exact
+instruction counts are part of the fixed test clock's time in the recordings, so they can
+be swapped for the host's only when the checks stop counting instructions.
+
+The tanks' records start at 0xD568, not 0xD560 as the state record (`src/main.c`) and
+stage 23 had it: the turn routine (29c5:0c62) keeps its tank, a far pointer, in 0x5182,
+which always points at 0xD568 + 0xCA * n, and the code finds a tank's record that way. The
+three uses stage 23 had named `DG_TANKS` read the word at 0xD560, something else, and are
+offsets again. The new names: `DG_CUR_TANK` (0x5182, the tank whose turn it is),
+`DG_TANKS`, and the fields `TANK_RED`, `TANK_GREEN`, `TANK_BLUE` (the turn routine sets a
+colour from them before it writes the tank's name), `TANK_ANGLE` and `TANK_POWER` (it shows
+them after the texts "Angle" and "Power"), `TANK_MAXPOWER` (the players routines work out
+1000 times a ratio there and keep the power under it) and `TANK_NAME` (a far pointer; also
+in "%s activating %s"). The fields are named where the record is `DG_CUR_TANK`'s or the
+argument of those routines, 522 uses with the pointer and the records; the machine code is
+the same with the names. The state record keeps its window from 0xD560 so that its logs
+still compare with the ones recorded before.
+
+A new session on the poll clock, `tests/ai4_wild.txt` (300 s), is a match of four
+computer players (set up as `ai4_rules`) with rules no other session uses
+(`tests/ai4_wild.cfg`): sequential play in random order, standard scoring, random walls,
+sky and land, falling tanks, a hostile environment, changing and strong wind, extended
+edges, suspended dirt, air viscosity, big bomb icons and fast
+computers. Its checksums were recorded with stage 23's build. It reaches 8 functions
+no recording ran (5 of 3005, one each of 1b5a, 234a and 24b1), now in `src/rw_wild.c`,
+checked by the trace: 865 of 1,155 in C. Large explosions are left out: with them the
+effects code ran for 100 million instructions without looking at the time, which the
+poll clock's sessions must not do. Four other mixes of settings (a plasma sky, flat land,
+other walls, scoring and play orders, delays, gravity, low memory) reach nothing more. Of the
+290 functions left, 114 are runtime routines the game never calls, and the rest are in
+ones and twos across the game: error traps, the saving the shareware version leaves out,
+and paths no setting found.
+With fast computers or air viscosity (each alone does it, with the translated code alone
+too) the computer players aim differently with the native heap and the DOS heap from their
+first turns, so those two runs play different matches: for this session the heaps aren't
+compared, and its frames, sounds and states are compared with the interpreter's, the
+translated code's and the checksums as for every other.
+Checks: as before, with the new session.
+
 ### 11. No simulated processor left
 
 When the coverage report shows no translated function runs in any recording, the

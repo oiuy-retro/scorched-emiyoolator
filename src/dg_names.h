@@ -46,6 +46,7 @@
 #define DG_CFG_LAND2                 0x5170 /* setting LAND2 in scorch.cfg (word) */
 #define DG_CFG_FLATLAND              0x5172 /* setting FLATLAND in scorch.cfg (word) */
 #define DG_CFG_AIR_VISCOSITY         0x5180 /* setting AIR_VISCOSITY in scorch.cfg (word) */
+#define DG_CUR_TANK                  0x5182 /* far pointer: the tank whose turn it is (the turn routine keeps its tank here) */
 #define DG_CFG_PLAY_MODE             0x5188 /* setting PLAY_MODE in scorch.cfg (word) */
 #define DG_CFG_ARMS                  0x518a /* setting ARMS in scorch.cfg (word) */
 #define DG_CFG_PLAY_ORDER            0x519c /* setting PLAY_ORDER in scorch.cfg (word) */
@@ -66,12 +67,17 @@
 #define DG_FG_LBANK                  0xbb31 /* the graphics library: VESA, the line's current bank */
 #define DG_KEY_BUF_HEAD              0xd0b2 /* its key buffer */
 #define DG_KEYS_HELD                 0xd2be /* its tables of keys held */
-#define DG_TANKS                     0xd560 /* the tanks' records, 0xCA bytes each */
-#define DG_ANGLE                     0xd59a /* the aim being worked on: its angle */
-#define DG_POWER                     0xd59c /* the aim being worked on: its power */
+#define DG_TANKS                     0xd568 /* the tanks' records, 0xCA bytes each (DG_TANKS + 0xCA * n), fields TANK_* */
 #define DG_CFG_ATTACK_COMMENTS       0xecd8 /* setting ATTACK_COMMENTS in scorch.cfg: its text */
 #define DG_CFG_DIE_COMMENTS          0xed18 /* setting DIE_COMMENTS in scorch.cfg: its text */
 #define DG_TIMER_TICKS               0xee78 /* the game's timer tick count (its INT 8 handler) */
 #define DG_CFG_POINTER               0xef44 /* setting POINTER in scorch.cfg (word) */
 #define DG_CFG_SOUND                 0xef46 /* setting SOUND in scorch.cfg (word) */
+#define TANK_RED                     0x1c   /* in a tank's record: its colour, red (0 to 63) */
+#define TANK_GREEN                   0x1e   /* its colour, green */
+#define TANK_BLUE                    0x20   /* its colour, blue */
+#define TANK_ANGLE                   0x92   /* its angle (the status line's "Angle") */
+#define TANK_MAXPOWER                0x9c   /* the most power it can have (1000 at full health) */
+#define TANK_POWER                   0x9e   /* its power (the status line's "Power") */
+#define TANK_NAME                    0xb6   /* far pointer to its name */
 #endif
