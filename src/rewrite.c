@@ -546,6 +546,8 @@ static const uint8_t rw_calls_out[RW_COUNT] = {
 	[RW_save_dlg_000f] = 1, [RW_save_dlg_008b] = 1, [RW_save_dlg_00b6] = 1, [RW_save_dlg_0119] = 1,
 	[RW_save_dlg_012e] = 1, [RW_save_dlg_033a] = 1, [RW_save_dlg_0686] = 1, [RW_score_0001] = 1,
 	[RW_title_0066] = 1, [RW_cfg_text_05c6] = 1, [RW_dlg_39b5] = 1,
+	[RW_round_2487] = 1, [RW_land_07c4] = 1, [RW_main_06aa] = 1, [RW_dlg3005_01f0] = 1,
+	[RW_dlg3005_024c] = 1, [RW_dlg3005_029a] = 1, [RW_dlg3005_067b] = 1, [RW_dlg3005_06d4] = 1,
 };
 static int rw_inside, check_every;
 static FILE *trace_f;
@@ -587,9 +589,11 @@ void rw_init(int on, int check, const char *trace_file)
 	    on && n && check_every ? ", checked against the original" : "", trace_f ? ", traced" : "");
 }
 
+void rw_libc_stats(void);
 void rw_stats(void)
 {
 	int i;
+	rw_libc_stats();
 	for (i = 0; i < RW_COUNT; i++)
 		if (rw_calls[i] && rw_calls_out[i])
 			LOG("rewrite %-12s %llu calls, %llu left to the original, traced (calls other functions)",

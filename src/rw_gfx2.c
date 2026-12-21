@@ -1743,7 +1743,7 @@ int rw_fxs_03f1(void)
 	rDX = (rAX & 0x8000) ? 0xFFFF : 0;
 	if (unlikely(alu_div(1, rBX, 2))) { IC(3); BAIL_RW(0x042c); }
 	rAX = (uint16_t)alu_imul(rAX, 0xca, 2, 0x0);
-	rAX = (uint16_t)alu_add(rAX, 0xd568, 0, 2, 0x0);
+	rAX = (uint16_t)alu_add(rAX, DG_TANKS, 0, 2, 0x0);
 	SET_DGW(0xe1e6, sDS);
 	SET_DGW(0xe1e4, rAX);
 	rAX = BPW(-0x2);

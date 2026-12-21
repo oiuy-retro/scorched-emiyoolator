@@ -21,8 +21,15 @@ Every name comes from something that shows what the variable is:
   - the game's text table: far pointers to its texts, the item names first in
     the same order as the records: DG_TEXTS, DG_ITEM_NAMES, and the computer
     players' kinds among them (Moron ... Sentient): DG_AI_KIND_NAMES;
-  - what the port's own code already names and uses: the state record's wind,
-    aim and tanks (src/main.c), the test clock's tick count and keyboard
+  - the tanks' records: the turn routine (29c5:0c62, src/rw_play.c) keeps its
+    tank, a far pointer, in DG_CUR_TANK and shows the tank's power and angle
+    after the texts "Power" and "Angle", sets a colour from its red, green and
+    blue and writes its name; the players routines (2b26:0b03, 0b6e) work out
+    its most power and keep its power under it; and the records are found as
+    DG_TANKS + 0xCA * n. The fields are TANK_<name>, offsets in a record, named
+    where the record is DG_CUR_TANK's or one of those routines' tank;
+  - what the port's own code already names and uses: the state record's wind
+    (src/main.c), the test clock's tick count and keyboard
     variables (src/machine.c), and the graphics library's variables and the
     screen modes (src/hal.c, checked there against the game's code).
 Each one is checked against the game's own bytes or code here; a check that
@@ -68,7 +75,7 @@ def known():
     """the names src/dg_names.h has now: name -> offset"""
     try:
         return {m.group(1): int(m.group(2), 16)
-                for m in re.finditer(r'#define (DG_\w+) +0x([0-9a-f]{4})', open(OUT).read())}
+                for m in re.finditer(r'#define ((?:DG|TANK)_\w+) +0x([0-9a-f]{1,4})\b', open(OUT).read())}
     except OSError:
         return {}
 
@@ -78,7 +85,11 @@ def unnamed(t, names):
     def sub(m):
         o = names[m.group(2)] + (2 if m.group(3) else 0)
         return '%s(0x%04x' % (m.group(1), o)
-    return re.sub(r'\b(DGW|SET_DGW|DSA|CALLF_PTR)\((DG_\w+)( \+ 2)?(?=[,)])', sub, t)
+    t = re.sub(r'\b(DGW|SET_DGW|DSA|CALLF_PTR|les_bx_ds)\((DG_\w+)( \+ 2)?(?=[,)])', sub, t)
+    t = re.sub(r'\b(alu_add\(r[A-D]X), (DG_\w+),', lambda m: '%s, 0x%04x,' % (m.group(1), names[m.group(2)]), t)
+    t = re.sub(r'\b(ESW|SET_ESW)\((TANK_\w+)(?=[,)])', lambda m: '%s(0x%x' % (m.group(1), names[m.group(2)]), t)
+    t = re.sub(r'(rBX \+ )(TANK_\w+)\)', lambda m: '%s0x%04x)' % (m.group(1), names[m.group(2)]), t)
+    return t
 
 
 def settings():
@@ -133,13 +144,10 @@ def tables():
 def port_names():
     out = []
     main = open('src/main.c').read()
-    for n in ('WIND', 'ANGLE', 'POWER', 'TANKS'):
+    for n in ('WIND',):
         m = re.search(r'#define DG_%s 0x([0-9A-Fa-f]{4}) *(?:/\* *(.*?) *\*/)?' % n, main)
         check(m, 'DG_%s is not in src/main.c' % n)
-        what = {'WIND': 'the wind, as the status line shows it',
-                'ANGLE': 'the aim being worked on: its angle',
-                'POWER': 'the aim being worked on: its power',
-                'TANKS': 'the tanks\' records, 0xCA bytes each'}[n]
+        what = {'WIND': 'the wind, as the status line shows it'}[n]
         out.append((int(m.group(1), 16), n, what))
     mach = open('src/machine.c').read()
     for o, name, what in ((0xEE78, 'TIMER_TICKS', 'the game\'s timer tick count (its INT 8 handler)'),
@@ -167,13 +175,82 @@ def port_names():
     return out
 
 
+# the routines whose first argument (bp+6) is a tank's record, by the
+# evidence below: the turn routine and the players routines that set power
+TANK_FUNCS = ('play_0c62', 'player_0b03', 'player_0b6e', 'player_0abe')
+
+
+def body(src, name):
+    b = re.search(r'\nint rw_%s\(void\)\n\{\n(.*?)\n\}\n' % name, src, re.S)
+    check(b, 'rw_%s is not where it was' % name)
+    return b.group(1)
+
+
+def text_at(o):
+    """the game text that the far pointer at o in the text table points to"""
+    return cstr(word(o))
+
+
+def tanks():
+    """the tanks' records and the fields the code shows: (DG names, TANK names)"""
+    play = unnamed(open('src/rw_play.c').read(), known())
+    turn = body(play, 'play_0c62')
+    # it keeps its tank (bp+6, a far pointer) in 5182
+    check(re.search(r'rDX = BPW\(0x8\);\n\trAX = BPW\(0x6\);\n\tSET_DGW\(0x5184, rDX\);\n\tSET_DGW\(0x5182, rAX\);', turn),
+          'the turn routine no longer keeps its tank in 5182')
+    # "Power:" then the tank's +9e as %4d, "Angle:" then its +92 as %2d
+    for label, fmt, f in (('Power', '%4d', 0x9e), ('Angle', '%2d', 0x92)):
+        lo = [o for o in range(0x1f90, 0x2400, 4) if text_at(o) == label]
+        check(lo, 'no text %s' % label)
+        pat = (r'push16\(DGW\(0x%04x\)\);\n\tpush16\(DGW\(0x%04x\)\);\n\tpush16\(sDS\);\n\tpush16\(0x57b[26a]\);'
+               r'.{0,400}?les_bx\(0x6\);\n\tpush16\(ESW\(0x%x\)\);\n\tpush16\(sDS\);\n\tpush16\(0x([0-9a-f]{4})\);'
+               % (lo[0] + 2, lo[0], f))
+        m = re.search(pat, turn, re.S)
+        check(m and cstr(int(m.group(1), 16)) == fmt, 'the status line no longer shows %s from +%x' % (label, f))
+    # colour 0xa3 set from the tank's +1c, +1e, +20 (467b:0005, the palette
+    # helper), then its name, the far pointer at +b6, written (dotext)
+    check(re.search(r'push16\(ESW\(0x20\)\);\n\tles_bx\(0x6\);\n\tpush16\(ESW\(0x1e\)\);\n\tles_bx\(0x6\);\n\t'
+                    r'push16\(ESW\(0x1c\)\);\n\tpush16\(0xa3\);\n\tIC\(\d+\);\n\tCALLF\(0x467b, 0x0005', turn),
+          'the status line no longer sets the tank\'s colour')
+    check(re.search(r'push16\(ESW\(0xb8\)\);\n\tpush16\(ESW\(0xb6\)\);(\n\t[^\n]*){1,8}?CALLF\(0x4699, 0x0684', turn),
+          'the status line no longer writes the tank\'s name')
+    # 0b03: +9c = 1000 * a ratio, and power over it is brought down to it by
+    # 0b6e, which sets +9e and keeps it from 0 to +9c
+    p3 = body(play, 'player_0b03')
+    check(re.search(r'rAX = 0x3e8;.*?SET_ESW\(0x9c, rAX\);.*?rAX = ESW\(0x9e\);\n\tles_bx\(0x6\);\n\t'
+                    r'\{ \(void\)alu_sub\(rAX, ESW\(0x9c\)', p3, re.S), 'player_0b03 no longer works out the most power')
+    p6 = body(play, 'player_0b6e')
+    check('rBX + 0x009c' in p6 and 'rBX + 0x009e' in p6, 'player_0b6e no longer keeps the power under the most')
+    p0 = body(play, 'player_0abe')
+    check(re.search(r'rAX = ESW\(0x9e\);\n\trAX = \(uint16_t\)alu_add\(rAX, BPW\(0xa\).*?CALL_OWN\(0x0b6e', p0, re.S),
+          'player_0abe no longer changes the power through 0b6e')
+    # records of 0xCA bytes from d568: their address worked out that way
+    n = 0
+    for p in __import__('glob').glob('src/rw_*.c'):
+        n += len(re.findall(r'alu_imul\(rAX, 0xca, 2, 0x0\);\n\trAX = \(uint16_t\)alu_add\(rAX, 0xd568,',
+                            unnamed(open(p).read(), known())))
+    check(n >= 4, 'the tanks\' records are no longer found as d568 + 0xCA * n')
+    dg = [(0x5182, 'CUR_TANK', 'far pointer: the tank whose turn it is (the turn routine keeps its tank here)'),
+          (0xd568, 'TANKS', 'the tanks\' records, 0xCA bytes each (DG_TANKS + 0xCA * n), fields TANK_*')]
+    fields = [(0x1c, 'TANK_RED', 'in a tank\'s record: its colour, red (0 to 63)'),
+              (0x1e, 'TANK_GREEN', 'its colour, green'),
+              (0x20, 'TANK_BLUE', 'its colour, blue'),
+              (0x92, 'TANK_ANGLE', 'its angle (the status line\'s "Angle")'),
+              (0x9c, 'TANK_MAXPOWER', 'the most power it can have (1000 at full health)'),
+              (0x9e, 'TANK_POWER', 'its power (the status line\'s "Power")'),
+              (0xb6, 'TANK_NAME', 'far pointer to its name')]
+    return dg, fields
+
+
 def names():
-    out = [(o, 'DG_' + n, w) for o, n, w in settings() + tables() + port_names()]
+    dg, fields = tanks()
+    out = [(o, 'DG_' + n, w) for o, n, w in settings() + tables() + port_names() + dg] + fields
     seen = {}
     for o, n, w in out:
         check(n not in seen, 'two %s' % n)
         seen[n] = o
-    return sorted(out, key=lambda v: (v[0], v[1]))
+    return sorted([v for v in out if v[1].startswith('DG_')], key=lambda v: (v[0], v[1])) + \
+        [v for v in out if not v[1].startswith('DG_')]
 
 
 def write(vs):
@@ -182,22 +259,26 @@ def write(vs):
                 ' * in it. Written by tools/dg_names.py, which says where each name comes from.\n */\n'
                 '#ifndef DG_NAMES_H\n#define DG_NAMES_H\n')
         for o, n, w in vs:
-            f.write('#define %-28s 0x%04x /* %s */\n' % (n, o, w))
+            f.write(('#define %-28s 0x%04x /* %s */\n' if n.startswith('DG_') else
+                     '#define %-28s 0x%02x   /* %s */\n') % (n, o, w))
         f.write('#endif\n')
     print('%d names' % len(vs))
 
 
-def apply(vs):
+def apply(vs, old):
+    # old: the names the rewrites have now (read before the header is written)
     # one name per offset: the first in the list (a variable before a table at the same place)
     byoff = {}
     for o, n, w in vs:
-        if n in ('DG_ITEM_NAMES',):
+        if n in ('DG_ITEM_NAMES', 'DG_TANKS') or not n.startswith('DG_'):
             continue
         byoff.setdefault(o, n)
+    field = {o: n for o, n, w in vs if n.startswith('TANK_')}
     dword = {o: n for o, n, w in vs if '(dword)' in w}
     total = 0
     for p in sorted(__import__('glob').glob('src/rw_*.c')):
-        t = open(p).read()
+        t0 = open(p).read()
+        t = unnamed(t0, old)
 
         def sub(m):
             nonlocal total
@@ -209,8 +290,64 @@ def apply(vs):
                 total += 1
                 return '%s(%s + 2' % (m.group(1), dword[o - 2])
             return m.group(0)
-        u = re.sub(r'\b(DGW|SET_DGW|DSA|CALLF_PTR)\(0x([0-9a-f]{1,4})(?=[,)])', sub, t)
-        if u != t:
+        u = re.sub(r'\b(DGW|SET_DGW|DSA|CALLF_PTR|les_bx_ds)\(0x([0-9a-f]{1,4})(?=[,)])', sub, t)
+
+        def tanks_at(m):
+            nonlocal total
+            total += 1
+            return m.group(1) + 'DG_TANKS,'
+        u = re.sub(r'(alu_imul\(rAX, 0xca, 2, 0x0\);\n\trAX = \(uint16_t\)alu_add\(rAX, )0xd568,', tanks_at, u)
+
+        def fields(block):
+            nonlocal total
+
+            def f(m):
+                nonlocal total
+                o = int(m.group(2), 16)
+                if o in field:
+                    total += 1
+                    return '%s(%s' % (m.group(1), field[o])
+                return m.group(0)
+
+            def g(m):
+                nonlocal total
+                o = int(m.group(2), 16)
+                if o in field:
+                    total += 1
+                    return '%s%s)' % (m.group(1), field[o])
+                return m.group(0)
+            block = re.sub(r'\b(ESW|SET_ESW)\((0x[0-9a-f]+)(?=[,)])', f, block)
+            return re.sub(r'(rBX \+ )(0x00[0-9a-f]{2})\)', g, block)
+
+        # the current tank: from its load up to the next change of ES:BX
+        lines = u.split('\n')
+        on = False
+        for k, ln in enumerate(lines):
+            if 'les_bx_ds(DG_CUR_TANK)' in ln:
+                on = True
+                continue
+            if on and re.search(r'les_bx|sES = |rBX = |^\S|^L_|CALL|goto|return', ln):
+                on = False
+            if on:
+                lines[k] = fields(ln)
+        u = '\n'.join(lines)
+        # the routines whose bp+6 is a tank: every les_bx(0x6) block
+        for fn in TANK_FUNCS:
+            m = re.search(r'\nint rw_%s\(void\)\n\{\n.*?\n\}\n' % fn, u, re.S)
+            if not m:
+                continue
+            ls = m.group(0).split('\n')
+            on = False
+            for k, ln in enumerate(ls):
+                if re.search(r'les_bx\(0x6\);', ln):
+                    on = True
+                    continue
+                if on and re.search(r'les_bx|sES = |rBX = |^\S|^L_|CALL|goto|return', ln):
+                    on = False
+                if on:
+                    ls[k] = fields(ln)
+            u = u[:m.start()] + '\n'.join(ls) + u[m.end():]
+        if u != t0:
             if '#include "dg_names.h"' not in u:
                 u = u.replace('#include "rewrite_impl.h"\n', '#include "rewrite_impl.h"\n#include "dg_names.h"\n', 1)
             open(p, 'w').write(u)
@@ -251,7 +388,8 @@ def check_code():
 if __name__ == '__main__':
     if '--check' in sys.argv[1:]:
         sys.exit(check_code())
+    old = known()
     vs = names()
     write(vs)
     if '--apply' in sys.argv[1:]:
-        apply(vs)
+        apply(vs, old)

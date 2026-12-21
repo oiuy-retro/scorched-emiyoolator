@@ -830,7 +830,7 @@ L_1ffc:;
 }
 
 /* 0110:21b2: a runtime routine (no calls) */
-int rw_crt_21b2(void)
+int rwo_crt_21b2(void)
 {
 	push16(rBP);
 	rBP = rSP;
@@ -870,7 +870,7 @@ L_21de:;
 }
 
 /* 0110:21e2: a runtime routine (no calls) */
-int rw_crt_21e2(void)
+int rwo_crt_21e2(void)
 {
 	push16(rBP);
 	rBP = rSP;
@@ -2840,7 +2840,7 @@ L_4c5b:;
 }
 
 /* 0110:4d2b: a runtime routine (no calls) */
-int rw_crt_4d2b(void)
+int rwo_crt_4d2b(void)
 {
 	push16(rBP);
 	rBP = rSP;
@@ -3508,7 +3508,7 @@ L_570b:;
 }
 
 /* 0110:579f: a runtime routine (no calls) */
-int rw_crt_579f(void)
+int rwo_crt_579f(void)
 {
 	push16(rBP);
 	rBP = rSP;
@@ -3559,7 +3559,7 @@ L_57d6:;
 }
 
 /* 0110:57de: a runtime routine (no calls) */
-int rw_crt_57de(void)
+int rwo_crt_57de(void)
 {
 	push16(rBP);
 	rBP = rSP;
@@ -3625,7 +3625,7 @@ L_5819:;
 }
 
 /* 0110:581d: a runtime routine (no calls) */
-int rw_crt_581d(void)
+int rwo_crt_581d(void)
 {
 	push16(rBP);
 	rBP = rSP;
@@ -3656,7 +3656,7 @@ int rw_crt_581d(void)
 }
 
 /* 0110:58c1: a runtime routine (no calls) */
-int rw_crt_58c1(void)
+int rwo_crt_58c1(void)
 {
 	push16(rBP);
 	rBP = rSP;

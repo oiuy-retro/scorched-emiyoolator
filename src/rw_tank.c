@@ -556,7 +556,7 @@ L_0479:;
 		goto L_04a6;
 	rAX = rSI;
 	rAX = (uint16_t)alu_imul(rAX, 0xca, 2, 0x0);
-	rAX = (uint16_t)alu_add(rAX, 0xd568, 0, 2, 0x3f);
+	rAX = (uint16_t)alu_add(rAX, DG_TANKS, 0, 2, 0x3f);
 	SET_BPW(-0x2, sDS);
 	SET_BPW(-0x4, rAX);
 	push16(0);
@@ -594,18 +594,18 @@ int rw_tank_04b2(void)
 	push16(rSI);
 	rSI = BPW(0xa);
 	STACK_CHECK(6, 0x04c4);
-	rAX = DGW(0x5182);
+	rAX = DGW(DG_CUR_TANK);
 	rAX = (uint16_t)alu_logic((uint32_t)(rAX) | (uint32_t)(DGW(0x5184)), 2, 0x3f);
 	IC(3);
 	if (cond(4))
 		goto L_04f5;
-	les_bx_ds(0x5182);
+	les_bx_ds(DG_CUR_TANK);
 	rAX = ESW(0xa0);
 	rAX = (uint16_t)alu_add(rAX, rAX, 0, 2, 0x0);
 	les_bx(0x6);
 	rBX = (uint16_t)alu_add(rBX, rAX, 0, 2, 0x0);
 	{ uint32_t A = LIN(sES, (uint16_t)(rBX + 0x0052)); uint32_t r = alu_inc(rd16(A), 2, 0x0); wr16(A, (uint16_t)(r)); }
-	les_bx_ds(0x5182);
+	les_bx_ds(DG_CUR_TANK);
 	rAX = ESW(0xa0);
 	rAX = (uint16_t)alu_add(rAX, rAX, 0, 2, 0x0);
 	les_bx(0x6);
@@ -1365,9 +1365,9 @@ int rw_tank_0ad4(void)
 	push16(rBP);
 	rBP = rSP;
 	STACK_CHECK(4, 0x0ae2);
-	les_bx_ds(0x5182);
-	rDX = ESW(0x92);
-	les_bx_ds(0x5182);
+	les_bx_ds(DG_CUR_TANK);
+	rDX = ESW(TANK_ANGLE);
+	les_bx_ds(DG_CUR_TANK);
 	{ uint32_t A = LIN(sES, (uint16_t)(rBX + 0x0094)); (void)alu_sub(rd16(A), 0xffff, 0, 2, 0x3f); }
 	IC(5);
 	if (cond(5))

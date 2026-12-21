@@ -2002,7 +2002,7 @@ L_4cd9:;
 }
 
 /* 0110:4d07: a runtime helper with no calls */
-int rw_crt_4d07(void)
+int rwo_crt_4d07(void)
 {
 	push16(rBP);
 	rBP = rSP;
@@ -2121,7 +2121,7 @@ int rw_crt_577a(void)
 }
 
 /* 0110:584d: a runtime helper with no calls */
-int rw_crt_584d(void)
+int rwo_crt_584d(void)
 {
 	push16(rBP);
 	rBP = rSP;
@@ -2150,7 +2150,7 @@ int rw_crt_584d(void)
 }
 
 /* 0110:5902: a runtime helper with no calls */
-int rw_crt_5902(void)
+int rwo_crt_5902(void)
 {
 	push16(rBP);
 	rBP = rSP;

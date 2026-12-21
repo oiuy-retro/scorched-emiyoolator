@@ -4507,7 +4507,7 @@ L_0480:;
 L_0484:;
 	rAX = rSI;
 	rAX = (uint16_t)alu_imul(rAX, 0xca, 2, 0x0);
-	rAX = (uint16_t)alu_add(rAX, 0xd568, 0, 2, 0x3f);
+	rAX = (uint16_t)alu_add(rAX, DG_TANKS, 0, 2, 0x3f);
 	push16(sDS);
 	push16(rAX);
 	IC(8);

@@ -642,7 +642,7 @@ L_006d:;
 	push16(BPW(0x8));
 	push16(BPW(0x6));
 	push16(DGW(0x5184));
-	push16(DGW(0x5182));
+	push16(DGW(DG_CUR_TANK));
 	IC(5);
 	CALLF(0x31a8, 0x0263, 0x0080);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x0);
