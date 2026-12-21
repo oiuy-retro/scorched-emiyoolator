@@ -1425,7 +1425,7 @@ L_09b6:;
 	IC(2);
 	CALLF(0x3fb1, 0x028f, 0x09e5);
 	rCX = pop16();
-	push16(DGW(0x22a6));
+	push16(MVW(22a6));
 	push16(DGW(0x22a4));
 	push16(DGW(0x518e));
 	push16(DGW(0xe9dc));

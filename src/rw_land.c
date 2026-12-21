@@ -134,7 +134,7 @@ int rw_wind_text_point(void)
 	plot_start();
 	STACK_CHECK(7, 0x00ba);
 	rSI = (uint16_t)alu_add(rSI, DGW(0xd4e0), 0, 2, 0x0);
-	rDI = (uint16_t)alu_add(rDI, DGW(0xd4e2), 0, 2, 0x3f);
+	rDI = (uint16_t)alu_add(rDI, MVW(d4e2), 0, 2, 0x3f);
 	push16(rDI);
 	push16(rSI);
 	IC(5);
@@ -1120,7 +1120,7 @@ int rw_wind_draw(void)
 	IC(4);
 	HAL_OR(HAL_big_wind2, rAX = DGW(0xef40));
 	rAX = (uint16_t)alu_add(rAX, 5, 0, 2, 0x3f);
-	SET_DGW(0xd4e2, rAX); /* y: top + 5 */
+	SET_MVW(d4e2, rAX); /* y: top + 5 */
 	push16(SEG);
 	push16(0xa3);
 	push16(sDS);
@@ -1449,7 +1449,7 @@ int rw_round_field(void)
 			exec_sahf();
 			IC(7);
 			if (!cond(7)) {
-				(void)alu_sub(DGW(0xe1ea), 0, 0, 2, 0x3f);
+				(void)alu_sub(MVW(e1ea), 0, 0, 2, 0x3f);
 				IC(2);
 				file = cond(5);
 			}

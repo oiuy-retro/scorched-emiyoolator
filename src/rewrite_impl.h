@@ -23,6 +23,7 @@
 #include "ops.h"
 #include "machine.h"
 #include "gen.h"
+#include "mv.h"
 
 #define SSA(o) LIN(sSS, (uint16_t)(o))
 #define DSA(o) LIN(sDS, (uint16_t)(o))

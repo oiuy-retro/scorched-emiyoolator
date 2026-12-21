@@ -33,6 +33,10 @@
 # the data the function owns (the first 100 calls of each function and every
 # 100000th in all of the memory and the picture: comparing all of it takes
 # about 10 ms, too long for each of 69 million calls).
+# The game's variables that only the rewrites use live outside the DOS data
+# segment while main() runs (src/mv.h): every run of the recompiled build logs
+# any other access to the data segment's copy of them (--mv-watch), and there
+# must be none, in every session.
 # The interpreter runs also list the game functions they reach: the summary
 # (scripts/coverage.sh) is in build/eq/coverage.txt.
 # Usage: scripts/equivalence.sh [arm]   (arm: also run the Miyoo build under
@@ -55,9 +59,12 @@ fresh() { # a clean game directory with the port's first-start settings
 }
 run() { # binary test name extra-args [graphics mode]
 	d=$OUT/run_$3; fresh "$d" "${5:-}" "$2"
-	./build/host/$1 --dir "$d" --headless $(pad $2) $4 --ms "$(ms $2)" --script tests/$2.txt \
+	# the recompiled build watches the variables moved out of the data segment
+	if [ "$1" = scorch ]; then w="--mv-watch $OUT/$3.mvw"; else w=""; fi
+	./build/host/$1 --dir "$d" --headless $(pad $2) $4 $w --ms "$(ms $2)" --script tests/$2.txt \
 		--trace-events "$OUT/$3.txt" --log "$OUT/$3.log"
 }
+rm -f "$OUT"/*.mvw
 
 make host interp >/dev/null || exit 1
 for t in cover mouse walkfire mod2 rounds weapons; do
@@ -204,6 +211,23 @@ else
 	diff tests/golden/poll.sha256 "$OUT/golden.sha256"
 	fail=1
 fi
+# the variables moved out of the data segment (src/mv.h): in every run of the
+# recompiled build with the rewrites they were moved, and nothing but the
+# rewrites touched the data segment's copy (none had to be given back); the
+# runs above found the game the same with them moved
+mv=0; mvn=0
+for f in "$OUT"/*.mvw; do
+	n=$(basename "$f" .mvw)
+	mvn=$((mvn + 1))
+	if ! tail -1 "$f" | grep -q "given back: 0$"; then
+		mv=1; echo "$n: $(tail -1 "$f")"; head -5 "$f"
+	fi
+	case $n in px_*|pr_*) ;; *)
+		grep -q "^moved [0-9]* variables out of the data segment" "$OUT/$n.log" || { mv=1; echo "$n: not moved"; } ;;
+	esac
+done
+if [ $mv = 0 ] && [ $mvn -gt 0 ]; then r=identical; else r=DIFFERENT; fail=1; fi
+echo "moved variables ($(grep -c '^MV(' src/mv_list.h) of them): moved in every run with the rewrites, no other access in $mvn runs: $r"
 sh scripts/coverage.sh "$OUT"/*.ent > "$OUT/coverage.txt"
 head -3 "$OUT/coverage.txt"
 

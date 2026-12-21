@@ -19,6 +19,7 @@
 #include "hwmap.h"
 #include "hal.h"
 #include "ops.h"
+#include "mv.h"
 
 #include <stdarg.h>
 #include <stdlib.h>
@@ -525,7 +526,7 @@ static void check_exit(uint64_t now)
 	}
 }
 
-static void trace_event(void)
+static void trace_event_body(void)
 {
 	/* state at this interrupt point, for comparing interpreter and compiled runs */
 	uint32_t h = 2166136261u, a, ds = LIN(LOAD_SEG + 0x4F38, 0);
@@ -535,6 +536,13 @@ static void trace_event(void)
 	        "ds=%04x es=%04x ss=%04x f=%03x dgroup=%08x\n",
 	        (unsigned long long)cpu.icount, sCS, cpu.ip, rAX, rBX, rCX, rDX, rSI, rDI, rBP, rSP, sDS, sES, sSS,
 	        flags_get() & 0x700, h); /* status flags may differ where they are dead */
+}
+
+static void trace_event(void)
+{
+	mv_view_begin(); /* the moved variables at their place (mv.h) */
+	trace_event_body();
+	mv_view_end();
 }
 
 /*

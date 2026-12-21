@@ -871,7 +871,7 @@ static uint64_t hash_mix(uint64_t h, uint64_t v)
 	return h;
 }
 
-static void trace(int id, char what)
+static void trace_body(int id, char what)
 {
 	uint64_t ns, looks, h = 0xcbf29ce484222325ull, f = 0xcbf29ce484222325ull, n;
 	size_t fn, i;
@@ -915,6 +915,13 @@ static void trace(int id, char what)
 	        (unsigned long long)trace_run);
 }
 
+static void trace(int id, char what)
+{
+	mv_view_begin(); /* the moved variables at their place (mv.h) */
+	trace_body(id, what);
+	mv_view_end();
+}
+
 /* run the original's translated code from its hook */
 static int run_original(int id)
 {
@@ -940,7 +947,19 @@ int rw_run(int id)
 		/* traced, not run twice */
 		rw_calls[id]++;
 		trace(id, 'E');
-		if (!rw_rewrite || !rw_tab[id].fn()) {
+		if (id == RW_main_001d && rw_rewrite && !check_every) {
+			/* the game's main(): the moved variables (mv.h) live natively
+			 * while it runs */
+			int done;
+			mv_start();
+			done = rw_tab[id].fn();
+			mv_stop();
+			if (!done) {
+				rw_back[id]++;
+				if (!run_original(id))
+					return 0;
+			}
+		} else if (!rw_rewrite || !rw_tab[id].fn()) {
 			if (rw_rewrite)
 				rw_back[id]++;
 			if (!run_original(id))

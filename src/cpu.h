@@ -119,6 +119,35 @@ void poll_observe(uint32_t a);
 #else /* the Miyoo build has no test runs of this kind */
 #define POLL_READ(a) ((void)0)
 #endif
+/* the variables moved out of the data segment (mv.h): while they are moved,
+ * an access to the data segment's copy of one by anything but the rewrites'
+ * MVW/SET_MVW gives that one back to the data segment first, so the access
+ * finds its value (and --mv-watch logs it) */
+#define MV_DGLIN 0x50480u /* the game's data segment, LIN(LOAD_SEG + 0x4F38, 0) */
+extern int mv_guard;
+extern uint8_t mv_page[0x41]; /* (byte o of the data segment + 3) / 1 KB: may be moved */
+void mv_touch(uint32_t a, uint32_t n, int write);
+#ifdef NATIVE_HEAP
+/* an access of n (1, 2 or 4) bytes at a: mv_page has a mark for each 1 KB of
+ * the data segment where such an access could touch one (all clear unless
+ * moved), mv_touch looks closer */
+#define MV_TOUCH(a, n, w)                                                                \
+	do {                                                                             \
+		uint32_t mv_d_ = (uint32_t)(a) - (MV_DGLIN - 3);                         \
+		if (unlikely(mv_d_ < 0x10003u && mv_page[mv_d_ >> 10]))                  \
+			mv_touch((uint32_t)(a), (n), (w));                              \
+	} while (0)
+/* any number of bytes */
+#define MV_TOUCH_RANGE(a, n, w)                                                          \
+	do {                                                                             \
+		if (unlikely(mv_guard) && (uint32_t)(a) < MV_DGLIN + 0x10000u &&          \
+		    (uint32_t)(a) + (uint32_t)(n) > MV_DGLIN)                            \
+			mv_touch((uint32_t)(a), (uint32_t)(n), (w));                    \
+	} while (0)
+#else /* the Miyoo build doesn't move them (mv_start) */
+#define MV_TOUCH(a, n, w) ((void)0)
+#define MV_TOUCH_RANGE(a, n, w) ((void)0)
+#endif
 /* an IRET: a handler that was running has returned */
 #define POLL_IRET()                                                                      \
 	do {                                                                             \
@@ -134,6 +163,7 @@ void vga_mem_write8(uint32_t addr, uint8_t v);
 
 ALWAYS_INLINE uint8_t rd8(uint32_t a)
 {
+	MV_TOUCH(a, 1, 0);
 	POLL_READ(a);
 	if (unlikely(a - 0xA0000u < 0x20000u))
 		return vga_mem_read8(a);
@@ -142,6 +172,7 @@ ALWAYS_INLINE uint8_t rd8(uint32_t a)
 
 ALWAYS_INLINE void wr8(uint32_t a, uint8_t v)
 {
+	MV_TOUCH(a, 1, 1);
 	if (unlikely(a - 0xA0000u < 0x20000u)) {
 		vga_mem_write8(a, v);
 		return;
@@ -157,6 +188,7 @@ void vga_wr32(uint32_t a, uint32_t v);
 
 ALWAYS_INLINE uint16_t rd16(uint32_t a)
 {
+	MV_TOUCH(a, 2, 0);
 	uint16_t v;
 	POLL_READ(a);
 	if (unlikely(VGA_SPAN(a, 2)))
@@ -167,6 +199,7 @@ ALWAYS_INLINE uint16_t rd16(uint32_t a)
 
 ALWAYS_INLINE void wr16(uint32_t a, uint16_t v)
 {
+	MV_TOUCH(a, 2, 1);
 	if (unlikely(VGA_SPAN(a, 2))) {
 		vga_wr16(a, v);
 		return;
@@ -176,6 +209,7 @@ ALWAYS_INLINE void wr16(uint32_t a, uint16_t v)
 
 ALWAYS_INLINE uint32_t rd32(uint32_t a)
 {
+	MV_TOUCH(a, 4, 0);
 	uint32_t v;
 	POLL_READ(a);
 	if (unlikely(VGA_SPAN(a, 4)))
@@ -186,6 +220,7 @@ ALWAYS_INLINE uint32_t rd32(uint32_t a)
 
 ALWAYS_INLINE void wr32(uint32_t a, uint32_t v)
 {
+	MV_TOUCH(a, 4, 1);
 	if (unlikely(VGA_SPAN(a, 4))) {
 		vga_wr32(a, v);
 		return;
@@ -240,16 +275,19 @@ ALWAYS_INLINE void reg_set(int r, uint32_t v, int size)
  * check (rds16/wrs16 are also used by the recompiled code for [bp+x]). */
 ALWAYS_INLINE uint8_t rds8(uint32_t a)
 {
+	MV_TOUCH(a, 1, 0);
 	return mem[a];
 }
 
 ALWAYS_INLINE void wrs8(uint32_t a, uint8_t v)
 {
+	MV_TOUCH(a, 1, 1);
 	mem[a] = v;
 }
 
 ALWAYS_INLINE uint16_t rds16(uint32_t a)
 {
+	MV_TOUCH(a, 2, 0);
 	uint16_t v;
 	memcpy(&v, mem + a, 2);
 	return v;
@@ -257,11 +295,13 @@ ALWAYS_INLINE uint16_t rds16(uint32_t a)
 
 ALWAYS_INLINE void wrs16(uint32_t a, uint16_t v)
 {
+	MV_TOUCH(a, 2, 1);
 	memcpy(mem + a, &v, 2);
 }
 
 ALWAYS_INLINE uint32_t rds32(uint32_t a)
 {
+	MV_TOUCH(a, 4, 0);
 	uint32_t v;
 	memcpy(&v, mem + a, 4);
 	return v;
@@ -269,6 +309,7 @@ ALWAYS_INLINE uint32_t rds32(uint32_t a)
 
 ALWAYS_INLINE void wrs32(uint32_t a, uint32_t v)
 {
+	MV_TOUCH(a, 4, 1);
 	memcpy(mem + a, &v, 4);
 }
 

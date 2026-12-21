@@ -25,6 +25,8 @@
  *     --frame-log-all F the same for every frame, settled or not
  *     --sound-log FILE  write every change of the speaker's tone, with its time
  *     --state-log FILE  write a record of the game's data each second of game time
+ *     --mv-watch FILE   log any access to the data segment's copy of a variable
+ *                       moved to native memory (src/mv.h), and count them
  *     --no-rewrite     the translated code for every function, also those rewritten
  *                      as plain C (src/rewrite.c; SCORCH_REWRITE=0 does the same)
  *     --rewrite-check N  test runs: every call of a rewritten function runs the
@@ -62,6 +64,7 @@
 #include "embedded.h"
 #include "nheap.h"
 #include "rewrite.h"
+#include "mv.h"
 
 #include <signal.h>
 #include <stdlib.h>
@@ -301,7 +304,7 @@ static uint32_t fnv(uint32_t a, uint32_t n)
 	return h;
 }
 
-static void state_record(void)
+static void state_record_body(void)
 {
 	uint32_t dg = LIN(LOAD_SEG + 0x4F38, 0), blocks, heap, k;
 	heap = nheap_hash(&blocks);
@@ -319,6 +322,13 @@ static void state_record(void)
 		        (int16_t)rd16(t + TANK_ANGLE), (int16_t)rd16(t + TANK_POWER),
 		        (int16_t)rd16(t + TANK_MAXPOWER), h);
 	}
+}
+
+static void state_record(void)
+{
+	mv_view_begin(); /* the moved variables at their place (mv.h) */
+	state_record_body();
+	mv_view_end();
 }
 
 void frontend_frame(void)
@@ -594,6 +604,10 @@ int main(int argc, char **argv)
 			native_heap = 0;
 		} else if (!strcmp(a, "--frame-log") && v) {
 			frame_log = frame_log_open(v);
+			i++;
+		} else if (!strcmp(a, "--mv-watch") && v) {
+			mv_watch_open(v);
+			atexit(mv_watch_close);
 			i++;
 		} else if (!strcmp(a, "--state-log") && v) {
 			state_log = fopen(v, "w");
