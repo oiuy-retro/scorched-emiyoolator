@@ -124,6 +124,7 @@ void poll_observe(uint32_t a);
  * MVW/SET_MVW gives that one back to the data segment first, so the access
  * finds its value (and --mv-watch logs it) */
 #define MV_DGLIN 0x50480u /* the game's data segment, LIN(LOAD_SEG + 0x4F38, 0) */
+#define MV_DGSEG_C 0x5048u /* its segment */
 extern int mv_guard;
 extern uint8_t mv_page[0x41]; /* (byte o of the data segment + 3) / 1 KB: may be moved */
 void mv_touch(uint32_t a, uint32_t n, int write);
@@ -161,23 +162,49 @@ void vga_mem_write8(uint32_t addr, uint8_t v);
 /* first byte of a multi-byte access that may touch the VGA window */
 #define VGA_SPAN(a, n) ((uint32_t)(a) - (0xA0000u - ((n) - 1)) < 0x20000u + ((n) - 1))
 
-ALWAYS_INLINE uint8_t rd8(uint32_t a)
+ALWAYS_INLINE uint8_t rd8_ng(uint32_t a)
 {
-	MV_TOUCH(a, 1, 0);
 	POLL_READ(a);
 	if (unlikely(a - 0xA0000u < 0x20000u))
 		return vga_mem_read8(a);
 	return mem[a];
 }
 
-ALWAYS_INLINE void wr8(uint32_t a, uint8_t v)
+ALWAYS_INLINE uint8_t rd8(uint32_t a)
 {
-	MV_TOUCH(a, 1, 1);
+	MV_TOUCH(a, 1, 0);
+	return rd8_ng(a);
+}
+
+/* a constant offset in DS (the translated code's [disp]): in the data segment,
+ * tools/mv_pick.py keeps the moved variables away from these */
+ALWAYS_INLINE uint8_t rdd8(uint32_t a)
+{
+	if (unlikely(sDS != MV_DGSEG_C))
+		MV_TOUCH(a, 1, 0);
+	return rd8_ng(a);
+}
+
+ALWAYS_INLINE void wr8_ng(uint32_t a, uint8_t v)
+{
 	if (unlikely(a - 0xA0000u < 0x20000u)) {
 		vga_mem_write8(a, v);
 		return;
 	}
 	mem[a] = v;
+}
+
+ALWAYS_INLINE void wr8(uint32_t a, uint8_t v)
+{
+	MV_TOUCH(a, 1, 1);
+	wr8_ng(a, v);
+}
+
+ALWAYS_INLINE void wrd8(uint32_t a, uint8_t v)
+{
+	if (unlikely(sDS != MV_DGSEG_C))
+		MV_TOUCH(a, 1, 1);
+	wr8_ng(a, v);
 }
 
 /* multi-byte accesses touching the VGA window, out of line (ops.c) */
@@ -186,9 +213,8 @@ void vga_wr16(uint32_t a, uint16_t v);
 uint32_t vga_rd32(uint32_t a);
 void vga_wr32(uint32_t a, uint32_t v);
 
-ALWAYS_INLINE uint16_t rd16(uint32_t a)
+ALWAYS_INLINE uint16_t rd16_ng(uint32_t a)
 {
-	MV_TOUCH(a, 2, 0);
 	uint16_t v;
 	POLL_READ(a);
 	if (unlikely(VGA_SPAN(a, 2)))
@@ -197,9 +223,23 @@ ALWAYS_INLINE uint16_t rd16(uint32_t a)
 	return v;
 }
 
-ALWAYS_INLINE void wr16(uint32_t a, uint16_t v)
+ALWAYS_INLINE uint16_t rd16(uint32_t a)
 {
-	MV_TOUCH(a, 2, 1);
+	MV_TOUCH(a, 2, 0);
+	return rd16_ng(a);
+}
+
+/* a constant offset in DS (the translated code's [disp]): in the data segment,
+ * tools/mv_pick.py keeps the moved variables away from these */
+ALWAYS_INLINE uint16_t rdd16(uint32_t a)
+{
+	if (unlikely(sDS != MV_DGSEG_C))
+		MV_TOUCH(a, 2, 0);
+	return rd16_ng(a);
+}
+
+ALWAYS_INLINE void wr16_ng(uint32_t a, uint16_t v)
+{
 	if (unlikely(VGA_SPAN(a, 2))) {
 		vga_wr16(a, v);
 		return;
@@ -207,9 +247,21 @@ ALWAYS_INLINE void wr16(uint32_t a, uint16_t v)
 	memcpy(mem + a, &v, 2);
 }
 
-ALWAYS_INLINE uint32_t rd32(uint32_t a)
+ALWAYS_INLINE void wr16(uint32_t a, uint16_t v)
 {
-	MV_TOUCH(a, 4, 0);
+	MV_TOUCH(a, 2, 1);
+	wr16_ng(a, v);
+}
+
+ALWAYS_INLINE void wrd16(uint32_t a, uint16_t v)
+{
+	if (unlikely(sDS != MV_DGSEG_C))
+		MV_TOUCH(a, 2, 1);
+	wr16_ng(a, v);
+}
+
+ALWAYS_INLINE uint32_t rd32_ng(uint32_t a)
+{
 	uint32_t v;
 	POLL_READ(a);
 	if (unlikely(VGA_SPAN(a, 4)))
@@ -218,14 +270,41 @@ ALWAYS_INLINE uint32_t rd32(uint32_t a)
 	return v;
 }
 
-ALWAYS_INLINE void wr32(uint32_t a, uint32_t v)
+ALWAYS_INLINE uint32_t rd32(uint32_t a)
 {
-	MV_TOUCH(a, 4, 1);
+	MV_TOUCH(a, 4, 0);
+	return rd32_ng(a);
+}
+
+/* a constant offset in DS (the translated code's [disp]): in the data segment,
+ * tools/mv_pick.py keeps the moved variables away from these */
+ALWAYS_INLINE uint32_t rdd32(uint32_t a)
+{
+	if (unlikely(sDS != MV_DGSEG_C))
+		MV_TOUCH(a, 4, 0);
+	return rd32_ng(a);
+}
+
+ALWAYS_INLINE void wr32_ng(uint32_t a, uint32_t v)
+{
 	if (unlikely(VGA_SPAN(a, 4))) {
 		vga_wr32(a, v);
 		return;
 	}
 	memcpy(mem + a, &v, 4);
+}
+
+ALWAYS_INLINE void wr32(uint32_t a, uint32_t v)
+{
+	MV_TOUCH(a, 4, 1);
+	wr32_ng(a, v);
+}
+
+ALWAYS_INLINE void wrd32(uint32_t a, uint32_t v)
+{
+	if (unlikely(sDS != MV_DGSEG_C))
+		MV_TOUCH(a, 4, 1);
+	wr32_ng(a, v);
 }
 
 ALWAYS_INLINE uint32_t rdn(uint32_t a, int size)
@@ -272,22 +351,22 @@ ALWAYS_INLINE void reg_set(int r, uint32_t v, int size)
 /* ---- stack ------------------------------------------------------------------ */
 
 /* The stack never lives in the VGA window: SS-relative accesses skip the
- * check (rds16/wrs16 are also used by the recompiled code for [bp+x]). */
+ * check (rds16/wrs16 are also used by the recompiled code for [bp+x]).
+ * Nor in the data segment: the game's stack has a segment of its own above
+ * it, so these skip the moved variables' guard (MV_TOUCH) too; mv_start
+ * leaves in place any variable the stack segment could reach. */
 ALWAYS_INLINE uint8_t rds8(uint32_t a)
 {
-	MV_TOUCH(a, 1, 0);
 	return mem[a];
 }
 
 ALWAYS_INLINE void wrs8(uint32_t a, uint8_t v)
 {
-	MV_TOUCH(a, 1, 1);
 	mem[a] = v;
 }
 
 ALWAYS_INLINE uint16_t rds16(uint32_t a)
 {
-	MV_TOUCH(a, 2, 0);
 	uint16_t v;
 	memcpy(&v, mem + a, 2);
 	return v;
@@ -295,13 +374,11 @@ ALWAYS_INLINE uint16_t rds16(uint32_t a)
 
 ALWAYS_INLINE void wrs16(uint32_t a, uint16_t v)
 {
-	MV_TOUCH(a, 2, 1);
 	memcpy(mem + a, &v, 2);
 }
 
 ALWAYS_INLINE uint32_t rds32(uint32_t a)
 {
-	MV_TOUCH(a, 4, 0);
 	uint32_t v;
 	memcpy(&v, mem + a, 4);
 	return v;
@@ -309,7 +386,6 @@ ALWAYS_INLINE uint32_t rds32(uint32_t a)
 
 ALWAYS_INLINE void wrs32(uint32_t a, uint32_t v)
 {
-	MV_TOUCH(a, 4, 1);
 	memcpy(mem + a, &v, 4);
 }
 

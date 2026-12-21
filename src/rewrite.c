@@ -531,8 +531,18 @@ static const uint8_t rw_calls_out[RW_COUNT] = {
 	[RW_inventory_01c6] = 1, [RW_inventory_0395] = 1, [RW_inventory_06b5] = 1, [RW_inventory_07db] = 1,
 	[RW_land_dlg_0025] = 1, [RW_land_dlg_0230] = 1, [RW_land_dlg_035b] = 1, [RW_land_dlg_0390] = 1,
 	[RW_dlg_26c2] = 1,
+	[RW_list_132c] = 1, [RW_fx_flight_000a] = 1, [RW_fx_flight_0120] = 1, [RW_fx_flight_014d] = 1,
+	[RW_fx_flight_017f] = 1, [RW_fx_flight_02a7] = 1, [RW_fx_flight_0307] = 1, [RW_fx_flight_03f1] = 1,
+	[RW_fx_flight_05f8] = 1, [RW_fx_flight_0665] = 1, [RW_fx_trail_0009] = 1, [RW_fx_misc_014e] = 1,
+	[RW_fx_beam_0000] = 1, [RW_weapon_fx_0016] = 1, [RW_weapon_fx_00d8] = 1, [RW_weapon_fx_01fe] = 1,
+	[RW_weapon_fx_0516] = 1, [RW_fx_26e5_0009] = 1, [RW_fx_26e5_0239] = 1, [RW_fx_26e5_041b] = 1,
+	[RW_fx_27f6_000b] = 1, [RW_fx_27f6_007a] = 1, [RW_fx_27f6_013e] = 1, [RW_fx_27f6_01a0] = 1,
+	[RW_fx_27f6_0757] = 1, [RW_fx_27f6_076c] = 1, [RW_fx_27f6_0861] = 1, [RW_options_0009] = 1,
+	[RW_options_02fd] = 1, [RW_options_03eb] = 1, [RW_options_041d] = 1, [RW_fx_3086_000d] = 1,
+	[RW_fx_3086_0111] = 1, [RW_fx_3086_01c1] = 1, [RW_fx_3086_03bd] = 1, [RW_fx30cd_0003] = 1,
+	[RW_fx30cd_027b] = 1, [RW_misc3cbc_0000] = 1, [RW_snd_0002] = 1,
 };
-static int rw_inside, check_every;
+static int rw_inside, check_every, all_ok;
 static FILE *trace_f;
 static uint64_t trace_run = 0xcbf29ce484222325ull, trace_n[RW_COUNT];
 static int rw_rewrite = 1, rw_skip;
@@ -563,6 +573,7 @@ void rw_init(int on, int check, const char *trace_file)
 			LOG("rewrite: %s at %04x:%04x does not match this SCORCH.EXE, left to the original code",
 			    rw_tab[i].name, rw_tab[i].cs, rw_tab[i].ip);
 	}
+	all_ok = n == RW_COUNT;
 	check_every = check > 0 ? check : 0;
 	if (trace_file && !(trace_f = fopen(trace_file, "w")))
 		LOG("rewrite: can't write %s", trace_file);
@@ -871,7 +882,7 @@ static uint64_t hash_mix(uint64_t h, uint64_t v)
 	return h;
 }
 
-static void trace_body(int id, char what)
+static void trace(int id, char what)
 {
 	uint64_t ns, looks, h = 0xcbf29ce484222325ull, f = 0xcbf29ce484222325ull, n;
 	size_t fn, i;
@@ -903,8 +914,11 @@ static void trace_body(int id, char what)
 	if (!all)
 		return;
 	/* on a written return, also the game's data segment */
-	if (what == 'X')
+	if (what == 'X') {
+		mv_view_begin(); /* the moved variables at their place (mv.h) */
 		h = hash_seg(h, sDS, 0, 0x10000);
+		mv_view_end();
+	}
 	fprintf(trace_f, "%s %c %llu cs:ip %04x:%04x ax %04x bx %04x cx %04x dx %04x si %04x di %04x bp %04x sp %04x "
 	                 "ds %04x es %04x ss %04x",
 	        rw_tab[id].name, what, (unsigned long long)cpu.icount, sCS, cpu.ip, rAX, rBX, rCX, rDX, rSI, rDI, rBP,
@@ -915,12 +929,6 @@ static void trace_body(int id, char what)
 	        (unsigned long long)trace_run);
 }
 
-static void trace(int id, char what)
-{
-	mv_view_begin(); /* the moved variables at their place (mv.h) */
-	trace_body(id, what);
-	mv_view_end();
-}
 
 /* run the original's translated code from its hook */
 static int run_original(int id)
@@ -947,9 +955,10 @@ int rw_run(int id)
 		/* traced, not run twice */
 		rw_calls[id]++;
 		trace(id, 'E');
-		if (id == RW_main_001d && rw_rewrite && !check_every) {
+		if (id == RW_main_001d && rw_rewrite && !check_every && all_ok) {
 			/* the game's main(): the moved variables (mv.h) live natively
-			 * while it runs */
+			 * while it runs, if every rewrite runs (an original that runs
+			 * instead could reach one without its guard) */
 			int done;
 			mv_start();
 			done = rw_tab[id].fn();

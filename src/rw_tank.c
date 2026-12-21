@@ -2520,7 +2520,7 @@ L_0164:;
 	rSI = (uint16_t)alu_inc(rSI, 2, 0x0);
 	IC(2);
 L_01bc:;
-	{ (void)alu_sub(rSI, MVW(f1f6), 0, 2, 0x3f); }
+	{ (void)alu_sub(rSI, DGW(0xf1f6), 0, 2, 0x3f); }
 	IC(2);
 	if (cond(12)) {
 		LOOP(0x0164);
@@ -2573,7 +2573,7 @@ L_01dc:;
 	rSI = (uint16_t)alu_inc(rSI, 2, 0x0);
 	IC(2);
 L_0208:;
-	{ (void)alu_sub(rSI, MVW(f1f6), 0, 2, 0x3f); }
+	{ (void)alu_sub(rSI, DGW(0xf1f6), 0, 2, 0x3f); }
 	IC(2);
 	if (cond(12)) {
 		LOOP(0x01dc);
@@ -2684,20 +2684,20 @@ L_02e6:;
 	CALLF(0x0110, 0x14df, 0x02ee);
 	SET_BPW(-0x4, rAX);
 	rAX = BPW(-0x2);
-	{ (void)alu_sub(rAX, MVW(f1ee), 0, 2, 0x30); }
+	{ (void)alu_sub(rAX, DGW(0xf1ee), 0, 2, 0x30); }
 	IC(4);
 	if (cond(13))
 		goto L_0300;
-	rAX = MVW(f1ee);
+	rAX = DGW(0xf1ee);
 	SET_BPW(-0x2, rAX);
 	IC(2);
 L_0300:;
 	rAX = BPW(-0x4);
-	{ (void)alu_sub(rAX, MVW(f1f0), 0, 2, 0x30); }
+	{ (void)alu_sub(rAX, DGW(0xf1f0), 0, 2, 0x30); }
 	IC(3);
 	if (cond(13))
 		goto L_030f;
-	rAX = MVW(f1f0);
+	rAX = DGW(0xf1f0);
 	SET_BPW(-0x4, rAX);
 	IC(2);
 L_030f:;
@@ -2708,7 +2708,7 @@ L_030f:;
 L_0312:;
 	if (unlikely(hal_checking))
 		hal_check_done(HAL_big_mclamp3);
-	rAX = (uint16_t)alu_sub(rAX, MVW(f1f2), 0, 2, 0x0);
+	rAX = (uint16_t)alu_sub(rAX, DGW(0xf1f2), 0, 2, 0x0);
 	{ (void)alu_sub(rAX, BPW(-0x2), 0, 2, 0x30); }
 	IC(3);
 	if (cond(13))
@@ -2720,7 +2720,7 @@ L_0312:;
 L_031e:;
 	if (unlikely(hal_checking))
 		hal_check_done(HAL_big_mclamp4);
-	rAX = (uint16_t)alu_sub(rAX, MVW(f1f2), 0, 2, 0x0);
+	rAX = (uint16_t)alu_sub(rAX, DGW(0xf1f2), 0, 2, 0x0);
 	SET_BPW(-0x2, rAX);
 	IC(2);
 L_0325:;
@@ -2731,7 +2731,7 @@ L_0325:;
 L_0328:;
 	if (unlikely(hal_checking))
 		hal_check_done(HAL_big_mclamp5);
-	rAX = (uint16_t)alu_sub(rAX, MVW(f1f4), 0, 2, 0x0);
+	rAX = (uint16_t)alu_sub(rAX, DGW(0xf1f4), 0, 2, 0x0);
 	{ (void)alu_sub(rAX, BPW(-0x4), 0, 2, 0x30); }
 	IC(3);
 	if (cond(13))
@@ -2743,7 +2743,7 @@ L_0328:;
 L_0334:;
 	if (unlikely(hal_checking))
 		hal_check_done(HAL_big_mclamp6);
-	rAX = (uint16_t)alu_sub(rAX, MVW(f1f4), 0, 2, 0x0);
+	rAX = (uint16_t)alu_sub(rAX, DGW(0xf1f4), 0, 2, 0x0);
 	SET_BPW(-0x4, rAX);
 	IC(2);
 L_033b:;
@@ -2783,7 +2783,7 @@ L_0354:;
 	rSI = (uint16_t)alu_inc(rSI, 2, 0x0);
 	IC(2);
 L_0380:;
-	{ (void)alu_sub(rSI, MVW(f1f6), 0, 2, 0x30); }
+	{ (void)alu_sub(rSI, DGW(0xf1f6), 0, 2, 0x30); }
 	IC(2);
 	if (cond(12)) {
 		LOOP(0x0354);
@@ -2832,7 +2832,7 @@ L_0396:;
 	rSI = (uint16_t)alu_inc(rSI, 2, 0x0);
 	IC(2);
 L_03ee:;
-	{ (void)alu_sub(rSI, MVW(f1f6), 0, 2, 0x3f); }
+	{ (void)alu_sub(rSI, DGW(0xf1f6), 0, 2, 0x3f); }
 	IC(2);
 	if (cond(12)) {
 		LOOP(0x0396);
@@ -2942,20 +2942,20 @@ L_047f:;
 	IC(1);
 L_04d9:;
 	rAX = BPW(-0x2);
-	{ (void)alu_sub(rAX, MVW(f1ee), 0, 2, 0x30); }
+	{ (void)alu_sub(rAX, DGW(0xf1ee), 0, 2, 0x30); }
 	IC(3);
 	if (cond(13))
 		goto L_04e8;
-	rAX = MVW(f1ee);
+	rAX = DGW(0xf1ee);
 	SET_BPW(-0x2, rAX);
 	IC(2);
 L_04e8:;
 	rAX = BPW(-0x4);
-	{ (void)alu_sub(rAX, MVW(f1f0), 0, 2, 0x30); }
+	{ (void)alu_sub(rAX, DGW(0xf1f0), 0, 2, 0x30); }
 	IC(3);
 	if (cond(13))
 		goto L_04f7;
-	rAX = MVW(f1f0);
+	rAX = DGW(0xf1f0);
 	SET_BPW(-0x4, rAX);
 	IC(2);
 L_04f7:;
@@ -2966,7 +2966,7 @@ L_04f7:;
 L_04fa:;
 	if (unlikely(hal_checking))
 		hal_check_done(HAL_big_mclamp7);
-	rAX = (uint16_t)alu_sub(rAX, MVW(f1f2), 0, 2, 0x0);
+	rAX = (uint16_t)alu_sub(rAX, DGW(0xf1f2), 0, 2, 0x0);
 	{ (void)alu_sub(rAX, BPW(-0x2), 0, 2, 0x30); }
 	IC(3);
 	if (cond(13))
@@ -2978,7 +2978,7 @@ L_04fa:;
 L_0506:;
 	if (unlikely(hal_checking))
 		hal_check_done(HAL_big_mclamp8);
-	rAX = (uint16_t)alu_sub(rAX, MVW(f1f2), 0, 2, 0x0);
+	rAX = (uint16_t)alu_sub(rAX, DGW(0xf1f2), 0, 2, 0x0);
 	SET_BPW(-0x2, rAX);
 	IC(2);
 L_050d:;
@@ -2989,7 +2989,7 @@ L_050d:;
 L_0510:;
 	if (unlikely(hal_checking))
 		hal_check_done(HAL_big_mclamp9);
-	rAX = (uint16_t)alu_sub(rAX, MVW(f1f4), 0, 2, 0x0);
+	rAX = (uint16_t)alu_sub(rAX, DGW(0xf1f4), 0, 2, 0x0);
 	{ (void)alu_sub(rAX, BPW(-0x4), 0, 2, 0x3f); }
 	IC(3);
 	if (cond(13))
@@ -3001,7 +3001,7 @@ L_0510:;
 L_051c:;
 	if (unlikely(hal_checking))
 		hal_check_done(HAL_big_mclamp10);
-	rAX = (uint16_t)alu_sub(rAX, MVW(f1f4), 0, 2, 0x3f);
+	rAX = (uint16_t)alu_sub(rAX, DGW(0xf1f4), 0, 2, 0x3f);
 	SET_BPW(-0x4, rAX);
 	IC(2);
 L_0523:;
@@ -3100,20 +3100,20 @@ L_0591:;
 	if (unlikely(hal_checking))
 		hal_check_done(HAL_big_mouse_set);
 	rAX = DGW(0x7036);
-	{ (void)alu_sub(rAX, MVW(f1ee), 0, 2, 0x30); }
+	{ (void)alu_sub(rAX, DGW(0xf1ee), 0, 2, 0x30); }
 	IC(3);
 	if (cond(13))
 		goto L_05a0;
-	rAX = MVW(f1ee);
+	rAX = DGW(0xf1ee);
 	SET_DGW(0x7036, rAX);
 	IC(2);
 L_05a0:;
 	rAX = DGW(0x7038);
-	{ (void)alu_sub(rAX, MVW(f1f0), 0, 2, 0x30); }
+	{ (void)alu_sub(rAX, DGW(0xf1f0), 0, 2, 0x30); }
 	IC(3);
 	if (cond(13))
 		goto L_05af;
-	rAX = MVW(f1f0);
+	rAX = DGW(0xf1f0);
 	SET_DGW(0x7038, rAX);
 	IC(2);
 L_05af:;
@@ -3124,7 +3124,7 @@ L_05af:;
 L_05b2:;
 	if (unlikely(hal_checking))
 		hal_check_done(HAL_big_mclamp11);
-	rAX = (uint16_t)alu_sub(rAX, MVW(f1f2), 0, 2, 0x0);
+	rAX = (uint16_t)alu_sub(rAX, DGW(0xf1f2), 0, 2, 0x0);
 	{ (void)alu_sub(rAX, DGW(0x7036), 0, 2, 0x30); }
 	IC(3);
 	if (cond(13))
@@ -3136,7 +3136,7 @@ L_05b2:;
 L_05bf:;
 	if (unlikely(hal_checking))
 		hal_check_done(HAL_big_mclamp12);
-	rAX = (uint16_t)alu_sub(rAX, MVW(f1f2), 0, 2, 0x0);
+	rAX = (uint16_t)alu_sub(rAX, DGW(0xf1f2), 0, 2, 0x0);
 	SET_DGW(0x7036, rAX);
 	IC(2);
 L_05c6:;
@@ -3147,7 +3147,7 @@ L_05c6:;
 L_05c9:;
 	if (unlikely(hal_checking))
 		hal_check_done(HAL_big_mclamp13);
-	rAX = (uint16_t)alu_sub(rAX, MVW(f1f4), 0, 2, 0x0);
+	rAX = (uint16_t)alu_sub(rAX, DGW(0xf1f4), 0, 2, 0x0);
 	{ (void)alu_sub(rAX, DGW(0x7038), 0, 2, 0x3f); }
 	IC(3);
 	if (cond(13))
@@ -3159,7 +3159,7 @@ L_05c9:;
 L_05d6:;
 	if (unlikely(hal_checking))
 		hal_check_done(HAL_big_mclamp14);
-	rAX = (uint16_t)alu_sub(rAX, MVW(f1f4), 0, 2, 0x3f);
+	rAX = (uint16_t)alu_sub(rAX, DGW(0xf1f4), 0, 2, 0x3f);
 	SET_DGW(0x7038, rAX);
 	IC(2);
 L_05dd:;
@@ -3292,11 +3292,11 @@ L_06d0:;
 	IC(1);
 	goto L_0741;
 L_06e0:;
-	SET_MVW(f1ee, 0x0);
-	SET_MVW(f1f0, 0x0);
-	SET_MVW(f1f2, 0x5);
-	SET_MVW(f1f4, 0x5);
-	SET_MVW(f1f6, 0x1c);
+	SET_DGW(0xf1ee, 0x0);
+	SET_DGW(0xf1f0, 0x0);
+	SET_DGW(0xf1f2, 0x5);
+	SET_DGW(0xf1f4, 0x5);
+	SET_DGW(0xf1f6, 0x1c);
 	rSI = (uint16_t)alu_logic((uint32_t)(rSI) ^ (uint32_t)(rSI), 2, 0x0);
 	IC(7);
 	goto L_0739;
@@ -3322,7 +3322,7 @@ L_0702:;
 	rSI = (uint16_t)alu_inc(rSI, 2, 0x0);
 	IC(19);
 L_0739:;
-	{ (void)alu_sub(rSI, MVW(f1f6), 0, 2, 0x3f); }
+	{ (void)alu_sub(rSI, DGW(0xf1f6), 0, 2, 0x3f); }
 	IC(2);
 	if (cond(12)) {
 		LOOP(0x0702);

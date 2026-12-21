@@ -413,6 +413,44 @@ back, on top of all the comparisons before (the runs with rewrites must give the
 frames, sounds, states and traces as without, and as the interpreter). The checksums in
 `tests/golden/poll.sha256` are unchanged.
 
+*Stage 22: more recorded, a fifth of the data segment moved, a cheaper guard.*
+A new session on the poll clock, `tests/arsenal.txt` (600 s), has two people at one
+keyboard who buy, by clicking the shop's rows, every weapon on both pages but the Missile,
+the two nukes and the Tracer, and fire them one after another, round after round
+(`tests/arsenal.cfg`: $1,000,000 each, 10 rounds). It has the other matches' checks (the native-heap and DOS-heap runs compared by sounds and last frame, as for the shop session: the "Earned interest" box is redrawn at a different moment in one stretch with the old code alone too), its
+checksums were recorded before this stage's rewrites, and it reaches 39 functions no
+recording ran (the shot flight effects 162b, weapon effects 2429, 26e5, 27f6, 3086, 30cd
+and smaller pieces), now in `src/rw_arsenal.c`, checked by the trace: 838 of 1,155 in C.
+The two functions of 30cd that `tools/names.txt` called unused turn out to be reached
+through a pointer during play.
+
+The choice of what moves is now made from what the runs do rather than from the code
+alone. Every memory access of the rewrites (but the stack's) goes through `mv_rd16()`
+and the others (`src/mv.h`), so a moved byte is found at its native copy whatever the
+address came from: a fixed offset, a table index or a far pointer; the moved data are
+kept at their offsets in a native array (`mv_mem`). `tools/mv_pick.py candidates` lists
+the words that may move: not a word that a function that can run while they are moved
+names by a fixed offset in DS (those accesses skip the guard, below), nor one near a
+constant in the port's own source, nor one the test clock watches; 27,903 of 32,768.
+Every session then ran with `--mv-profile` and all of them moved, counting the
+rewrites' uses and anything else's touches of each word; `tools/mv_pick.py pick` kept
+the 7,085 words (14 KB) that the rewrites used and nothing else touched in any run, as
+761 variables and 338 tables (words next to each other that the same function used first),
+named in `src/mv_list.h` by the part of the game that uses them (`tools/names.txt`),
+whether it is one value or a table, and its offset, with the function that used it
+first. What each one means is still unknown for most of them. Every session then ran with
+`--mv-watch` and all of them moved: none was given back.
+
+The guard costs much less. The stack's accesses skip it (the stack has a segment of its
+own above the data segment, and `mv_start` leaves in place anything the stack segment
+could reach), and so do the translated code's accesses at a fixed offset in DS
+(`rdd16()` and the others, which `tools/recomp.c` now writes for them; with DS elsewhere
+they still check) and the rewrites' own accesses (they find the native copies instead).
+The rewrite trace no longer copies the moved data back and forth when it isn't written.
+The 120 s mountain match took 3% more processor time than a build with no guard at all
+(about a fifth more in stage 21).
+Checks: as in stage 21, now with 1,099 variables and tables moved, and the new session.
+
 ### 11. No simulated processor left
 
 When the coverage report shows no translated function runs in any recording, the

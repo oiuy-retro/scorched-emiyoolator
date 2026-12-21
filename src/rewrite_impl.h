@@ -25,6 +25,17 @@
 #include "gen.h"
 #include "mv.h"
 
+/* every memory access of the rewrites (but the stack's) finds a moved
+ * variable's native copy (mv.h); the Miyoo build moves none */
+#ifdef NATIVE_HEAP
+#define rd8(a) mv_rd8(a)
+#define rd16(a) mv_rd16(a)
+#define rd32(a) mv_rd32(a)
+#define wr8(a, v) mv_wr8((a), (v))
+#define wr16(a, v) mv_wr16((a), (v))
+#define wr32(a, v) mv_wr32((a), (v))
+#endif
+
 #define SSA(o) LIN(sSS, (uint16_t)(o))
 #define DSA(o) LIN(sDS, (uint16_t)(o))
 

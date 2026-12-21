@@ -136,7 +136,7 @@ playing field (`src/rw_land.c`), the mountain files (`src/rw_mtn.c`), the sky
 `src/x87.h`, and the busiest parts of the graphics library and the keyboard check
 (`src/rw_gfx.c`), the round shapes that effects are drawn with (`src/rw_fx.c`), the tanks and the mouse
 (`src/rw_tank.c`), the keyboard's helpers, boxes, lines and the round of play (`src/rw_round.c`), the
-C runtime's busiest routines and the menu screens (`src/rw_crt.c`, `src/rw_menu.c`), the rest of the C runtime that the recordings reach and the shop (`src/rw_crt2.c`, `src/rw_shop.c`), the dialog system and text drawing (`src/rw_dialog.c`, `src/rw_text.c`), the players, helpers, start-up and more graphics (`src/rw_play.c`, `src/rw_util.c`, `src/rw_main.c`, `src/rw_gfx2.c`), the rest of what the recordings reach (`src/rw_crt3.c`, `src/rw_rest.c`), what two newer matches reach (`src/rw_more.c`), and what the settings and shop sessions reach (`src/rw_screens.c`)) and run in place of their translated code on desktop
+C runtime's busiest routines and the menu screens (`src/rw_crt.c`, `src/rw_menu.c`), the rest of the C runtime that the recordings reach and the shop (`src/rw_crt2.c`, `src/rw_shop.c`), the dialog system and text drawing (`src/rw_dialog.c`, `src/rw_text.c`), the players, helpers, start-up and more graphics (`src/rw_play.c`, `src/rw_util.c`, `src/rw_main.c`, `src/rw_gfx2.c`), the rest of what the recordings reach (`src/rw_crt3.c`, `src/rw_rest.c`), what two newer matches reach (`src/rw_more.c`), what the settings and shop sessions reach (`src/rw_screens.c`), and what the weapons session reaches (`src/rw_arsenal.c`)) and run in place of their translated code on desktop
 builds. `--no-rewrite` runs the translated
 code only, and `--rewrite-check N` runs every call both ways from the same state and logs
 any difference (every Nth call, and the first 100 of each function, compared over all of
@@ -144,11 +144,12 @@ memory). Rewrites that call other functions are checked with `--rewrite-trace FI
 instead, which has to come out the same with `--no-rewrite`; `scripts/equivalence.sh`
 does both in the computer-player matches.
 
-The game's variables that only the rewrites use (97 so far, listed in `src/mv_list.h`
-and picked by `tools/mv_pick.py`) live in native memory while the game runs, outside the
-DOS data segment (`src/mv.h`). If anything else touches the data segment's copy of one,
-it is given back there first; `--mv-watch FILE` logs each time, and
-`scripts/equivalence.sh` expects none in any session.
+The game's variables and tables that only the rewrites use (1,099 of them so far, 14 KB,
+listed in `src/mv_list.h` and picked by `tools/mv_pick.py` from runs with
+`--mv-profile`) live in native memory while the game runs, outside the DOS data segment
+(`src/mv.h`). If anything else touches the data segment's copy of one, it is given back
+there first; `--mv-watch FILE` logs each time, and `scripts/equivalence.sh` expects none
+in any session.
 
 On GitHub Actions the `replays` job downloads the shareware game from the original port's
 v0.3.4 release (checked against a fixed checksum), recompiles it and runs

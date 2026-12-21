@@ -27,6 +27,8 @@
  *     --state-log FILE  write a record of the game's data each second of game time
  *     --mv-watch FILE   log any access to the data segment's copy of a variable
  *                       moved to native memory (src/mv.h), and count them
+ *     --mv-profile LIST,OUT  move the words listed instead and count who uses
+ *                       each (tools/mv_pick.py)
  *     --no-rewrite     the translated code for every function, also those rewritten
  *                      as plain C (src/rewrite.c; SCORCH_REWRITE=0 does the same)
  *     --rewrite-check N  test runs: every call of a rewritten function runs the
@@ -604,6 +606,13 @@ int main(int argc, char **argv)
 			native_heap = 0;
 		} else if (!strcmp(a, "--frame-log") && v) {
 			frame_log = frame_log_open(v);
+			i++;
+		} else if (!strcmp(a, "--mv-profile") && v && strchr(v, ',')) {
+			char l[1024];
+			snprintf(l, sizeof(l), "%s", v);
+			*strchr(l, ',') = 0;
+			mv_profile_open(l, strchr(v, ',') + 1);
+			atexit(mv_watch_close);
 			i++;
 		} else if (!strcmp(a, "--mv-watch") && v) {
 			mv_watch_open(v);

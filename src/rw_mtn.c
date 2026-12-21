@@ -675,7 +675,7 @@ int rw_mtn_pick(void)
 	push16(rBP);
 	rBP = rSP;
 	STACK_CHECK(4, 0x05e4);
-	(void)alu_sub(MVW(5f54), 0, 0, 2, 0x3f);
+	(void)alu_sub(DGW(0x5f54), 0, 0, 2, 0x3f);
 	IC(2);
 	if (!cond(13)) {
 		push16(0xffff);
@@ -684,9 +684,9 @@ int rw_mtn_pick(void)
 		rCX = pop16();
 		IC(1);
 	}
-	(void)alu_sub(MVW(5f54), 0, 0, 2, 0x3f);
+	(void)alu_sub(DGW(0x5f54), 0, 0, 2, 0x3f);
 	IC(2);
-	push16(MVW(5f54));
+	push16(DGW(0x5f54));
 	IC(2);
 	CALLF(0x2d09, 0x048b, 0x0603); /* random */
 	rCX = pop16();
@@ -892,12 +892,12 @@ check:
 		goto next;
 	}
 	/* the n-th: keep a copy of its name */
-	rAX = MVW(5f56);
-	rAX = (uint16_t)alu_logic(rAX | MVW(5f58), 2, 0x3f);
+	rAX = DGW(0x5f56);
+	rAX = (uint16_t)alu_logic(rAX | DGW(0x5f58), 2, 0x3f);
 	IC(3);
 	if (!cond(4)) {
-		push16(MVW(5f58));
-		push16(MVW(5f56));
+		push16(DGW(0x5f58));
+		push16(DGW(0x5f56));
 		IC(3);
 		CALLF(0x0110, 0x3236, 0x076e); /* free */
 		rSP = (uint16_t)alu_add(rSP, 4, 0, 2, 0x3f);
@@ -909,10 +909,10 @@ check:
 	IC(4);
 	CALLF(0x0110, 0x5876, 0x077b); /* strdup */
 	rSP = (uint16_t)alu_add(rSP, 4, 0, 2, 0x3f);
-	SET_MVW(5f58, rDX);
-	SET_MVW(5f56, rAX);
-	rDX = MVW(5f58);
-	rAX = MVW(5f56);
+	SET_DGW(0x5f58, rDX);
+	SET_DGW(0x5f56, rAX);
+	rDX = DGW(0x5f58);
+	rAX = DGW(0x5f56);
 	IC(6);
 	goto out;
 
@@ -930,14 +930,14 @@ none_left:
 		IC(7);
 		CALLF(0x1e1b, 0x0108, 0x07bf); /* firewall_exception_at */
 		rSP = (uint16_t)alu_add(rSP, 0xc, 0, 2, 0x3f);
-		push16(MVW(5f54));
+		push16(DGW(0x5f54));
 		push16(sDS);
 		push16(0x6000);
 		IC(5);
 	} else {
 		rAX = BPW(-2);
-		SET_MVW(5f54, rAX); /* the count */
-		push16(MVW(5f54));
+		SET_DGW(0x5f54, rAX); /* the count */
+		push16(DGW(0x5f54));
 		push16(sDS);
 		push16(0x6011);
 		IC(5);
@@ -962,7 +962,7 @@ int rw_mtn_count(void)
 	push16(rBP);
 	rBP = rSP;
 	STACK_CHECK(4, 0x07fa);
-	(void)alu_sub(MVW(5f54), 0, 0, 2, 0x3f);
+	(void)alu_sub(DGW(0x5f54), 0, 0, 2, 0x3f);
 	IC(2);
 	if (!cond(13)) {
 		push16(0xffff);
@@ -971,7 +971,7 @@ int rw_mtn_count(void)
 		rCX = pop16();
 		IC(1);
 	}
-	rAX = MVW(5f54);
+	rAX = DGW(0x5f54);
 	rBP = pop16();
 	IC(3);
 	return retf();
