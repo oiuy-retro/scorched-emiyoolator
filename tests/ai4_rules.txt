@@ -1,0 +1,43 @@
+# ai4_rules: four computer players of the kinds the other matches don't use (Moron, Tosser,
+# Spoiler, Unknown), with the rules in tests/ai4_rules.cfg, for the poll clock. Players 4,
+# Start, then for each player the computer button, a kind of computer player and Done
+# (the default names); with teams, the Configure Teams dialog: two teams, then OK.
+2000 key p
+3000 key p
+4000 key s
+6000 mickeys -4000 -4000
+6100 mickeys 536 568
+6400 click
+7400 mickeys -4000 -4000
+7500 mickeys 728 414
+7800 click
+8800 mickeys -4000 -4000
+8900 mickeys 716 586
+9200 click
+10800 mickeys -4000 -4000
+10900 mickeys 536 568
+11200 click
+12200 mickeys -4000 -4000
+12300 mickeys 608 444
+12600 click
+13600 mickeys -4000 -4000
+13700 mickeys 716 586
+14000 click
+15600 mickeys -4000 -4000
+15700 mickeys 536 568
+16000 click
+17000 mickeys -4000 -4000
+17100 mickeys 608 384
+17400 click
+18400 mickeys -4000 -4000
+18500 mickeys 716 586
+18800 click
+20400 mickeys -4000 -4000
+20500 mickeys 536 568
+20800 click
+21800 mickeys -4000 -4000
+21900 mickeys 488 384
+22200 click
+23200 mickeys -4000 -4000
+23300 mickeys 716 586
+23600 click

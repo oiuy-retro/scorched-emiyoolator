@@ -336,6 +336,19 @@ rewritten with those cases inline; 4adc:00b6, which starts inside another functi
 With this stage every function the recordings run, but those, is plain C; the rest of the
 game needs new recordings before it can be checked the same way.
 
+*Stage 19: new recordings, then what they reach.* Two more matches of four computer
+players on the poll clock, made with the kinds of computer player the other matches don't
+use (Moron, Tosser, Spoiler, Unknown): `tests/ai4_team.txt` plays in two teams with
+synchronous play, round-robin order, basic scoring, wrapping walls and the status bar
+(`tests/ai4_team.cfg`), and `tests/ai4_rules.txt` plays simultaneously, losers first,
+greedy scoring, rubber walls, traces, talking tanks and the free market
+(`tests/ai4_rules.cfg`). Both are in `scripts/equivalence.sh` with the same checks as the
+other matches, and their frames, sounds and states are in `tests/golden/poll.sha256`
+(recorded before any of this stage's rewrites, then unchanged by them). They reach 44
+functions no recording ran: teams (3b5c), the turn order (3359), the gauges (3823) and
+smaller pieces, now in `src/rw_more.c`, checked by the trace. The settings dialogs' own
+controls are still unrecorded: they need a recording that changes values in each dialog.
+
 ### 9. The C runtime and files
 
 The game's copy of the Borland C runtime (`printf`, strings, file access) gives way to the
