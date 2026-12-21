@@ -144,6 +144,12 @@ memory). Rewrites that call other functions are checked with `--rewrite-trace FI
 instead, which has to come out the same with `--no-rewrite`; `scripts/equivalence.sh`
 does both in the computer-player matches.
 
+The game's variables that only the rewrites use (97 so far, listed in `src/mv_list.h`
+and picked by `tools/mv_pick.py`) live in native memory while the game runs, outside the
+DOS data segment (`src/mv.h`). If anything else touches the data segment's copy of one,
+it is given back there first; `--mv-watch FILE` logs each time, and
+`scripts/equivalence.sh` expects none in any session.
+
 On GitHub Actions the `replays` job downloads the shareware game from the original port's
 v0.3.4 release (checked against a fixed checksum), recompiles it and runs
 `scripts/equivalence.sh` on every pull request. The game is only used there, never stored

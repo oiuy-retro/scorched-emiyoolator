@@ -382,6 +382,37 @@ changes to point there. Far pointers become C pointers the same way.
 Checks: as above; plus a build with AddressSanitizer and UndefinedBehaviorSanitizer runs
 every recording with no reports.
 
+*Stage 21: the first variables move.* 97 words of the data segment now live in native
+memory (`mv_store` in `src/mv.c`) while the game's `main()` runs, the ones only rewritten
+code uses. `tools/mv_pick.py scan` picks them: every rewrite that names one uses a plain
+`DGW`/`SET_DGW`, is checked by the trace and never hands back to the interpreter; no
+rewrite reaches near it another way; no function that is still translated names it, or a
+table, record or address near it; no other source file names a constant near it; and the
+poll clock doesn't watch it. That gave 184. Then every session ran with `--mv-watch`,
+which logs any access to the data segment's copy of a moved word by anything but the
+rewrites (translated code, the interpreter, the port's native parts, block fills), and
+`tools/mv_pick.py drop` took out each word something else touched, with the words next to
+it (most likely one table): 87 went, nearly all in two tables that translated code reads
+by index. `tools/mv_pick.py apply` turns the rewrites' accesses to the rest into
+`MVW`/`SET_MVW` (`src/mv_list.h` lists them by offset; they are not named yet).
+They move when `main()` (24b1:001d) starts and move back if it returns. While they are
+moved, the data segment's copy is left alone, and what compares runs (the event trace,
+the state record, the rewrite trace) sees the moved values at their place
+(`mv_view_begin`), so every log stays the same.
+Not every translated function has run in a recording yet (356 haven't), so one of them
+could still touch a moved word. For that, each memory access checks a map of the data
+segment: if anything but the rewrites touches a moved word, the word is given back first
+(its value goes back into the data segment, and it stays there), so the game is right
+anyway. A test with all 184 moved gave 62 to 83 words back in a session and the same
+frames, sounds, states and traces. The check costs about a fifth more processor time when
+the game runs flat out (the 120 s mountain match: 4.1 s to 5.0 s); the desktop builds run
+at the game's own pace, so it doesn't show there. The Miyoo build doesn't move them.
+Checks: `scripts/equivalence.sh` runs every session's recompiled-build runs with
+`--mv-watch` and expects the words moved in each run with the rewrites and none given
+back, on top of all the comparisons before (the runs with rewrites must give the same
+frames, sounds, states and traces as without, and as the interpreter). The checksums in
+`tests/golden/poll.sha256` are unchanged.
+
 ### 11. No simulated processor left
 
 When the coverage report shows no translated function runs in any recording, the

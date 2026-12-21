@@ -74,6 +74,7 @@ void str_stos(int size, int rep)
 	if (step > 0 && size <= 2) {
 		uint32_t bytes = (uint32_t)rCX * size, a = LIN(sES, rDI);
 		if ((uint32_t)rDI + bytes <= 0x10000u && (a + bytes <= 0xA0000u || a >= 0xC0000u)) {
+			MV_TOUCH_RANGE(a, bytes, 1);
 			if (size == 1) {
 				memset(mem + a, (int)v, bytes);
 			} else {

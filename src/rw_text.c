@@ -19,7 +19,7 @@ int rw_text_0000(void)
 {
 	push16(rBP);
 	rBP = rSP;
-	(void)alu_sub(DGW(0x94ea), 0x0, 0, 2, 0x3f);
+	(void)alu_sub(MVW(94ea), 0x0, 0, 2, 0x3f);
 	IC(4);
 	if (cond(4))
 		goto L_000c;
@@ -27,7 +27,7 @@ int rw_text_0000(void)
 	IC(2);
 	return retf();
 L_000c:;
-	SET_DGW(0x94ea, 0x1);
+	SET_MVW(94ea, 0x1);
 	rAX = (uint16_t)alu_logic((uint32_t)(rAX) ^ (uint32_t)(rAX), 2, 0x0);
 	IC(3);
 	goto L_0026;
@@ -378,7 +378,7 @@ int rw_text_0679(void)
 	push16(rBP);
 	rBP = rSP;
 	rAX = BPW(0x6);
-	SET_DGW(0xf2d8, rAX);
+	SET_MVW(f2d8, rAX);
 	rBP = pop16();
 	IC(6);
 	return retf();
@@ -445,7 +445,7 @@ L_06e3:;
 	IC(2);
 	if (cond(4))
 		goto L_0709;
-	rAX = DGW(0xf2d8);
+	rAX = MVW(f2d8);
 	SET_BPW(-0xc, rAX);
 	IC(2);
 L_0709:;

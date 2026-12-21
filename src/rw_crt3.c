@@ -1141,8 +1141,8 @@ int rw_crt_160f(void)
 	push16(rDI);
 	rDX = BPW(0x8);
 	rAX = BPW(0x6);
-	SET_DGW(0xf7dc, rDX);
-	SET_DGW(0xf7da, rAX);
+	SET_MVW(f7dc, rDX);
+	SET_MVW(f7da, rAX);
 	rAX = 0x110;
 	push16(rAX);
 	rAX = 0x15e6;
@@ -1518,8 +1518,8 @@ int rw_crt_304c(void)
 	wrs16(LIN(sSS, 0x0016), 0xc492);
 	wrs16(LIN(sSS, 0x001a), 0xfeed);
 	rAX = sDS;
-	SET_DGW(0xc4a6, rAX);
-	SET_DGW(0xc4a4, rAX);
+	SET_MVW(c4a6, rAX);
+	SET_MVW(c4a4, rAX);
 	rDX = (uint16_t)(rds16(LIN(sSS, 0x0018)));
 	rAX = (uint16_t)(rds16(LIN(sSS, 0x0016)));
 	rAX = (uint16_t)alu_add(rAX, 0xa8, 0, 2, 0x3f);
@@ -1968,7 +1968,7 @@ int rw_crt_3528(void)
 	rCL = (uint8_t)(0x6);
 	{ uint32_t n = (uint32_t)(rCL) & 0x1F; if (n) 	rAX = (uint16_t)alu_shift(24, rAX, n, 2, 0x0); }
 	SET_BPW(-0x2, rAX);
-	{ (void)alu_sub(rAX, DGW(0xc5bc), 0, 2, 0x3f); }
+	{ (void)alu_sub(rAX, MVW(c5bc), 0, 2, 0x3f); }
 	IC(17);
 	if (cond(4))
 		goto L_358c;
@@ -2000,7 +2000,7 @@ L_356d:;
 	rAX = BPW(-0x2);
 	rCL = (uint8_t)(0x6);
 	{ uint32_t n = (uint32_t)(rCL) & 0x1F; if (n) 	rAX = (uint16_t)alu_shift(24, rAX, n, 2, 0x3f); }
-	SET_DGW(0xc5bc, rAX);
+	SET_MVW(c5bc, rAX);
 	IC(4);
 L_358c:;
 	rDX = BPW(0x6);
