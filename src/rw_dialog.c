@@ -11,6 +11,7 @@
  * addresses.
  */
 #include "rewrite_impl.h"
+#include "dg_names.h"
 #include "hal.h"
 #include "x87.h"
 
@@ -1016,7 +1017,7 @@ L_08d0:;
 	IC(1);
 	CALLF(0x45f7, 0x01c5, 0x08d5);
 	rDX = DGW(0xee7a);
-	rAX = DGW(0xee78);
+	rAX = DGW(DG_TIMER_TICKS);
 	SET_BPW(-0x14, rDX);
 	SET_BPW(-0x16, rAX);
 	push16(DGW(0xef28));

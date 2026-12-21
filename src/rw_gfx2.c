@@ -12,6 +12,7 @@
  * where the translated code has them.
  */
 #include "rewrite_impl.h"
+#include "dg_names.h"
 #include "hal.h"
 #include "x87.h"
 
@@ -794,7 +795,7 @@ L_0196:;
 	rAX = (uint16_t)alu_logic((uint32_t)(rAX) ^ (uint32_t)(rAX), 2, 0x0);
 	wr8(DSA(0x99c8), (uint8_t)(rAL));
 	wr8(DSA(0x99ec), (uint8_t)(rAL));
-	wr8(DSA(0x99c9), (uint8_t)(rAL));
+	wr8(DSA(DG_FG_COLOR), (uint8_t)(rAL));
 	wr8(DSA(0x99cc), (uint8_t)(rAL));
 	wr8(DSA(0x9a24), (uint8_t)(rAL));
 	wr8(DSA(0x99f2), (uint8_t)(rAL));
@@ -805,7 +806,7 @@ L_0196:;
 	wr8(DSA(0x9ff0), (uint8_t)(rAL));
 	wr8(DSA(0x9ff1), (uint8_t)(rAL));
 	SET_DGW(0x99f4, rAX);
-	SET_DGW(0x99ca, rAX);
+	SET_DGW(DG_FG_COLORW, rAX);
 	SET_DGW(0x99f0, rAX);
 	SET_DGW(0x9a3c, rAX);
 	SET_DGW(0x9a3e, rAX);
@@ -829,7 +830,7 @@ L_0196:;
 	rAX = (uint16_t)(rd16(LIN(sDS, (uint16_t)(rBX + 0xb86c))));
 	SET_DGW(0xb86c, rAX);
 	rAX = (uint16_t)(rd16(LIN(sDS, (uint16_t)(rBX + 0xb964))));
-	SET_DGW(0xb964, rAX);
+	SET_DGW(DG_FG_PITCH, rAX);
 	rAX = (uint16_t)(rd16(LIN(sDS, (uint16_t)(rBX + 0xb9a2))));
 	SET_DGW(0xb9a2, rAX);
 	rAX = (uint16_t)(rd16(LIN(sDS, (uint16_t)(rBX + 0xb8e8))));
@@ -840,7 +841,7 @@ L_0196:;
 	SET_DGW(0xba1e, rAX);
 	rAX = (uint16_t)(rd16(LIN(sDS, (uint16_t)(rBX + 0xb9e0))));
 	SET_DGW(0xb9e0, rAX);
-	SET_DGW(0x9a48, rAX);
+	SET_DGW(DG_FG_VSEG, rAX);
 	SET_DGW(0x9a46, rAX);
 	SET_DGW(0x9a4a, rAX);
 	rCL = (uint8_t)(0x4);
@@ -1443,7 +1444,7 @@ L_01bf:;
 	IC(2);
 	goto L_0339;
 L_01db:;
-	(void)alu_sub(DGW(0xef46), 0x0, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_SOUND), 0x0, 0, 2, 0x3f);
 	IC(2);
 	if (cond(4))
 		goto L_01fc;
@@ -1510,7 +1511,7 @@ L_022d:;
 	if (cond(12))
 		goto L_027f;
 L_0253:;
-	(void)alu_sub(DGW(0xef46), 0x0, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_SOUND), 0x0, 0, 2, 0x3f);
 	IC(2);
 	if (cond(4))
 		goto L_025f;
@@ -1617,7 +1618,7 @@ L_0339:;
 	LOOP(0x01db);
 	goto L_01db;
 L_0342:;
-	(void)alu_sub(DGW(0xef46), 0x0, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_SOUND), 0x0, 0, 2, 0x3f);
 	IC(2);
 	if (cond(4))
 		goto L_034e;
@@ -2043,7 +2044,7 @@ int rw_sfx_0238(void)
 	STACK_CHECK(4, 0x0246);
 	IC(1);
 	CALLF(0x3a22, 0x0465, 0x024b);
-	(void)alu_sub(DGW(0x5158), 0x0, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_SUSPEND_DIRT), 0x0, 0, 2, 0x3f);
 	IC(2);
 	if (cond(5))
 		goto L_0254;
@@ -2067,7 +2068,7 @@ L_025f:;
 	IC(2);
 	return retf();
 L_026a:;
-	(void)alu_sub(DGW(0x5158), 0x64, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_SUSPEND_DIRT), 0x64, 0, 2, 0x3f);
 	IC(2);
 	if (cond(4))
 		goto L_0286;
@@ -2079,7 +2080,7 @@ L_026a:;
 	IC(2);
 	CALLF(0x2d09, 0x048b, 0x027f);
 	rCX = pop16();
-	{ (void)alu_sub(rAX, DGW(0x5158), 0, 2, 0x3f); }
+	{ (void)alu_sub(rAX, DGW(DG_CFG_SUSPEND_DIRT), 0, 2, 0x3f); }
 	IC(3);
 	if (cond(13))
 		goto L_029b;

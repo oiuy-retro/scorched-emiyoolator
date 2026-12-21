@@ -29,3 +29,6 @@ else
 	diff -r "$T/named" "$T/plain" | head -20
 	exit 1
 fi
+# the names of the game's variables in the rewrites (tools/dg_names.py): the
+# same machine code with them as with the offsets
+python3 tools/dg_names.py --check || exit 1

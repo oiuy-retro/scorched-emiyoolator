@@ -10,6 +10,7 @@
  * addresses; "probably" marks a guess at the C library routine it is.
  */
 #include "rewrite_impl.h"
+#include "dg_names.h"
 #include "hal.h"
 #include "x87.h"
 
@@ -154,7 +155,7 @@ L_00ec:;
 	rSI = (uint16_t)alu_inc(rSI, 2, 0x0);
 	IC(2);
 L_010b:;
-	{ (void)alu_sub(rSI, DGW(0x50d4), 0, 2, 0x3f); }
+	{ (void)alu_sub(rSI, DGW(DG_CFG_MAXPLAYERS), 0, 2, 0x3f); }
 	IC(2);
 	if (cond(12)) {
 		LOOP(0x00ec);
@@ -398,7 +399,7 @@ L_02bc:;
 		LOOP(0x0289);
 		goto L_0289;
 	}
-	(void)alu_sub(DGW(0x50ea), 0x0, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_TEAM_MODE), 0x0, 0, 2, 0x3f);
 	IC(2);
 	if (cond(4))
 		goto L_02fa;
@@ -456,7 +457,7 @@ int rw_menu_0330(void)
 	IC(3);
 	CALLF(0x3fb1, 0x028f, 0x0369);
 	rCX = pop16();
-	push16(DGW(0x50d4));
+	push16(DGW(DG_CFG_MAXPLAYERS));
 	push16(DGW(0x2402));
 	push16(DGW(0x2400));
 	push16(sDS);
@@ -544,7 +545,7 @@ L_0431:;
 	IC(1);
 	goto L_0541;
 L_0434:;
-	(void)alu_sub(DGW(0x5188), 0x1, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_PLAY_MODE), 0x1, 0, 2, 0x3f);
 	IC(2);
 	if (cond(4))
 		goto L_043e;
@@ -1365,7 +1366,7 @@ L_0bb5:;
 	IC(3);
 	if (cond(6))
 		goto L_0bea;
-	(void)alu_sub(DGW(0x5188), 0x1, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_PLAY_MODE), 0x1, 0, 2, 0x3f);
 	IC(2);
 	if (cond(5))
 		goto L_0be7;
@@ -1577,7 +1578,7 @@ L_0dc4:;
 	IC(12);
 	CALLF(0x4029, 0x4808, 0x0dfd);
 	rSP = (uint16_t)alu_add(rSP, 0xa, 0, 2, 0x0);
-	(void)alu_sub(DGW(0x5188), 0x1, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_PLAY_MODE), 0x1, 0, 2, 0x3f);
 	IC(3);
 	if (cond(5))
 		goto L_0e1d;
@@ -1741,7 +1742,7 @@ L_0f65:;
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x0);
 	les_bx_ds(0x5182);
 	SET_ESW(0x22, 0x0);
-	(void)alu_sub(DGW(0x5188), 0x1, 0, 2, 0x8);
+	(void)alu_sub(DGW(DG_CFG_PLAY_MODE), 0x1, 0, 2, 0x8);
 	IC(5);
 	if (cond(5))
 		goto L_0fd8;
@@ -2336,7 +2337,7 @@ L_18cd:;
 	CALLF(0x4029, 0x30be, 0x18e6);
 	rSP = (uint16_t)alu_add(rSP, 0x1a, 0, 2, 0x0);
 	SET_DGW(0xd09e, rAX);
-	(void)alu_sub(DGW(0x5188), 0x1, 0, 2, 0x8);
+	(void)alu_sub(DGW(DG_CFG_PLAY_MODE), 0x1, 0, 2, 0x8);
 	IC(4);
 	if (cond(5))
 		goto L_1962;
@@ -2538,7 +2539,7 @@ int rw_menu_1a52(void)
 	IC(2);
 	goto L_1b2e;
 L_1a67:;
-	(void)alu_sub(DGW(0x5110), 0x6, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_SKY), 0x6, 0, 2, 0x3f);
 	IC(2);
 	if (cond(5))
 		goto L_1a7f;

@@ -11,6 +11,7 @@
  *   +18/+20 its fall, +40, +160 its number, +178 its items (far pointer).
  */
 #include "rewrite_impl.h"
+#include "dg_names.h"
 #include "hal.h"
 
 #define SEG 0x1a85
@@ -33,7 +34,7 @@ int rw_dirt_settle(void)
 	IC(5);
 	/* for each tank: its x into the local array [bp-32], no damage yet */
 	for (;;) {
-		(void)alu_sub(rDI, DGW(0x50d4), 0, 2, 0x3f);
+		(void)alu_sub(rDI, DGW(DG_CFG_MAXPLAYERS), 0, 2, 0x3f);
 		IC(2);
 		if (!cond(12))
 			break;
@@ -228,7 +229,7 @@ next:
 	rSI = (uint16_t)alu_inc(rSI, 2, 0x0);
 	IC(1);
 test:
-	(void)alu_sub(rSI, DGW(0x50d4), 0, 2, 0x3f);
+	(void)alu_sub(rSI, DGW(DG_CFG_MAXPLAYERS), 0, 2, 0x3f);
 	IC(2);
 	if (cond(13))
 		goto done;
@@ -935,7 +936,7 @@ moves: /* 07c9: one pixel down, [bp-8] sideways */
 		goto in_field;
 	}
 	/* 07e7: a parachute drifts with the wind */
-	rAX = DGW(0x515a);
+	rAX = DGW(DG_WIND);
 	SET_BPW(-14, rAX);
 	rAX = BPW(-14);
 	rDX = (rAX & 0x8000) ? 0xFFFF : 0;
@@ -947,7 +948,7 @@ moves: /* 07c9: one pixel down, [bp-8] sideways */
 		IC(1);
 		goto in_field;
 	}
-	rAX = DGW(0x515a);
+	rAX = DGW(DG_WIND);
 	SET_BPW(-20, rAX);
 	rAX = BPW(-20);
 	rDX = (rAX & 0x8000) ? 0xFFFF : 0;
@@ -968,7 +969,7 @@ moves: /* 07c9: one pixel down, [bp-8] sideways */
 	IC(3);
 	if (cond(13))
 		goto in_field;
-	(void)alu_sub(DGW(0x515a), 0, 0, 2, 0x30);
+	(void)alu_sub(DGW(DG_WIND), 0, 0, 2, 0x30);
 	IC(2);
 	if (!cond(13)) {
 		SET_BPW(-8, 0xffff);
@@ -1060,7 +1061,7 @@ in_field: /* 08a4 */
 	IC(4);
 	if (cond(5)) {
 		/* 0926: on a parachute: no damage, a short wait */
-		(void)alu_sub(DGW(0x5114), 0, 0, 2, 0x3f);
+		(void)alu_sub(DGW(DG_CFG_DAMAGE_TANKS_ON_IMPACT), 0, 0, 2, 0x3f);
 		IC(2);
 		if (!cond(5)) {
 			push16(1);
@@ -1087,7 +1088,7 @@ in_field: /* 08a4 */
 		uint32_t a = DSA(rBX + 0xce80);
 		wr16(a, alu_add(rd16(a), rAX, 0, 2, 0x0));
 	}
-	(void)alu_sub(DGW(0x5114), 0, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_DAMAGE_TANKS_ON_IMPACT), 0, 0, 2, 0x3f);
 	IC(7);
 	if (!cond(5)) {
 		push16(1);
@@ -1123,10 +1124,10 @@ next_tank: /* 0947 */
 	if (!cond(5)) {
 		IC(1);
 		/* 0a7e: nothing moved */
-		(void)alu_sub(DGW(0x5116), 0, 0, 2, 0x3f);
+		(void)alu_sub(DGW(DG_CFG_FALLING_DELAY), 0, 0, 2, 0x3f);
 		IC(2);
 		if (!cond(14)) {
-			push16(DGW(0x5116));
+			push16(DGW(DG_CFG_FALLING_DELAY));
 			IC(2);
 			CALLF(0x0110, 0x9af6, 0x0a8e); /* delay */
 			rCX = pop16();
@@ -1171,7 +1172,7 @@ next_tank: /* 0947 */
 		IC(3);
 		CALLF(0x4681, 0x0007, 0x0991);
 		rSP = (uint16_t)alu_add(rSP, 4, 0, 2, 0x0);
-		(void)alu_sub(DGW(0x5114), 0, 0, 2, 0x8);
+		(void)alu_sub(DGW(DG_CFG_DAMAGE_TANKS_ON_IMPACT), 0, 0, 2, 0x8);
 		IC(3);
 		if (!cond(4)) {
 			push16(1);

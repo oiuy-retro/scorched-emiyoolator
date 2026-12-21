@@ -451,6 +451,48 @@ The 120 s mountain match took 3% more processor time than a build with no guard 
 (about a fifth more in stage 21).
 Checks: as in stage 21, now with 1,099 variables and tables moved, and the new session.
 
+*Stage 23: the whole data segment moved, real names, the System Menu.* The game's data
+segment no longer lives in the DOS memory while `main()` runs: `mv_start()` copies it
+into a native array (`mv_mem`, `src/mv.c`), and every memory access of the game finds it
+there, whatever segment and offset the address came from: the accessors of `src/cpu.h`
+(`rd8` ... `wr32`) send any address in it to the array, for the rewrites, the translated
+code, the interpreter and the port's native routines alike. That is 63,520 bytes (offsets
+0 to 0xF81F): the rest of the 64 KB window is the start of the stack segment, which keeps
+its own accessors and stays where it was. So nothing is given back any more, and the
+choice of stages 21 and 22 (which words, profiled per session) is gone with
+`tools/mv_pick.py` and `--mv-watch`. What reads the DOS memory directly was looked for in
+the source: the comparisons of runs (event trace, state record, rewrite trace) take their
+bytes through `mv_bytes()`, the fill of `str_stos` finds the array itself, and the screen
+mode list's two raw reads in `hal.c` go through `rd8` now; the rest (the program loader,
+the PSP, the BIOS, the heap's own blocks, the code the interpreter decodes) is never in
+the data segment. `--rewrite-check` and `SCORCH_NATIVE_CHECK`, which compare all of
+memory, run with it in place. The 120 s mountain match takes the same processor time
+moved or not, and about 4% more than a build with no check at all.
+
+`src/dg_names.h` names 70 of the game's variables, each from something that shows what it
+is (`tools/dg_names.py` checks each against the game's bytes or code): the 46 settings
+the settings reader (13b5:0005) stores, by their scorch.cfg keys (`DG_CFG_MAXROUNDS`,
+`DG_CFG_INITIAL_CASH`, a dword, ...; two are texts), the item table (48 records of 0x34
+bytes, price and bundle as the shop shows them), the game's text table and the item and
+computer-player names in it, and what the port's own code already used (the wind, the
+aim, the tanks' records, the timer tick count, the keyboard handler's variables, the
+graphics library's variables and the screen modes). 812 accesses in the rewrites use the
+names; `tools/dg_names.py --check` (run by `scripts/names-check.sh`) compiles them with
+the names and with the offsets back in place and finds the same machine code.
+
+A new session on the poll clock, `tests/sysmenu.txt` (80 s), has two people open the
+game's System Menu (F1) during play and try Reassign Players, the Sound box, Restore Game
+(a file that isn't there, so the error message), New Game, Clear Screen, Mass Kill and
+Quit Game. Save Game is greyed out in the shareware version, so saving a game can't be
+recorded. Its checksums were recorded before this stage's rewrites; it reaches 19
+functions no recording ran (7 of 311b, 6 of 2f86 and single ones elsewhere), now in
+`src/rw_sysmenu.c`, checked by the trace: 857 of 1,155 in C. A computer match at 640x480
+and 1024x768 with the port's native drawing off reaches only four graphics library entry
+points that rewritten dispatchers already cover, so the bigger screen modes have no
+session of their own.
+Checks: as before, with the new session; every run of the recompiled build with the
+rewrites must log that it moved the data segment.
+
 ### 11. No simulated processor left
 
 When the coverage report shows no translated function runs in any recording, the

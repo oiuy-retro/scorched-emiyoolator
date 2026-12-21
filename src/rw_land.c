@@ -17,6 +17,7 @@
  *   dd4c/dd4e/dd50 the sky colour picked for the round.
  */
 #include "rewrite_impl.h"
+#include "dg_names.h"
 #include "hal.h"
 
 #define SEG 0x234a
@@ -464,7 +465,7 @@ int rw_field_frame_inset(void)
 		rSI = (uint16_t)alu_inc(rSI, 2, 0x0);
 		IC(1);
 	}
-	(void)alu_sub(DGW(0x5142), 0, 0, 2, 0x8);
+	(void)alu_sub(DGW(DG_CFG_STATUS_BAR), 0, 0, 2, 0x8);
 	IC(2);
 	if (!cond(4)) {
 		rSI = (uint16_t)alu_inc(rSI, 2, 0x0);
@@ -508,34 +509,34 @@ int rw_wind_change(void)
 	push16(rSI);
 	push16(rDI);
 	STACK_CHECK(6, 0x0109);
-	rSI = DGW(0x515a); /* the old wind */
+	rSI = DGW(DG_WIND); /* the old wind */
 	push16(0xb);
 	IC(3);
 	CALLF(0x2d09, 0x048b, 0x0114); /* random(11) */
 	rCX = pop16();
 	rAX = (uint16_t)alu_add(rAX, 0xfffb, 0, 2, 0x0);
-	SET_DGW(0x515a, alu_add(DGW(0x515a), rAX, 0, 2, 0x0));
-	(void)alu_sub(DGW(0x515a), rSI, 0, 2, 0x3f);
+	SET_DGW(DG_WIND, alu_add(DGW(DG_WIND), rAX, 0, 2, 0x0));
+	(void)alu_sub(DGW(DG_WIND), rSI, 0, 2, 0x3f);
 	IC(5);
 	if (!cond(5)) {
 		IC(1);
 		goto done;
 	}
 	/* keep it within -max .. max */
-	rAX = (uint16_t)alu_sub(0, DGW(0x515c), 0, 2, 0x0);
-	(void)alu_sub(rAX, DGW(0x515a), 0, 2, 0x38);
+	rAX = (uint16_t)alu_sub(0, DGW(DG_CFG_MAX_WIND), 0, 2, 0x0);
+	(void)alu_sub(rAX, DGW(DG_WIND), 0, 2, 0x38);
 	IC(4);
 	if (!cond(14)) {
-		rAX = (uint16_t)alu_sub(0, DGW(0x515c), 0, 2, 0x0);
-		SET_DGW(0x515a, rAX);
+		rAX = (uint16_t)alu_sub(0, DGW(DG_CFG_MAX_WIND), 0, 2, 0x0);
+		SET_DGW(DG_WIND, rAX);
 		IC(4);
 	} else {
-		rAX = DGW(0x515a);
-		(void)alu_sub(rAX, DGW(0x515c), 0, 2, 0x38);
+		rAX = DGW(DG_WIND);
+		(void)alu_sub(rAX, DGW(DG_CFG_MAX_WIND), 0, 2, 0x38);
 		IC(3);
 		if (!cond(14)) {
-			rAX = DGW(0x515c);
-			SET_DGW(0x515a, rAX);
+			rAX = DGW(DG_CFG_MAX_WIND);
+			SET_DGW(DG_WIND, rAX);
 			IC(2);
 		}
 	}
@@ -617,7 +618,7 @@ int rw_land_column(void)
 			IC(4);
 		}
 	}
-	(void)alu_sub(DGW(0x5110), 0, 0, 2, 0x8);
+	(void)alu_sub(DGW(DG_CFG_SKY), 0, 0, 2, 0x8);
 	IC(2);
 	if (!cond(5)) {
 		/* land style 0: the ground as one line */
@@ -925,7 +926,7 @@ int rw_land_make(void)
 	IC(1);
 	CALLF(0x33d2, 0x00ff, 0x08a2); /* clear the field */
 	SET_DGW(0x621a, 0);
-	(void)alu_sub(DGW(0x5110), 6, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_SKY), 6, 0, 2, 0x3f);
 	IC(3);
 	if (!cond(4)) {
 		push16(DGW(0xdd50));
@@ -1043,7 +1044,7 @@ int rw_wind_draw(void)
 	IC(5);
 	CALLF(0x467b, 0x0005, 0x019b);
 	rSP = (uint16_t)alu_add(rSP, 8, 0, 2, 0x0);
-	(void)alu_sub(DGW(0x50fa), 0, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_CHANGING_WIND), 0, 0, 2, 0x3f);
 	IC(3);
 	if (!cond(4)) {
 		push16(sCS);
@@ -1053,12 +1054,12 @@ int rw_wind_draw(void)
 		if (!came_back(SEG, 0x01a9))
 			return 1;
 	}
-	(void)alu_sub(DGW(0x515a), 0, 0, 2, 0x30);
+	(void)alu_sub(DGW(DG_WIND), 0, 0, 2, 0x30);
 	IC(2);
 	if (!cond(13)) {
 		/* wind to the left: [bp-4] = -1, "<< %d" with -wind */
 		SET_BPW(-4, 0xffff);
-		rAX = (uint16_t)alu_sub(0, DGW(0x515a), 0, 2, 0x3f);
+		rAX = (uint16_t)alu_sub(0, DGW(DG_WIND), 0, 2, 0x3f);
 		push16(rAX);
 		push16(DGW(0x2216));
 		push16(DGW(0x2214));
@@ -1071,12 +1072,12 @@ int rw_wind_draw(void)
 		rSP = (uint16_t)alu_add(rSP, 0xe, 0, 2, 0x3f);
 		IC(2);
 	} else {
-		(void)alu_sub(DGW(0x515a), 0, 0, 2, 0x3f);
+		(void)alu_sub(DGW(DG_WIND), 0, 0, 2, 0x3f);
 		IC(2);
 		if (!cond(14)) {
 			/* to the right */
 			SET_BPW(-4, 1);
-			push16(DGW(0x515a));
+			push16(DGW(DG_WIND));
 			push16(DGW(0x2216));
 			push16(DGW(0x2214));
 			push16(sDS);
@@ -1343,7 +1344,7 @@ int rw_round_field(void)
 	call_any(SEG, 0x049c, SEG, 0x04f3);
 	if (!came_back(SEG, 0x04f3))
 		return 1;
-	(void)alu_sub(DGW(0x5150), 0, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_RANDOM_LAND), 0, 0, 2, 0x3f);
 	IC(2);
 	if (!cond(4)) {
 		push16(sCS);
@@ -1353,7 +1354,7 @@ int rw_round_field(void)
 		if (!came_back(SEG, 0x04ff))
 			return 1;
 	}
-	rAX = DGW(0x5156);
+	rAX = DGW(DG_CFG_ELASTIC);
 	SET_DGW(0x5154, rAX);
 	(void)alu_sub(DGW(0x5154), 6, 0, 2, 0x3f);
 	IC(4);
@@ -1394,7 +1395,7 @@ int rw_round_field(void)
 	if (field_frame(ret))
 		return 1;
 	/* the wind: random(max / 2) - max / 4 */
-	rAX = DGW(0x515c);
+	rAX = DGW(DG_CFG_MAX_WIND);
 	rDX = (rAX & 0x8000) ? 0xffff : 0;
 	rAX = (uint16_t)alu_sub(rAX, rDX, 0, 2, 0x0);
 	rAX = (uint16_t)alu_shift(26, rAX, 1, 2, 0x3f);
@@ -1403,13 +1404,13 @@ int rw_round_field(void)
 	CALLF(0x2d09, 0x048b, 0x06a8);
 	rCX = pop16();
 	push16(rAX);
-	rAX = DGW(0x515c);
+	rAX = DGW(DG_CFG_MAX_WIND);
 	rBX = 4;
 	rDX = (rAX & 0x8000) ? 0xffff : 0;
 	(void)alu_div(1, rBX, 2); /* idiv bx: never by 0 */
 	rDX = pop16();
 	rDX = (uint16_t)alu_sub(rDX, rAX, 0, 2, 0x3f);
-	SET_DGW(0x515a, rDX);
+	SET_DGW(DG_WIND, rDX);
 	push16(0x64);
 	IC(11);
 	CALLF(0x2d09, 0x048b, 0x06c1);
@@ -1419,8 +1420,8 @@ int rw_round_field(void)
 	if (!cond(13)) {
 		/* one time in five twice as strong, then maybe twice again */
 		rAX = 2;
-		alu_mul1(1, DGW(0x515a), 2, 0x21);
-		SET_DGW(0x515a, rAX);
+		alu_mul1(1, DGW(DG_WIND), 2, 0x21);
+		SET_DGW(DG_WIND, rAX);
 		push16(0x64);
 		IC(5);
 		CALLF(0x2d09, 0x048b, 0x06d8);
@@ -1429,12 +1430,12 @@ int rw_round_field(void)
 		IC(3);
 		if (!cond(13)) {
 			rAX = 2;
-			alu_mul1(1, DGW(0x515a), 2, 0x0);
-			SET_DGW(0x515a, rAX);
+			alu_mul1(1, DGW(DG_WIND), 2, 0x0);
+			SET_DGW(DG_WIND, rAX);
 			IC(3);
 		}
 	}
-	(void)alu_sub(DGW(0x5110), 5, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_SKY), 5, 0, 2, 0x3f);
 	IC(2);
 	{
 		int file = 0;

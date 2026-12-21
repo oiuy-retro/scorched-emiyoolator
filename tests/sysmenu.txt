@@ -1,0 +1,62 @@
+# sysmenu: two people at one keyboard, for the poll clock. On the first turn F1
+# opens the game's System Menu, and the mouse picks, one after another:
+# Reassign Players, the Sound box, Restore Game (a file that isn't there: the
+# error message), New Game (answered with Esc), Clear Screen, Mass Kill (Yes:
+# the rankings), then Quit Game (Yes). Save Game is greyed out in the
+# shareware version, so it can't be recorded. tests/sysmenu.cfg: status bar on.
+1500 key s
+2500 type Seth
+3200 key enter
+4000 key enter
+5000 type Ann
+5800 key enter
+6600 key enter
+9500 key d
+13000 key d
+18000 key f1
+19500 mickeys -4000 -4000
+19560 mickeys 550 500
+19700 click
+21200 key esc
+22700 key f1
+24200 mickeys -4000 -4000
+24260 mickeys 544 594
+24400 click
+25900 key esc
+27400 key f1
+28900 mickeys -4000 -4000
+28960 mickeys 750 452
+29100 click
+30600 type nosuch
+32100 mickeys -4000 -4000
+32160 mickeys 570 512
+32300 click
+33800 key enter
+35300 key esc
+36800 key f1
+38300 mickeys -4000 -4000
+38360 mickeys 730 500
+38500 click
+40000 key esc
+41500 key esc
+43000 key f1
+44500 mickeys -4000 -4000
+44560 mickeys 526 404
+44700 click
+46200 key esc
+47700 key f1
+49200 mickeys -4000 -4000
+49260 mickeys 510 452
+49400 click
+50900 mickeys -4000 -4000
+50960 mickeys 590 494
+51100 click
+59100 key d
+64100 key d
+69100 key f1
+70600 mickeys -4000 -4000
+70660 mickeys 730 548
+70800 click
+72300 mickeys -4000 -4000
+72360 mickeys 590 494
+72500 click

@@ -17,6 +17,7 @@
  *   set-colour, dd5e the colours (3 bytes each), dea8 the sky's.
  */
 #include "rewrite_impl.h"
+#include "dg_names.h"
 #include "hal.h"
 #include "x87.h"
 
@@ -114,7 +115,7 @@ int rw_screen_type_restore(void)
 	IC(2);
 	if (!cond(4)) {
 		rAX = DGW(0x624e);
-		SET_DGW(0x5110, rAX);
+		SET_DGW(DG_CFG_SKY, rAX);
 		SET_DGW(0x623c, 0);
 		IC(3);
 	}
@@ -172,7 +173,7 @@ int rw_sky_palette_show(void)
 	push16(rSI);
 	push16(rDI);
 	STACK_CHECK(6, 0x0a89);
-	rAX = DGW(0x5110);
+	rAX = DGW(DG_CFG_SKY);
 	(void)alu_sub(rAX, 6, 0, 2, 0x3f);
 	IC(3);
 	if (!cond(4)) {
@@ -358,7 +359,7 @@ int rw_sky_point(void)
 	rDI = BPW(6);
 	rSI = BPW(8);
 	STACK_CHECK(7, 0x1530);
-	rBX = DGW(0x5110);
+	rBX = DGW(DG_CFG_SKY);
 	(void)alu_sub(rBX, 6, 0, 2, 0x3f);
 	IC(3);
 	if (!cond(6)) {
@@ -523,7 +524,7 @@ int rw_sky_extras(void)
 		IC(1);
 		goto out;
 	}
-	rAX = DGW(0x5110);
+	rAX = DGW(DG_CFG_SKY);
 	(void)alu_sub(rAX, 2, 0, 2, 0x3f);
 	IC(3);
 	if (cond(4)) {
@@ -677,7 +678,7 @@ int rw_sky_new(void)
 	push16(rSI);
 	push16(rDI);
 	STACK_CHECK(5, 0x0110);
-	rAX = DGW(0x5110);
+	rAX = DGW(DG_CFG_SKY);
 	SET_BPW(-0x2, rAX);
 	rAX = DGW(0xef38);
 	rAX = (uint16_t)alu_sub(rAX, DGW(0xef40), 0, 2, 0x3f);
@@ -706,10 +707,10 @@ int rw_sky_new(void)
 	IC(6);
 	if (cond(5))
 		goto L_0158;
-	SET_DGW(0x5110, 0x0);
+	SET_DGW(DG_CFG_SKY, 0x0);
 	IC(1);
 L_0158:;
-	rAX = DGW(0x5110);
+	rAX = DGW(DG_CFG_SKY);
 	{ (void)alu_sub(rAX, DGW(0x624e), 0, 2, 0x3f); }
 	IC(3);
 	if (cond(4))
@@ -726,12 +727,12 @@ L_016e:;
 	IC(2);
 	CALLF(0x2d09, 0x048b, 0x0175);
 	rCX = pop16();
-	SET_DGW(0x5110, rAX);
+	SET_DGW(DG_CFG_SKY, rAX);
 	(void)alu_sub(DGW(0x621a), 0x0, 0, 2, 0x8);
 	IC(4);
 	if (cond(4))
 		goto L_0189;
-	(void)alu_sub(DGW(0x5110), 0x5, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_SKY), 0x5, 0, 2, 0x3f);
 	IC(2);
 	if (cond(5))
 		goto L_0189;
@@ -739,7 +740,7 @@ L_016e:;
 	LOOP(0x016e);
 	goto L_016e;
 L_0189:;
-	(void)alu_sub(DGW(0x5110), 0x5, 0, 2, 0x8);
+	(void)alu_sub(DGW(DG_CFG_SKY), 0x5, 0, 2, 0x8);
 	IC(2);
 	if (cond(5))
 		goto L_0198;
@@ -850,7 +851,7 @@ L_0259:;
 	rSP = (uint16_t)alu_add(rSP, 0x4, 0, 2, 0x0);
 	SET_BPW(-0xc, 0x0);
 	SET_BPW(-0xe, 0x0);
-	(void)alu_sub(DGW(0x5110), 0x1, 0, 2, 0x38);
+	(void)alu_sub(DGW(DG_CFG_SKY), 0x1, 0, 2, 0x38);
 	IC(5);
 	if (cond(15))
 		goto L_027b;
@@ -926,7 +927,7 @@ L_0285:;
 L_0323:;
 	if (unlikely(hal_on) && hal_run(HAL_big_msg_off))
 		return 1;
-	rBX = DGW(0x5110);
+	rBX = DGW(DG_CFG_SKY);
 	{ (void)alu_sub(rBX, 0x6, 0, 2, 0x9); }
 	IC(3);
 	if (cond(6))
@@ -1035,7 +1036,7 @@ L_03a1:;
 	IC(3);
 	if (cond(5))
 		goto L_03b7;
-	SET_DGW(0x5110, 0x0);
+	SET_DGW(DG_CFG_SKY, 0x0);
 	IC(3);
 	CALL_OWN(0x00ff, 0x03b4);
 	IC(1);
@@ -1083,7 +1084,7 @@ L_03ec:;
 	CALLF_PTR(0xeefc, 0x03f9);
 	rSP = (uint16_t)alu_add(rSP, 0x4, 0, 2, 0x0);
 	rAX = BPW(-0x2);
-	{ (void)alu_sub(rAX, DGW(0x5110), 0, 2, 0x8); }
+	{ (void)alu_sub(rAX, DGW(DG_CFG_SKY), 0, 2, 0x8); }
 	IC(4);
 	if (cond(5))
 		goto L_040f;
@@ -1202,7 +1203,7 @@ L_04cf:;
 	IC(2);
 	if (cond(4))
 		goto L_04e3;
-	SET_DGW(0x5110, 0x0);
+	SET_DGW(DG_CFG_SKY, 0x0);
 	IC(3);
 	CALL_OWN(0x00ff, 0x04e0);
 	IC(1);
@@ -1382,7 +1383,7 @@ L_0611:;
 	IC(2);
 	if (cond(4))
 		goto L_0625;
-	SET_DGW(0x5110, 0x0);
+	SET_DGW(DG_CFG_SKY, 0x0);
 	IC(3);
 	CALL_OWN(0x00ff, 0x0622);
 	IC(1);

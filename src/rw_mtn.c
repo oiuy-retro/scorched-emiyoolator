@@ -22,6 +22,7 @@
  * 1639 operator delete.
  */
 #include "rewrite_impl.h"
+#include "dg_names.h"
 
 #define SEG 0x2d54
 
@@ -378,7 +379,7 @@ opened:
 			SET_DGW(0xdd50, rAX);
 			IC(12);
 		}
-		(void)alu_sub(DGW(0x5110), 6, 0, 2, 0x8);
+		(void)alu_sub(DGW(DG_CFG_SKY), 6, 0, 2, 0x8);
 		IC(2);
 		if (!cond(5)) {
 			push16(0);
@@ -419,7 +420,7 @@ opened:
 		SET_BPW(-6, alu_inc(BPW(-6), 2, 0x0));
 		IC(1);
 	}
-	(void)alu_sub(DGW(0x5110), 6, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_SKY), 6, 0, 2, 0x3f);
 	IC(2);
 	if (!cond(5)) {
 		push16(0);
