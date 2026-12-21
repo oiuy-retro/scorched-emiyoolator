@@ -1,0 +1,335 @@
+# screens: every settings dialog of the main menu (Sound, Hardware, Economics, Physics,
+# Landscape, Play Options, Weapons), changing values with the mouse: each spinner up
+# twice and down once, each box ticked twice; then Save Changes. The graphics mode,
+# keyboard, pointer and mouse rate stay as they are.
+1500 key o
+2700 mickeys -4000 -4000
+2760 mickeys 640 454
+2900 click
+3100 mickeys -4000 -4000
+3160 mickeys 640 454
+3300 click
+3500 mickeys -4000 -4000
+3560 mickeys 640 484
+3700 click
+3900 mickeys -4000 -4000
+3960 mickeys 640 484
+4100 click
+4300 mickeys -4000 -4000
+4360 mickeys 640 496
+4500 click
+4700 shot build/shots/screens_o.ppm
+5000 key esc
+5800 key h
+7000 mickeys -4000 -4000
+7060 mickeys 610 528
+7200 click
+7400 mickeys -4000 -4000
+7460 mickeys 610 528
+7600 click
+7800 mickeys -4000 -4000
+7860 mickeys 610 540
+8000 click
+8200 mickeys -4000 -4000
+8260 mickeys 610 558
+8400 click
+8600 mickeys -4000 -4000
+8660 mickeys 610 558
+8800 click
+9000 mickeys -4000 -4000
+9060 mickeys 610 570
+9200 click
+9400 mickeys -4000 -4000
+9460 mickeys 784 444
+9600 click
+9800 mickeys -4000 -4000
+9860 mickeys 784 444
+10000 click
+10200 shot build/shots/screens_h.ppm
+10500 key esc
+11300 key e
+12500 mickeys -4000 -4000
+12560 mickeys 610 408
+12700 click
+12900 mickeys -4000 -4000
+12960 mickeys 610 408
+13100 click
+13300 mickeys -4000 -4000
+13360 mickeys 610 420
+13500 click
+13700 mickeys -4000 -4000
+13760 mickeys 610 438
+13900 click
+14100 mickeys -4000 -4000
+14160 mickeys 610 438
+14300 click
+14500 mickeys -4000 -4000
+14560 mickeys 610 450
+14700 click
+14900 mickeys -4000 -4000
+14960 mickeys 610 528
+15100 click
+15300 mickeys -4000 -4000
+15360 mickeys 610 528
+15500 click
+15700 mickeys -4000 -4000
+15760 mickeys 610 540
+15900 click
+16100 mickeys -4000 -4000
+16160 mickeys 780 474
+16300 click
+16500 mickeys -4000 -4000
+16560 mickeys 780 474
+16700 click
+16900 mickeys -4000 -4000
+16960 mickeys 780 504
+17100 click
+17300 mickeys -4000 -4000
+17360 mickeys 780 504
+17500 click
+17700 shot build/shots/screens_e.ppm
+18000 key esc
+18800 key y
+20000 mickeys -4000 -4000
+20060 mickeys 590 394
+20200 click
+20400 mickeys -4000 -4000
+20460 mickeys 590 394
+20600 click
+20800 mickeys -4000 -4000
+20860 mickeys 590 406
+21000 click
+21200 mickeys -4000 -4000
+21260 mickeys 590 424
+21400 click
+21600 mickeys -4000 -4000
+21660 mickeys 590 424
+21800 click
+22000 mickeys -4000 -4000
+22060 mickeys 590 436
+22200 click
+22400 mickeys -4000 -4000
+22460 mickeys 590 454
+22600 click
+22800 mickeys -4000 -4000
+22860 mickeys 590 454
+23000 click
+23200 mickeys -4000 -4000
+23260 mickeys 590 466
+23400 click
+23600 mickeys -4000 -4000
+23660 mickeys 590 514
+23800 click
+24000 mickeys -4000 -4000
+24060 mickeys 590 514
+24200 click
+24400 mickeys -4000 -4000
+24460 mickeys 590 526
+24600 click
+24800 mickeys -4000 -4000
+24860 mickeys 590 544
+25000 click
+25200 mickeys -4000 -4000
+25260 mickeys 590 544
+25400 click
+25600 mickeys -4000 -4000
+25660 mickeys 590 556
+25800 click
+26000 mickeys -4000 -4000
+26060 mickeys 726 490
+26200 click
+26400 mickeys -4000 -4000
+26460 mickeys 726 490
+26600 click
+26800 shot build/shots/screens_y.ppm
+27100 key esc
+27900 key l
+29100 mickeys -4000 -4000
+29160 mickeys 570 348
+29300 click
+29500 mickeys -4000 -4000
+29560 mickeys 570 348
+29700 click
+29900 mickeys -4000 -4000
+29960 mickeys 570 360
+30100 click
+30300 mickeys -4000 -4000
+30360 mickeys 570 378
+30500 click
+30700 mickeys -4000 -4000
+30760 mickeys 570 378
+30900 click
+31100 mickeys -4000 -4000
+31160 mickeys 570 390
+31300 click
+31500 mickeys -4000 -4000
+31560 mickeys 570 468
+31700 click
+31900 mickeys -4000 -4000
+31960 mickeys 570 468
+32100 click
+32300 mickeys -4000 -4000
+32360 mickeys 570 480
+32500 click
+32700 mickeys -4000 -4000
+32760 mickeys 570 498
+32900 click
+33100 mickeys -4000 -4000
+33160 mickeys 570 498
+33300 click
+33500 mickeys -4000 -4000
+33560 mickeys 570 510
+33700 click
+33900 mickeys -4000 -4000
+33960 mickeys 570 588
+34100 click
+34300 mickeys -4000 -4000
+34360 mickeys 570 588
+34500 click
+34700 mickeys -4000 -4000
+34760 mickeys 570 600
+34900 click
+35100 mickeys -4000 -4000
+35160 mickeys 796 414
+35300 click
+35500 mickeys -4000 -4000
+35560 mickeys 796 414
+35700 click
+35900 mickeys -4000 -4000
+35960 mickeys 796 444
+36100 click
+36300 mickeys -4000 -4000
+36360 mickeys 796 444
+36500 click
+36700 mickeys -4000 -4000
+36760 mickeys 796 534
+36900 click
+37100 mickeys -4000 -4000
+37160 mickeys 796 534
+37300 click
+37500 mickeys -4000 -4000
+37560 mickeys 796 564
+37700 click
+37900 mickeys -4000 -4000
+37960 mickeys 796 564
+38100 click
+38300 shot build/shots/screens_l.ppm
+38600 key esc
+39400 key t
+40600 mickeys -4000 -4000
+40660 mickeys 590 348
+40800 click
+41000 mickeys -4000 -4000
+41060 mickeys 590 348
+41200 click
+41400 mickeys -4000 -4000
+41460 mickeys 590 360
+41600 click
+41800 mickeys -4000 -4000
+41860 mickeys 590 378
+42000 click
+42200 mickeys -4000 -4000
+42260 mickeys 590 378
+42400 click
+42600 mickeys -4000 -4000
+42660 mickeys 590 390
+42800 click
+43000 mickeys -4000 -4000
+43060 mickeys 590 438
+43200 click
+43400 mickeys -4000 -4000
+43460 mickeys 590 438
+43600 click
+43800 mickeys -4000 -4000
+43860 mickeys 590 450
+44000 click
+44200 mickeys -4000 -4000
+44260 mickeys 590 498
+44400 click
+44600 mickeys -4000 -4000
+44660 mickeys 590 498
+44800 click
+45000 mickeys -4000 -4000
+45060 mickeys 590 510
+45200 click
+45400 mickeys -4000 -4000
+45460 mickeys 590 528
+45600 click
+45800 mickeys -4000 -4000
+45860 mickeys 590 528
+46000 click
+46200 mickeys -4000 -4000
+46260 mickeys 590 540
+46400 click
+46600 mickeys -4000 -4000
+46660 mickeys 880 414
+46800 click
+47000 mickeys -4000 -4000
+47060 mickeys 880 414
+47200 click
+47400 mickeys -4000 -4000
+47460 mickeys 880 474
+47600 click
+47800 mickeys -4000 -4000
+47860 mickeys 880 474
+48000 click
+48200 shot build/shots/screens_t.ppm
+48500 key esc
+49300 key w
+50500 mickeys -4000 -4000
+50560 mickeys 636 378
+50700 click
+50900 mickeys -4000 -4000
+50960 mickeys 636 378
+51100 click
+51300 mickeys -4000 -4000
+51360 mickeys 636 390
+51500 click
+51700 mickeys -4000 -4000
+51760 mickeys 636 408
+51900 click
+52100 mickeys -4000 -4000
+52160 mickeys 636 408
+52300 click
+52500 mickeys -4000 -4000
+52560 mickeys 636 420
+52700 click
+52900 mickeys -4000 -4000
+52960 mickeys 636 468
+53100 click
+53300 mickeys -4000 -4000
+53360 mickeys 636 468
+53500 click
+53700 mickeys -4000 -4000
+53760 mickeys 636 480
+53900 click
+54100 mickeys -4000 -4000
+54160 mickeys 800 444
+54300 click
+54500 mickeys -4000 -4000
+54560 mickeys 800 444
+54700 click
+54900 mickeys -4000 -4000
+54960 mickeys 800 504
+55100 click
+55300 mickeys -4000 -4000
+55360 mickeys 800 504
+55500 click
+55700 mickeys -4000 -4000
+55760 mickeys 800 534
+55900 click
+56100 mickeys -4000 -4000
+56160 mickeys 800 534
+56300 click
+56500 mickeys -4000 -4000
+56560 mickeys 800 564
+56700 click
+56900 mickeys -4000 -4000
+56960 mickeys 800 564
+57100 click
+57300 shot build/shots/screens_w.ppm
+57600 key esc
+58400 mickeys -4000 -4000
+58460 mickeys 104 542
+58600 click
+60300 shot build/shots/screens_end.ppm

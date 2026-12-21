@@ -349,6 +349,24 @@ functions no recording ran: teams (3b5c), the turn order (3359), the gauges (382
 smaller pieces, now in `src/rw_more.c`, checked by the trace. The settings dialogs' own
 controls are still unrecorded: they need a recording that changes values in each dialog.
 
+*Stage 20: the settings dialogs and the shop.* Two more sessions on the poll clock, made
+with the help of the game's own screenshots (`--shot-at`): `tests/screens.txt` opens every
+settings dialog of the main menu and changes values in each with the mouse (spinners up
+and down, boxes ticked twice), then saves; `tests/items.txt` is a player with $1,000,000
+against a computer player, who buys weapons and miscellaneous items, looks at Update and
+the inventory, sells an item, and on each turn opens the tank control panel, the
+inventory, the kibitz box, the update and the tank information, uses batteries,
+parachutes, shields, guidance, fuel and contact triggers and changes weapon before firing
+(`tests/items.cfg`: the status bar on, 3 rounds). Both have the other matches' checks, with
+two differences in `scripts/equivalence.sh`: the main menu makes no sound, so the settings
+session's sound logs are empty (and must still be the same), and in the shop session the
+native-heap and DOS-heap runs catch the "Earned interest" box being redrawn at different
+moments in one stretch of frames, so there the sounds and the last frame must match.
+Their checksums were recorded before this stage's rewrites. They reach 65 functions no
+recording ran (the extras 18b8, the shop's lists 0ecc, the inventory 3865, the score
+screens 3205, the landscape dialog 3d3f and smaller pieces), now in `src/rw_screens.c`,
+checked by the trace.
+
 ### 9. The C runtime and files
 
 The game's copy of the Borland C runtime (`printf`, strings, file access) gives way to the
