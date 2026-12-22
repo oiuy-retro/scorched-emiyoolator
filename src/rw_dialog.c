@@ -18,6 +18,7 @@
 /* 4029:004c: a dialog and menu system routine (calls ftol, 3f60:00f0, crt_584d, crt_5754; floating point) */
 int rw_dlg_004c(void)
 {
+	uint16_t a_[5]; /* a C library call's arguments (LIB_CALL) */
 	push16(rBP);
 	rBP = rSP;
 	push16(rSI);
@@ -44,13 +45,13 @@ int rw_dlg_004c(void)
 	IC(3);
 	CALLF(0x3f60, 0x00f0, 0x0087);
 	rSP = (uint16_t)alu_add(rSP, 0x4, 0, 2, 0x3f);
-	push16(rDX);
-	push16(rAX);
-	push16(sDS);
-	push16(0xf05a);
+	a_[3] = rDX;
+	a_[2] = rAX;
+	a_[1] = sDS;
+	a_[0] = 0xf05a;
 	IC(6);
-	CALLF(0x0110, 0x584d, 0x0095);
-	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x3f);
+	LIB_CALL(4, L_STRCPY, CALLF(0x0110, 0x584d, 0x0095), 0x0095, lib_strcpy(FP(a_[1], a_[0]), FP(a_[3], a_[2])));
+	(void)alu_add((uint16_t)(rSP - 0x8), 0x8, 0, 2, 0x3f);
 	IC(2);
 	goto L_00d8;
 L_009a:;
@@ -91,6 +92,7 @@ L_00df:;
 /* 4029:00e2: a dialog and menu system routine (calls crt_1c5a, crt_4d51) */
 int rw_dlg_00e2(void)
 {
+	uint16_t a_[5]; /* a C library call's arguments (LIB_CALL) */
 	enter(0x4);
 	push16(0x14c);
 	IC(3);
@@ -130,15 +132,15 @@ int rw_dlg_00e2(void)
 	SET_ESW(0xc, 0x0);
 	les_bx(-0x4);
 	SET_ESW(0xe, 0x1);
-	push16(0x64);
-	push16(0);
+	a_[3] = 0x64;
+	a_[2] = 0;
 	rAX = BPW(-0x4);
 	rAX = (uint16_t)alu_add(rAX, 0xe8, 0, 2, 0x3f);
-	push16(BPW(-0x2));
-	push16(rAX);
+	a_[1] = BPW(-0x2);
+	a_[0] = rAX;
 	IC(42);
-	CALLF(0x0110, 0x4d51, 0x018f);
-	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x3f);
+	LIB_CALL(4, L_MEMSET, CALLF(0x0110, 0x4d51, 0x018f), 0x018f, lib_memset(FP(a_[1], a_[0]), a_[2], a_[3]));
+	(void)alu_add((uint16_t)(rSP - 0x8), 0x8, 0, 2, 0x3f);
 	rDX = BPW(-0x2);
 	rAX = BPW(-0x4);
 	leave();
@@ -3999,14 +4001,14 @@ L_251e:;
 /* 4029:2535: a dialog and menu system routine (calls crt_57de) */
 int rw_dlg_2535(void)
 {
+	uint16_t a_[5]; /* a C library call's arguments (LIB_CALL) */
 	enter(0x4);
 	push16(rSI);
-	push16(0x7e);
-	push16(BPW(0x8));
-	push16(BPW(0x6));
+	a_[2] = 0x7e;
+	a_[1] = BPW(0x8);
+	a_[0] = BPW(0x6);
 	IC(6);
-	CALLF(0x0110, 0x57de, 0x2547);
-	rSP = (uint16_t)alu_add(rSP, 0x6, 0, 2, 0x0);
+	LIB_CALL(3, L_STRCHR, CALLF(0x0110, 0x57de, 0x2547), 0x2547, lib_strchr(FP(a_[1], a_[0]), a_[2]));
 	SET_BPW(-0x2, rDX);
 	SET_BPW(-0x4, rAX);
 	rAX = BPW(-0x4);
@@ -4494,6 +4496,7 @@ L_2cce:;
 /* 4029:2cd1: a dialog and menu system routine (calls crt_1c5a, 4699:0b87, ftol, 3f60:00f0, crt_584d, crt_5754 and more; floating point) */
 int rw_dlg_2cd1(void)
 {
+	uint16_t a_[5]; /* a C library call's arguments (LIB_CALL) */
 	push16(rBP);
 	rBP = rSP;
 	push16(rSI);
@@ -4627,13 +4630,13 @@ int rw_dlg_2cd1(void)
 	IC(3);
 	CALLF(0x3f60, 0x00f0, 0x2e70);
 	rSP = (uint16_t)alu_add(rSP, 0x4, 0, 2, 0x3f);
-	push16(rDX);
-	push16(rAX);
-	push16(sDS);
-	push16(0xf05a);
+	a_[3] = rDX;
+	a_[2] = rAX;
+	a_[1] = sDS;
+	a_[0] = 0xf05a;
 	IC(6);
-	CALLF(0x0110, 0x584d, 0x2e7e);
-	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x3f);
+	LIB_CALL(4, L_STRCPY, CALLF(0x0110, 0x584d, 0x2e7e), 0x2e7e, lib_strcpy(FP(a_[1], a_[0]), FP(a_[3], a_[2])));
+	(void)alu_add((uint16_t)(rSP - 0x8), 0x8, 0, 2, 0x3f);
 	IC(2);
 	goto L_2ea1;
 L_2e83:;
@@ -4710,6 +4713,7 @@ L_2f35:;
 /* 4029:30be: a dialog and menu system routine (calls crt_5902, 0110:175b, crt_1c5a, 4699:0b87, crt_1e97, crt_584d and more) */
 int rw_dlg_30be(void)
 {
+	uint16_t a_[5]; /* a C library call's arguments (LIB_CALL) */
 	push16(rBP);
 	rBP = rSP;
 	push16(rSI);
@@ -4724,11 +4728,10 @@ int rw_dlg_30be(void)
 	SET_BPW(0xe, 0x7006);
 	IC(2);
 L_30d6:;
-	push16(BPW(0x18));
-	push16(BPW(0x16));
+	a_[1] = BPW(0x18);
+	a_[0] = BPW(0x16);
 	IC(3);
-	CALLF(0x0110, 0x5902, 0x30e1);
-	rSP = (uint16_t)alu_add(rSP, 0x4, 0, 2, 0x0);
+	LIB_CALL(2, L_STRLEN, CALLF(0x0110, 0x5902, 0x30e1), 0x30e1, lib_strlen(FP(a_[1], a_[0])));
 	{ (void)alu_sub(rAX, rDI, 0, 2, 0x3f); }
 	IC(3);
 	if (cond(6))
@@ -4812,11 +4815,10 @@ L_30f0:;
 	{ uint32_t A = LIN(sES, (uint16_t)(rBX + 0x0020)); uint16_t o_ = rd16(A), s_ = rd16(A + 2); rBX = o_; sES = s_; }
 	rAX = BPW(0xc);
 	SET_ESW(0x4a, rAX);
-	push16(BPW(0x10));
-	push16(BPW(0xe));
+	a_[1] = BPW(0x10);
+	a_[0] = BPW(0xe);
 	IC(54);
-	CALLF(0x0110, 0x5902, 0x31e3);
-	rSP = (uint16_t)alu_add(rSP, 0x4, 0, 2, 0x0);
+	LIB_CALL(2, L_STRLEN, CALLF(0x0110, 0x5902, 0x31e3), 0x31e3, lib_strlen(FP(a_[1], a_[0])));
 	rAX = (uint16_t)alu_logic((uint32_t)(rAX) | (uint32_t)(rAX), 2, 0x3f);
 	IC(3);
 	if (cond(5))

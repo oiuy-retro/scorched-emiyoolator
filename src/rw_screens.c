@@ -421,17 +421,18 @@ L_55ea:;
 /* 0110:598c: a crt routine (calls crt_5902) */
 int rw_crt_598c(void)
 {
+	uint16_t a_[5]; /* a C library call's arguments (LIB_CALL) */
 	push16(rBP);
 	rBP = rSP;
 	rSP = (uint16_t)alu_sub(rSP, 0x4, 0, 2, 0x3f);
 	push16(rSI);
 	push16(rDI);
-	push16(BPW(0x8));
-	push16(BPW(0x6));
+	a_[1] = BPW(0x8);
+	a_[0] = BPW(0x6);
 	IC(10);
-	CALL_OWN(0x5902, 0x599f);
-	rCX = pop16();
-	rCX = pop16();
+	LIB_CALL(2, L_STRLEN, CALL_OWN(0x5902, 0x599f), 0x599f, lib_strlen(FP(a_[1], a_[0])));
+	rCX = a_[0];
+	rCX = a_[1];
 	rAX = (uint16_t)alu_inc(rAX, 2, 0x0);
 	rCX = rAX;
 	rDX = BPW(0x8);
@@ -2946,7 +2947,7 @@ L_19ea:;
 	IC(8);
 	CALLF(0x0110, 0x45db, 0x1a74);
 	rSP = (uint16_t)alu_add(rSP, 0xc, 0, 2, 0x0);
-	rBX = DGW(DG_CFG_PLAY_MODE);
+	rBX = DGW(DG_CFG_DIE_COMMENTS);
 	rBX = (uint16_t)alu_shift(23, rBX, 2, 2, 0x3f);
 	push16((uint16_t)(rd16(LIN(sDS, (uint16_t)(rBX + 0x62f6)))));
 	push16((uint16_t)(rd16(LIN(sDS, (uint16_t)(rBX + 0x62f4)))));
@@ -3168,6 +3169,7 @@ L_1c57:;
 /* 157a:049d: a cfg_file routine (calls crt_584d, 0110:598c, crt_579f, 0110:2212, 0110:55cf, mouse_0147 and more) */
 int rw_cfg_049d(void)
 {
+	uint16_t a_[5]; /* a C library call's arguments (LIB_CALL) */
 	enter(0x8);
 	STACK_CHECK(3, 0x04ac);
 	IC(2);
@@ -3184,13 +3186,13 @@ int rw_cfg_049d(void)
 	IC(1);
 	goto L_0563;
 L_04c6:;
-	push16(DGW(0x0aa2));
-	push16(DGW(0x0aa0));
-	push16(sDS);
-	push16(0xcc9e);
+	a_[3] = DGW(0x0aa2);
+	a_[2] = DGW(0x0aa0);
+	a_[1] = sDS;
+	a_[0] = 0xcc9e;
 	IC(5);
-	CALLF(0x0110, 0x584d, 0x04d7);
-	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x3f);
+	LIB_CALL(4, L_STRCPY, CALLF(0x0110, 0x584d, 0x04d7), 0x04d7, lib_strcpy(FP(a_[1], a_[0]), FP(a_[3], a_[2])));
+	(void)alu_add((uint16_t)(rSP - 0x8), 0x8, 0, 2, 0x3f);
 	push16(0x2e);
 	push16(sDS);
 	push16(0xcc9e);
@@ -5551,6 +5553,7 @@ L_0103:;
 /* 20b0:0123: a teams_ui routine (calls crt_2d25, tshape_0007, text_0b87, gfx_util_0180, gfx_state_028f, text_0684 and more; calls through a pointer) */
 int rw_teams_ui_0123(void)
 {
+	uint16_t a_[5]; /* a C library call's arguments (LIB_CALL) */
 	enter(0x66);
 	push16(rSI);
 	push16(rDI);
@@ -5755,14 +5758,14 @@ int rw_teams_ui_0123(void)
 	IC(4);
 	CALLF(0x0bb8, 0x003b, 0x034e);
 	rSP = (uint16_t)alu_add(rSP, 0x4, 0, 2, 0x3f);
-	push16(rDX);
-	push16(rAX);
-	push16(sSS);
+	a_[3] = rDX;
+	a_[2] = rAX;
+	a_[1] = sSS;
 	rAX = (uint16_t)((uint16_t)(rBP + 0xff9a));
-	push16(rAX);
+	a_[0] = rAX;
 	IC(7);
-	CALLF(0x0110, 0x584d, 0x035d);
-	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x3f);
+	LIB_CALL(4, L_STRCPY, CALLF(0x0110, 0x584d, 0x035d), 0x035d, lib_strcpy(FP(a_[1], a_[0]), FP(a_[3], a_[2])));
+	(void)alu_add((uint16_t)(rSP - 0x8), 0x8, 0, 2, 0x3f);
 	push16(0x2);
 	push16(sSS);
 	rAX = (uint16_t)((uint16_t)(rBP + 0xfffc));
@@ -6639,7 +6642,7 @@ L_1011:;
 	IC(1);
 	goto L_10ea;
 L_101d:;
-	(void)alu_sub(DGW(DG_CFG_PLAY_MODE), 0x1, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_DIE_COMMENTS), 0x1, 0, 2, 0x3f);
 	IC(2);
 	if (cond(5))
 		goto L_1027;

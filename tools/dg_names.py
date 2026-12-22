@@ -26,8 +26,11 @@ Every name comes from something that shows what the variable is:
     after the texts "Power" and "Angle", sets a colour from its red, green and
     blue and writes its name; the players routines (2b26:0b03, 0b6e) work out
     its most power and keep its power under it; and the records are found as
-    DG_TANKS + 0xCA * n. The fields are TANK_<name>, offsets in a record, named
-    where the record is DG_CUR_TANK's or one of those routines' tank;
+    DG_TANKS + 0xCA * n; the routine that sets a tank up for a game (2b26:0320)
+    sets every item's count in the table at +b2 (99 Baby Missiles) and its
+    cash at +be to INITIAL_CASH. The fields are TANK_<name>, offsets in a
+    record, named where the record is DG_CUR_TANK's or one of those routines'
+    tank;
   - what the port's own code already names and uses: the state record's wind
     (src/main.c), the test clock's tick count and keyboard
     variables (src/machine.c), and the graphics library's variables and the
@@ -89,6 +92,7 @@ def unnamed(t, names):
     t = re.sub(r'\b(alu_add\(r[A-D]X), (DG_\w+),', lambda m: '%s, 0x%04x,' % (m.group(1), names[m.group(2)]), t)
     t = re.sub(r'\b(ESW|SET_ESW)\((TANK_\w+)(?=[,)])', lambda m: '%s(0x%x' % (m.group(1), names[m.group(2)]), t)
     t = re.sub(r'(rBX \+ )(TANK_\w+)\)', lambda m: '%s0x%04x)' % (m.group(1), names[m.group(2)]), t)
+    t = re.sub(r'(alu_add\(rAX, )(TANK_\w+),', lambda m: '%s0x%x,' % (m.group(1), names[m.group(2)]), t)
     return t
 
 
@@ -177,7 +181,7 @@ def port_names():
 
 # the routines whose first argument (bp+6) is a tank's record, by the
 # evidence below: the turn routine and the players routines that set power
-TANK_FUNCS = ('play_0c62', 'player_0b03', 'player_0b6e', 'player_0abe')
+TANK_FUNCS = ('play_0c62', 'player_0b03', 'player_0b6e', 'player_0abe', 'player_0320')
 
 
 def body(src, name):
@@ -230,6 +234,24 @@ def tanks():
         n += len(re.findall(r'alu_imul\(rAX, 0xca, 2, 0x0\);\n\trAX = \(uint16_t\)alu_add\(rAX, 0xd568,',
                             unnamed(open(p).read(), known())))
     check(n >= 4, 'the tanks\' records are no longer found as d568 + 0xCA * n')
+    # 0320 sets a tank up for a game (its tank at bp+6): every item's count,
+    # a word in the table at the far pointer +b2, to 0 for the 48 items of
+    # DG_ITEMS (99 for the first, the Baby Missile), and the big number at
+    # +be (0c07:02c4 sets one from a long) to INITIAL_CASH (0 in team mode 2,
+    # where the team's cash is used)
+    p2 = body(play, 'player_0320')
+    check(word(0x1bb6) == 48 and 'DGW(0x1bb6)' in p2 and
+          re.search(r'rBX \+ 0x00b2\)\); uint16_t o_ = rd16\(A\), s_ = rd16\(A \+ 2\); rBX = o_; sES = s_; \}\n\t'
+                    r'rAX = rSI;\n\trAX = \(uint16_t\)alu_add\(rAX, rAX, 0, 2, 0x0\);\n\t'
+                    r'rBX = \(uint16_t\)alu_add\(rBX, rAX, 0, 2, 0x0\);\n\twr16\(LIN\(sES, rBX\), 0x63\);', p2),
+          'player_0320 no longer sets the items\' counts at +b2')
+    check(re.search(r'push16\(DGW\(0x516c\)\);\n\tpush16\(DGW\(0x516a\)\);.{0,120}?rAX = BPW\(0x6\);\n\t'
+                    r'rAX = \(uint16_t\)alu_add\(rAX, 0xbe, 0, 2, 0x3f\);\n\tpush16\(BPW\(0x8\)\);\n\tpush16\(rAX\);'
+                    r'\n\tIC\(\d+\);\n\tCALLF\(0x0c07, 0x02c4', p2, re.S),
+          'player_0320 no longer gives a tank its starting cash at +be')
+    # 0819 (the score of a tank at bp+a) counts each item's worth from them
+    check(re.search(r'rBX \+ 0x00b2\).*?rBX \+ 0x1210\).*?rBX \+ 0x11fc\)', body(play, 'player_0819'), re.S),
+          'player_0819 no longer reads the items\' counts')
     dg = [(0x5182, 'CUR_TANK', 'far pointer: the tank whose turn it is (the turn routine keeps its tank here)'),
           (0xd568, 'TANKS', 'the tanks\' records, 0xCA bytes each (DG_TANKS + 0xCA * n), fields TANK_*')]
     fields = [(0x1c, 'TANK_RED', 'in a tank\'s record: its colour, red (0 to 63)'),
@@ -238,7 +260,9 @@ def tanks():
               (0x92, 'TANK_ANGLE', 'its angle (the status line\'s "Angle")'),
               (0x9c, 'TANK_MAXPOWER', 'the most power it can have (1000 at full health)'),
               (0x9e, 'TANK_POWER', 'its power (the status line\'s "Power")'),
-              (0xb6, 'TANK_NAME', 'far pointer to its name')]
+              (0xb2, 'TANK_ITEMS', 'far pointer to its count of each item, a word each in DG_ITEMS order'),
+              (0xb6, 'TANK_NAME', 'far pointer to its name'),
+              (0xbe, 'TANK_CASH', 'its cash, a big number (0c07:02c4 sets one from a long; INITIAL_CASH at the start)')]
     return dg, fields
 
 
@@ -346,7 +370,18 @@ def apply(vs, old):
                     on = False
                 if on:
                     ls[k] = fields(ln)
-            u = u[:m.start()] + '\n'.join(ls) + u[m.end():]
+            fn_t = '\n'.join(ls)
+
+            def addr(m):
+                nonlocal total
+                o = int(m.group(2), 16)
+                if o in field:
+                    total += 1
+                    return m.group(1) + field[o]
+                return m.group(0)
+            # a field's address worked out from the tank (bp+6) itself
+            fn_t = re.sub(r'(rAX = BPW\(0x6\);\n\trAX = \(uint16_t\)alu_add\(rAX, )(0x[0-9a-f]+)(?=,)', addr, fn_t)
+            u = u[:m.start()] + fn_t + u[m.end():]
         if u != t0:
             if '#include "dg_names.h"' not in u:
                 u = u.replace('#include "rewrite_impl.h"\n', '#include "rewrite_impl.h"\n#include "dg_names.h"\n', 1)

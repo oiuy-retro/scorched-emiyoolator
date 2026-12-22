@@ -33,10 +33,16 @@
 # (src/rewrite.c) must give the same frames, sounds and states as the
 # translated code alone (--no-rewrite), and with --rewrite-check 100000 every
 # call runs the rewrite and the original from the same state and must find no
-# difference in registers, flags, FPU, instruction count, time, the stack and
-# the data the function owns (the first 100 calls of each function and every
+# difference in what the caller can see (for a C function: AX, DX where it
+# returns a long, SI, DI, BP, SP and the segments; for the others all but BX,
+# CX, ES and the flags), the FPU's registers in use, time, the stack above
+# the stack pointer and the data the function owns (the first 100 calls of each function and every
 # 100000th in all of the memory and the picture: comparing all of it takes
 # about 10 ms, too long for each of 69 million calls).
+# The sessions on the instruction-counted clock (cover ... weapons, big,
+# pieces, shop_big) run the translated code alone (--no-rewrite): the
+# rewrites and the host's C library take other numbers of instructions, so
+# their time differs; the rewrites are checked on the poll clock.
 # The game's data segment lives outside the DOS memory while main() runs with
 # the rewrites (src/mv.h): every such run must say it moved, and the runs above
 # (moved) must match the interpreter's and the translated code's (not moved).
@@ -68,19 +74,19 @@ run() { # binary test name extra-args [graphics mode]
 
 make host interp >/dev/null || exit 1
 for t in cover mouse walkfire mod2 rounds weapons; do
-	run scorch $t c_$t "" &
+	run scorch $t c_$t "--no-rewrite" &
 	run scorch-interp $t i_$t "--entries-out $OUT/i_$t.ent" &
-	run scorch $t f30_$t "--fps 30" &
-	run scorch $t n_$t "--native" &
+	run scorch $t f30_$t "--no-rewrite --fps 30" &
+	run scorch $t n_$t "--native --no-rewrite" &
 	run scorch-interp $t ni_$t "--native --entries-out $OUT/ni_$t.ent" &
-	run scorch $t nd_$t "--native --no-native-heap" &
+	run scorch $t nd_$t "--native --no-native-heap --no-rewrite" &
 	run scorch-interp $t nid_$t "--native --no-native-heap" &
 done
-run scorch big n_big "--native" 1920x1200 &
+run scorch big n_big "--native --no-rewrite" 1920x1200 &
 run scorch-interp big ni_big "--native" 1920x1200 &
-run scorch big n_pieces "--native --scale-style pieces --picture-scale 2" 3840x2160 &
+run scorch big n_pieces "--native --no-rewrite --scale-style pieces --picture-scale 2" 3840x2160 &
 run scorch-interp big ni_pieces "--native --scale-style pieces --picture-scale 2" 3840x2160 &
-run scorch shop_big n_shop "--native --scale-style pieces --picture-scale 2" 3840x2160 &
+run scorch shop_big n_shop "--native --no-rewrite --scale-style pieces --picture-scale 2" 3840x2160 &
 run scorch-interp shop_big ni_shop "--native --scale-style pieces --picture-scale 2" 3840x2160 &
 poll() { # test mode: the poll clock runs
 	l="--native --poll-clock"
@@ -225,7 +231,7 @@ fi
 mv=0; mvn=0
 for f in "$OUT"/*.log; do
 	n=$(basename "$f" .log)
-	case $n in c_*|f30_*|n_*|nd_*|p_*|pd_*) ;; *) continue ;; esac
+	case $n in p_*|pd_*) ;; *) continue ;; esac
 	mvn=$((mvn + 1))
 	grep -q "^moved the data segment out of the DOS memory" "$f" || { mv=1; echo "$n: not moved"; }
 done

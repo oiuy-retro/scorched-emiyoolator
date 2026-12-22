@@ -12,6 +12,7 @@
 #include "ops.h"
 
 #include <math.h>
+#include <string.h>
 #include <stdio.h>
 
 typedef struct {
@@ -605,6 +606,33 @@ double fpu_st(int i)
 /* ---- for the game's functions rewritten as plain C (rewrite.c) ----------------- */
 
 /* the whole FPU state, for comparing a rewrite with the original */
+/* what code can see of the FPU: the registers in use (from the top), their
+ * tags, the top and the control word; with sw also the status word. The empty
+ * registers keep whatever was last in them, which nothing reads. */
+uint64_t fpu_live_hash(int sw)
+{
+	uint64_t h = 0xcbf29ce484222325ull;
+	int i, k;
+#define MIX(v)                                                                  \
+	do {                                                                    \
+		uint64_t v_ = (v);                                              \
+		for (k = 0; k < 8; k++, v_ >>= 8)                               \
+			h = (h ^ (v_ & 0xff)) * 0x100000001b3ull;               \
+	} while (0)
+	MIX((uint64_t)fpu.top | ((uint64_t)fpu.cw << 8) | (sw ? (uint64_t)fpu.sw << 24 : 0));
+	for (i = 0; i < 8; i++) {
+		int p = (fpu.top + i) & 7;
+		uint64_t bits;
+		MIX(fpu.tag[p]);
+		if (fpu.tag[p] == 3)
+			continue;
+		memcpy(&bits, &fpu.st[p], 8);
+		MIX(bits);
+	}
+#undef MIX
+	return h;
+}
+
 void *fpu_state(size_t *n)
 {
 	*n = sizeof fpu;

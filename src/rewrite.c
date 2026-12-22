@@ -16,9 +16,10 @@ int rw_on;
  * Each one returns 1 when it did the work, or 0 before changing anything when
  * the call is one it leaves to the original (a case the game does not reach in
  * play, such as the stack running out). For now they still work on the
- * simulated registers and stack and leave them exactly as the original did:
- * the registers it left behind, the bytes it pushed below the stack pointer,
- * the flags of its last flag-setting instruction and its instruction count.
+ * simulated registers and stack, and leave what a caller can see of them as
+ * the original did (rw_cconv below); since stage 25 their calls of the C
+ * library routines that src/rw_libc.c does are direct C calls (LIB_CALL,
+ * src/libc_game.h), whose arguments don't go through the game's stack.
  * Stack accesses go through rds16/wrs16 and data through rd16/wr16, as the
  * translated code does, so the looks at the time (poll clock) are the same.
  */
@@ -550,6 +551,56 @@ static const uint8_t rw_calls_out[RW_COUNT] = {
 	[RW_dlg3005_024c] = 1, [RW_dlg3005_029a] = 1, [RW_dlg3005_067b] = 1, [RW_dlg3005_06d4] = 1,
 };
 static int rw_inside, check_every;
+
+/*
+ * What a caller can see of a function (stage 25). A function that starts as
+ * Borland's C functions do (push bp; mov bp, sp, or enter) follows the C
+ * calling convention: its callers see its result in AX (and DX), and SI, DI,
+ * BP, SP, DS and SS as they were, the memory, and the FPU's registers in use;
+ * BX, CX, ES, the flags, the stack below the stack pointer and the count of
+ * instructions it ran are its own. The checks compare that much for those
+ * (rw_cconv), and everything for the runtime's helpers that pass values in
+ * other registers or in the flags. No check compares instruction counts: the
+ * host's C library (src/rw_libc.c) does in its own way what the game's
+ * runtime did in its.
+ */
+static uint8_t rw_cconv[RW_COUNT];
+int lib_check_window(int what, uint16_t *seg, uint16_t *off, uint32_t *len);
+int lib_due(void);
+
+/* the runtime's routines that src/rw_libc.c does on the host's C library:
+ * what the original calls inside them doesn't happen there, so they and what
+ * runs inside them are left out of the trace, in both runs, and they are
+ * checked against the original from the same state (rw_check) instead */
+static uint8_t rw_hostlib[RW_COUNT] = {
+	[RW_crt_5902] = 2, [RW_crt_584d] = 4, [RW_crt_579f] = 4, [RW_crt_581d] = 4, [RW_crt_58c1] = 4,
+	[RW_crt_57de] = 3, [RW_crt_4d07] = 5, [RW_crt_4d2b] = 4, [RW_crt_4d51] = 4, [RW_crt_21b2] = 1,
+	[RW_crt_21e2] = 1, [RW_crt_5754] = 4, [RW_crt_577a] = 5,
+}; /* and how many words of arguments they take (before sprintf's own): in C
+    * those are the called function's, which Borland's printf engine moves
+    * along as it writes, so the checks leave them out */
+/* sprintf and vsprintf return an int: the DX Borland's engine leaves is a
+ * leftover of its last conversion, which the host's leaves 0 */
+/* the bytes of arguments a function reads (tools/rw_args.py): its trace
+ * compares those on its start, and not the caller's stack past them, which
+ * can hold what the original's C library routines left there or what the
+ * caller hasn't written yet (dead) */
+static const uint8_t rw_argb[RW_COUNT] = {
+#include "rw_args.h"
+};
+/* AX (1) and DX (2) that a function that isn't a C function sets before it
+ * reads them (tools/rw_args.py --in): not compared on its start */
+static const uint8_t rw_notin[RW_COUNT] = {
+#include "rw_notin.h"
+};
+static uint8_t rw_ret16[RW_COUNT] = { [RW_crt_5754] = 1, [RW_crt_577a] = 1 };
+static int trace_quiet = -1;
+static int rw_in_check; /* a rewrite running in rw_check: what it calls isn't checked again */
+
+int rw_checking(void)
+{
+	return rw_in_check;
+}
 static FILE *trace_f;
 static uint64_t trace_run = 0xcbf29ce484222325ull, trace_n[RW_COUNT];
 static int rw_rewrite = 1, rw_skip;
@@ -574,6 +625,7 @@ void rw_init(int on, int check, const char *trace_file)
 	int i, n = 0;
 	for (i = 0; i < RW_COUNT; i++) {
 		rw_ok[i] = (uint8_t)sig_ok(rw_tab[i].cs, rw_tab[i].ip, rw_tab[i].sig);
+		rw_cconv[i] = !strncmp(rw_tab[i].sig, "55 8b ec", 8) || !strncmp(rw_tab[i].sig, "c8 ", 3);
 		if (rw_ok[i])
 			n++;
 		else
@@ -595,7 +647,7 @@ void rw_stats(void)
 	int i;
 	rw_libc_stats();
 	for (i = 0; i < RW_COUNT; i++)
-		if (rw_calls[i] && rw_calls_out[i])
+		if (rw_calls[i] && rw_calls_out[i] && !rw_hostlib[i])
 			LOG("rewrite %-12s %llu calls, %llu left to the original, traced (calls other functions)",
 			    rw_tab[i].name, (unsigned long long)rw_calls[i], (unsigned long long)rw_back[i]);
 		else if (rw_calls[i])
@@ -660,7 +712,7 @@ typedef struct {
 	uint32_t addr[6];
 	uint16_t len[6];
 	int n;
-	uint8_t val[STACK_BELOW + STACK_ABOVE + 2 * 250 + 2];
+	uint8_t val[STACK_BELOW + STACK_ABOVE + 0x10000 + 2 * 250 + 2];
 } Window;
 
 static void win_add(Window *w, uint16_t seg, uint16_t off, uint32_t len)
@@ -685,11 +737,28 @@ static void win_add(Window *w, uint16_t seg, uint16_t off, uint32_t len)
 static void win_addrs(Window *w, int id)
 {
 	w->n = 0;
-	win_add(w, sSS, (uint16_t)(rSP - STACK_BELOW), STACK_BELOW + STACK_ABOVE);
+	if (rw_hostlib[id]) /* the return address and its arguments, which the
+	                       * original may move along: put back, not compared */
+		win_add(w, sSS, rSP, 4 + 2 * rw_hostlib[id]);
+	else if (rw_cconv[id]) /* a C function's frame below the stack pointer is dead */
+		win_add(w, sSS, rSP, STACK_ABOVE);
+	else
+		win_add(w, sSS, (uint16_t)(rSP - STACK_BELOW), STACK_BELOW + STACK_ABOVE);
 	if (rw_owns[id].len)
 		win_add(w, sDS, rw_owns[id].off, rw_owns[id].len);
 	if (rw_owns[id].len2)
 		win_add(w, sDS, rw_owns[id].off2, rw_owns[id].len2);
+	if (rw_hostlib[id]) {
+		/* what the host's C library routine writes (src/rw_libc.c) */
+		static const uint8_t what[RW_COUNT] = {
+			[RW_crt_584d] = 1, [RW_crt_579f] = 2, [RW_crt_4d07] = 3, [RW_crt_4d2b] = 4,
+			[RW_crt_4d51] = 4, [RW_crt_5754] = 5, [RW_crt_577a] = 5,
+		};
+		uint16_t seg, off;
+		uint32_t len;
+		if (lib_check_window(what[id], &seg, &off, &len))
+			win_add(w, seg, off, len);
+	}
 }
 
 static void win_read(Window *w)
@@ -722,16 +791,20 @@ static long win_diff(const Window *w, uint32_t *addr)
 
 static Window win_a, win_b;
 
-/* Runs the rewrite, then the original from the same state, and compares the
- * registers, flags, FPU, instruction count, looks at the time, the stack
- * around the call and the data the function owns; with full, also all of the
+/* Runs the rewrite, then the original from the same state, and compares what
+ * a caller can see (rw_cconv): registers, flags, the FPU's registers in use,
+ * looks at the time, the stack above the stack pointer and the data the
+ * function owns; with full, also all of the
  * memory and the picture. The game goes on from the original's result. */
 static int rw_check(int id, int full)
 {
 	size_t vn = 0, fn_n, n = full ? nheap_top() : 0, i;
 	uint8_t *vs = full ? vga_native_state(&vn) : NULL;
 	uint8_t *fs = fpu_state(&fn_n);
-	static uint8_t fpu_a[256], fpu_b[256];
+	static uint8_t fpu_a[256];
+	uint64_t fpu_b;
+	int c = rw_cconv[id];
+	uint32_t dead_lo, dead_hi;
 	Cpu cpu_a, cpu_b;
 	uint64_t ns_a, looks_a, ns_b, looks_b, ns_c, looks_c, deadline;
 	CompiledFn orig = compiled_lookup(rw_tab[id].cs, rw_tab[id].ip);
@@ -763,14 +836,17 @@ static int rw_check(int id, int full)
 	memcpy(fpu_a, fs, fn_n);
 	cpu_a = cpu;
 	poll_state(&ns_a, &looks_a, 0);
-	if (!rw_tab[id].fn())
+	rw_in_check++;
+	r = rw_tab[id].fn();
+	rw_in_check--;
+	if (!r)
 		return 0; /* left to the original, nothing changed */
 	win_read(&win_b);
 	if (full) {
 		memcpy(mem_b, mem, n);
 		memcpy(vga_b, vs, vn);
 	}
-	memcpy(fpu_b, fs, fn_n);
+	fpu_b = fpu_live_hash(!c);
 	cpu_b = cpu;
 	poll_state(&ns_b, &looks_b, 0);
 	/* back to the state before, and the original from there, with no
@@ -798,26 +874,25 @@ static int rw_check(int id, int full)
 	}
 	poll_state(&ns_c, &looks_c, 0);
 	for (r = 0; r < 8; r++)
-		if (cpu.r[r].w != cpu_b.r[r].w)
+		if (cpu.r[r].w != cpu_b.r[r].w && (!c || (r != R_BX && r != R_CX)) && (!rw_ret16[id] || r != R_DX))
 			BAD("rewrite check %s: register %d is %04x, the rewrite left %04x", rw_tab[id].name, r, cpu.r[r].w,
 			    cpu_b.r[r].w);
 	for (r = 0; r < 6; r++)
-		if (cpu.s[r] != cpu_b.s[r])
+		if (cpu.s[r] != cpu_b.s[r] && (!c || r != S_ES))
 			BAD("rewrite check %s: segment %d is %04x, the rewrite left %04x", rw_tab[id].name, r, cpu.s[r],
 			    cpu_b.s[r]);
 	if (cpu.ip != cpu_b.ip)
 		BAD("rewrite check %s: returns to %04x, the rewrite to %04x", rw_tab[id].name, cpu.ip, cpu_b.ip);
-	if ((flags_get() & 0x8d5) != (flags_of(&cpu_b) & 0x8d5))
+	if (!c && (flags_get() & 0x8d5) != (flags_of(&cpu_b) & 0x8d5))
 		BAD("rewrite check %s: the flags are %03x, the rewrite left %03x", rw_tab[id].name, flags_get() & 0x8d5,
 		    flags_of(&cpu_b) & 0x8d5);
-	if (cpu.icount != cpu_b.icount)
-		BAD("rewrite check %s: %llu instructions, the rewrite counted %llu", rw_tab[id].name,
-		    (unsigned long long)(cpu.icount - cpu_a.icount), (unsigned long long)(cpu_b.icount - cpu_a.icount));
 	if (looks_c != looks_b || ns_c != ns_b)
 		BAD("rewrite check %s: %llu looks at the time, the rewrite made %llu", rw_tab[id].name,
 		    (unsigned long long)(looks_c - looks_a), (unsigned long long)(looks_b - looks_a));
-	if (memcmp(fs, fpu_b, fn_n))
+	if (fpu_live_hash(!c) != fpu_b)
 		BAD("rewrite check %s: the FPU differs", rw_tab[id].name);
+	if (rw_hostlib[id]) /* its arguments are its own: as the original left them */
+		memcpy(win_b.val + 4, mem + win_b.addr[0] + 4, 2 * rw_hostlib[id]);
 	{
 		uint32_t at;
 		long k = win_diff(&win_b, &at);
@@ -825,8 +900,11 @@ static int rw_check(int id, int full)
 			BAD("rewrite check %s: memory %05lx is %02x, the rewrite left %02x", rw_tab[id].name, (unsigned long)at,
 			    mem[at], win_b.val[k]);
 	}
+	/* a C function's stack below where it was called is dead */
+	dead_lo = c ? LIN(cpu_a.s[S_SS], 0) : 0;
+	dead_hi = c ? LIN(cpu_a.s[S_SS], cpu_a.r[R_SP].w + (rw_hostlib[id] ? 4 + 2 * rw_hostlib[id] : 0)) : 0;
 	for (i = 0; i < n; i++)
-		if (mem[i] != mem_b[i]) {
+		if (mem[i] != mem_b[i] && (i < dead_lo || i >= dead_hi)) {
 			BAD("rewrite check %s: memory %05lx is %02x, the rewrite left %02x", rw_tab[id].name, (unsigned long)i,
 			    mem[i], mem_b[i]);
 			break;
@@ -892,29 +970,50 @@ static uint64_t hash_mix(uint64_t h, uint64_t v)
 	return h;
 }
 
+static uint16_t ent_sp[256]; /* the stack pointer at each traced start */
+static unsigned ent_n;
+
 static void trace(int id, char what)
 {
-	uint64_t ns, looks, h = 0xcbf29ce484222325ull, f = 0xcbf29ce484222325ull, n;
-	size_t fn, i;
-	const uint8_t *fs;
-	uint16_t fl = 0;
-	int all;
+	uint64_t ns, looks, h = 0xcbf29ce484222325ull, f;
+	int all, c = rw_cconv[id];
+	uint16_t ax, dx;
+	uint64_t n;
 	if (!trace_f)
 		return;
+	if (trace_quiet >= 0)
+		return;
 	poll_state(&ns, &looks, 0);
-	/* the stack around the call and the FPU's registers */
-	h = hash_seg(h, sSS, (uint16_t)(rSP - 64), 80);
-	fs = fpu_state(&fn);
-	for (i = 0; i < fn; i++)
-		f = (f ^ fs[i]) * 0x100000001b3ull;
-	if (what == 'X')
-		fl = flags_get() & 0x8d5;
+	/* the stack from the stack pointer up: the return address and the
+	 * arguments the function reads (rw_argb; below the stack pointer and
+	 * past them is dead), on a return the same arguments; and the FPU's
+	 * registers in use */
+	if (what == 'E') {
+		ent_sp[ent_n++ & 255] = rSP;
+		h = hash_seg(h, sSS, rSP, 4 + rw_argb[id]);
+	} else {
+		uint16_t sp0 = ent_sp[--ent_n & 255];
+		if (!c) /* a C function's arguments are its own; a helper can
+		         * leave results in its (where they were, whether it
+		         * took them off or not) */
+			h = hash_seg(h, sSS, (uint16_t)(sp0 + 4), rw_argb[id]);
+	}
+	f = fpu_live_hash(0);
 	trace_run = hash_mix(trace_run, ((uint64_t)id << 8) | (uint8_t)what);
-	trace_run = hash_mix(trace_run, cpu.icount);
-	trace_run = hash_mix(trace_run, ((uint64_t)sCS << 48) | ((uint64_t)cpu.ip << 32) | ((uint64_t)rAX << 16) | rBX);
-	trace_run = hash_mix(trace_run, ((uint64_t)rCX << 48) | ((uint64_t)rDX << 32) | ((uint64_t)rSI << 16) | rDI);
-	trace_run = hash_mix(trace_run, ((uint64_t)rBP << 48) | ((uint64_t)rSP << 32) | ((uint64_t)sDS << 16) | sES);
-	trace_run = hash_mix(trace_run, ((uint64_t)sSS << 48) | fl);
+	/* BX, CX, ES and the flags are left out for every function: they can
+	 * hold what a routine of the host's C library left, which the original
+	 * routine left otherwise, and that code before the call had no use for;
+	 * the functions that pass values in them are checked against the
+	 * original from the same state instead (rw_check). A C function's AX and
+	 * DX on its start are the same kind of leftovers, and so is its DX on
+	 * return where it returns an int (only a long or a far pointer has its
+	 * high half there, which the trace can't tell). */
+	ax = what == 'E' && (rw_notin[id] & 1) ? 0 : rAX;
+	dx = what == 'E' && (rw_notin[id] & 2) ? 0 : rDX;
+	trace_run = hash_mix(trace_run, ((uint64_t)sCS << 48) | ((uint64_t)cpu.ip << 32) |
+	                                        (!c ? ((uint64_t)ax << 16) | dx : what == 'X' ? (uint64_t)rAX << 16 : 0));
+	trace_run = hash_mix(trace_run, ((uint64_t)rSI << 48) | ((uint64_t)rDI << 32) | ((uint64_t)rBP << 16) | rSP);
+	trace_run = hash_mix(trace_run, ((uint64_t)sDS << 16) | sSS);
 	trace_run = hash_mix(trace_run, h);
 	trace_run = hash_mix(trace_run, f);
 	if (what == 'X')
@@ -926,12 +1025,14 @@ static void trace(int id, char what)
 	/* on a written return, also the game's data segment */
 	if (what == 'X')
 		h = hash_seg(h, sDS, 0, 0x10000);
-	fprintf(trace_f, "%s %c %llu cs:ip %04x:%04x ax %04x bx %04x cx %04x dx %04x si %04x di %04x bp %04x sp %04x "
-	                 "ds %04x es %04x ss %04x",
-	        rw_tab[id].name, what, (unsigned long long)cpu.icount, sCS, cpu.ip, rAX, rBX, rCX, rDX, rSI, rDI, rBP,
-	        rSP, sDS, sES, sSS);
+	fprintf(trace_f, "%s %c %llu cs:ip %04x:%04x", rw_tab[id].name, what, (unsigned long long)n, sCS, cpu.ip);
+	if (!c)
+		fprintf(trace_f, " ax %04x dx %04x", ax, dx);
+	else if (what == 'X')
+		fprintf(trace_f, " ax %04x", rAX);
+	fprintf(trace_f, " si %04x di %04x bp %04x sp %04x ds %04x ss %04x", rSI, rDI, rBP, rSP, sDS, sSS);
 	if (what == 'X')
-		fprintf(trace_f, " flags %03x looks %llu", fl, (unsigned long long)looks);
+		fprintf(trace_f, " looks %llu", (unsigned long long)looks);
 	fprintf(trace_f, " fpu %016llx mem %016llx run %016llx\n", (unsigned long long)f, (unsigned long long)h,
 	        (unsigned long long)trace_run);
 }
@@ -956,6 +1057,31 @@ int rw_run(int id)
 	}
 	if (!rw_ok[id] || rw_inside)
 		return 0;
+	if (rw_hostlib[id]) {
+		int q = trace_quiet, r;
+		trace_quiet = id;
+		rw_calls[id]++;
+		if (!rw_rewrite) {
+			r = run_original(id);
+		} else if (unlikely(check_every) && !rw_in_check) {
+			/* with an interrupt due the original runs, which takes it
+			 * where it would (rw_check runs the original without) */
+			if (lib_due())
+				r = run_original(id);
+			else
+				r = rw_check(id, rw_calls[id] <= 100 || rw_calls[id] % (uint64_t)check_every == 0);
+			if (!r)
+				rw_back[id]++;
+		} else {
+			r = rw_tab[id].fn();
+			if (!r) {
+				rw_back[id]++;
+				r = run_original(id);
+			}
+		}
+		trace_quiet = q;
+		return r;
+	}
 	if (!rw_rewrite && !rw_calls_out[id])
 		return 0; /* --no-rewrite: nothing to trace */
 	if (rw_calls_out[id]) {

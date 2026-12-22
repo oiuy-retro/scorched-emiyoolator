@@ -603,11 +603,11 @@ int rw_tank_death(void)
 	push16(rSI);
 	push16(rDI);
 	STACK_CHECK(5, 0x0016);
-	(void)alu_sub(DGW(DG_CFG_PLAY_MODE), 0x0, 0, 2, 0x8);
+	(void)alu_sub(DGW(DG_CFG_DIE_COMMENTS), 0x0, 0, 2, 0x8);
 	IC(2);
 	if (cond(4))
 		goto L_0024;
-	(void)alu_sub(DGW(DG_CFG_PLAY_MODE), 0x2, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_DIE_COMMENTS), 0x2, 0, 2, 0x3f);
 	IC(2);
 	if (cond(5))
 		goto L_006d;
@@ -955,7 +955,7 @@ L_02a9:;
 L_02b3:;
 	IC(1);
 	CALLF(0x173c, 0x0238, 0x02b8);
-	(void)alu_sub(DGW(DG_CFG_PLAY_MODE), 0x1, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_DIE_COMMENTS), 0x1, 0, 2, 0x3f);
 	IC(2);
 	if (cond(4))
 		goto L_02c2;

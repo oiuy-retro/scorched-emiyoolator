@@ -150,7 +150,9 @@ variables in it that are known (`tools/dg_names.py`: the settings, the item tabl
 game's texts, the tanks' records and more), and the rewrites use those names. The C
 runtime's string and memory routines (strlen, strcpy, strcmp, memcpy, memset and others)
 are done by the host's C library (`src/rw_libc.c`), with the same results the game's own
-copy of the Borland runtime gave.
+copy of the Borland runtime gave, and the rewritten code calls them as C functions. So are
+sprintf and vsprintf with `--host-printf` (off by default: the game reads what its own
+printf leaves on the stack in one place, so a match with the host's can go otherwise).
 
 On GitHub Actions the `replays` job downloads the shareware game from the original port's
 v0.3.4 release (checked against a fixed checksum), recompiles it and runs

@@ -387,6 +387,7 @@ int rw_text_0679(void)
 /* 4699:0684: a text drawing routine (calls crt_577a, crt_5902, 3f70:000d, 3ebb:000b, 0000; calls through a pointer) */
 int rw_text_0684(void)
 {
+	uint16_t a_[5]; /* a C library call's arguments (LIB_CALL) */
 	enter(0x14);
 	push16(rSI);
 	push16(rDI);
@@ -394,19 +395,18 @@ int rw_text_0684(void)
 	SET_BPW(-0x10, sSS);
 	SET_BPW(-0x12, rAX);
 	push16(BPW(-0x10));
-	push16(BPW(-0x12));
-	push16(BPW(0xc));
-	push16(BPW(0xa));
-	push16(sDS);
-	push16(0xf2da);
+	push16(a_[4] = BPW(-0x12));
+	push16(a_[3] = BPW(0xc));
+	push16(a_[2] = BPW(0xa));
+	push16(a_[1] = sDS);
+	push16(a_[0] = 0xf2da);
 	IC(13);
-	CALLF(0x0110, 0x577a, 0x06a8);
+	LIB_CALL_PUSHED(L_SPRINTF, CALLF(0x0110, 0x577a, 0x06a8), 0x06a8, lib_vsprintf(FP(a_[1], a_[0]), FP(a_[3], a_[2]), a_[4]));
 	rSP = (uint16_t)alu_add(rSP, 0xc, 0, 2, 0x3f);
-	push16(sDS);
-	push16(0xf2da);
+	a_[1] = sDS;
+	a_[0] = 0xf2da;
 	IC(4);
-	CALLF(0x0110, 0x5902, 0x06b4);
-	rSP = (uint16_t)alu_add(rSP, 0x4, 0, 2, 0x0);
+	LIB_CALL(2, L_STRLEN, CALLF(0x0110, 0x5902, 0x06b4), 0x06b4, lib_strlen(FP(a_[1], a_[0])));
 	{ (void)alu_sub(rAX, 0x80, 0, 2, 0x3f); }
 	IC(3);
 	if (cond(2))

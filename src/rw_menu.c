@@ -545,7 +545,7 @@ L_0431:;
 	IC(1);
 	goto L_0541;
 L_0434:;
-	(void)alu_sub(DGW(DG_CFG_PLAY_MODE), 0x1, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_DIE_COMMENTS), 0x1, 0, 2, 0x3f);
 	IC(2);
 	if (cond(4))
 		goto L_043e;
@@ -1058,6 +1058,7 @@ L_08f2:;
 /* 2124:08f8: menu routine */
 int rw_menu_08f8(void)
 {
+	uint16_t a_[5]; /* a C library call's arguments (LIB_CALL) */
 	enter(0x2);
 	push16(rSI);
 	push16(rDI);
@@ -1357,16 +1358,15 @@ L_0bb5:;
 	les_bx(0x6);
 	rBX = (uint16_t)alu_add(rBX, rAX, 0, 2, 0x3f);
 	{ uint32_t A = LIN(sES, (uint16_t)(rBX + 0x0020)); uint16_t o_ = rd16(A), s_ = rd16(A + 2); rBX = o_; sES = s_; }
-	push16(ESW(0x18));
-	push16(ESW(0x16));
+	a_[1] = ESW(0x18);
+	a_[0] = ESW(0x16);
 	IC(8);
-	CALLF(0x0110, 0x5902, 0x0bd1);
-	rSP = (uint16_t)alu_add(rSP, 0x4, 0, 2, 0x0);
+	LIB_CALL(2, L_STRLEN, CALLF(0x0110, 0x5902, 0x0bd1), 0x0bd1, lib_strlen(FP(a_[1], a_[0])));
 	rAX = (uint16_t)alu_logic((uint32_t)(rAX) | (uint32_t)(rAX), 2, 0x9);
 	IC(3);
 	if (cond(6))
 		goto L_0bea;
-	(void)alu_sub(DGW(DG_CFG_PLAY_MODE), 0x1, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_DIE_COMMENTS), 0x1, 0, 2, 0x3f);
 	IC(2);
 	if (cond(5))
 		goto L_0be7;
@@ -1578,7 +1578,7 @@ L_0dc4:;
 	IC(12);
 	CALLF(0x4029, 0x4808, 0x0dfd);
 	rSP = (uint16_t)alu_add(rSP, 0xa, 0, 2, 0x0);
-	(void)alu_sub(DGW(DG_CFG_PLAY_MODE), 0x1, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_DIE_COMMENTS), 0x1, 0, 2, 0x3f);
 	IC(3);
 	if (cond(5))
 		goto L_0e1d;
@@ -1742,7 +1742,7 @@ L_0f65:;
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x0);
 	les_bx_ds(DG_CUR_TANK);
 	SET_ESW(0x22, 0x0);
-	(void)alu_sub(DGW(DG_CFG_PLAY_MODE), 0x1, 0, 2, 0x8);
+	(void)alu_sub(DGW(DG_CFG_DIE_COMMENTS), 0x1, 0, 2, 0x8);
 	IC(5);
 	if (cond(5))
 		goto L_0fd8;
@@ -2337,7 +2337,7 @@ L_18cd:;
 	CALLF(0x4029, 0x30be, 0x18e6);
 	rSP = (uint16_t)alu_add(rSP, 0x1a, 0, 2, 0x0);
 	SET_DGW(0xd09e, rAX);
-	(void)alu_sub(DGW(DG_CFG_PLAY_MODE), 0x1, 0, 2, 0x8);
+	(void)alu_sub(DGW(DG_CFG_DIE_COMMENTS), 0x1, 0, 2, 0x8);
 	IC(4);
 	if (cond(5))
 		goto L_1962;
@@ -2666,6 +2666,7 @@ L_1b43:;
 /* 2124:1b47: menu routine */
 int rw_menu_1b47(void)
 {
+	uint16_t a_[5]; /* a C library call's arguments (LIB_CALL) */
 	enter(0x6);
 	STACK_CHECK(3, 0x1b56);
 	SET_BPW(-0x2, 0x0);
@@ -2684,14 +2685,13 @@ L_1b5d:;
 		goto L_1b98;
 L_1b6d:;
 	les_bx(0x6);
-	push16(ESW(0xb8));
-	push16(ESW(0xb6));
+	a_[3] = ESW(0xb8);
+	a_[2] = ESW(0xb6);
 	les_bx(-0x6);
-	push16(ESW(0xb8));
-	push16(ESW(0xb6));
+	a_[1] = ESW(0xb8);
+	a_[0] = ESW(0xb6);
 	IC(7);
-	CALLF(0x0110, 0x58c1, 0x1b8c);
-	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x0);
+	LIB_CALL(4, L_STRICMP, CALLF(0x0110, 0x58c1, 0x1b8c), 0x1b8c, lib_stricmp(FP(a_[1], a_[0]), FP(a_[3], a_[2])));
 	rAX = (uint16_t)alu_logic((uint32_t)(rAX) | (uint32_t)(rAX), 2, 0x3f);
 	IC(3);
 	if (cond(5))

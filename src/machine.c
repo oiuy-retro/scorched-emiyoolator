@@ -534,6 +534,15 @@ static void trace_event(void)
 	uint32_t h = 2166136261u, a;
 	for (a = 0; a < 0x10000; a += 4)
 		h = (h ^ (m[a] | (m[a + 1] << 8) | (m[a + 2] << 16) | ((uint32_t)m[a + 3] << 24))) * 16777619u;
+	if (poll_on) {
+		/* on the poll clock the runs with the rewrites are compared too, and
+		 * those don't run the same instructions: the look at the time it came
+		 * at, and what the code there keeps (the scratch registers can hold
+		 * what a routine of the host's C library left, src/rw_libc.c) */
+		fprintf(event_trace, "look %llu %04x:%04x si=%04x di=%04x bp=%04x sp=%04x ds=%04x ss=%04x dgroup=%08x\n",
+		        (unsigned long long)poll_looks, sCS, cpu.ip, rSI, rDI, rBP, rSP, sDS, sSS, h);
+		return;
+	}
 	fprintf(event_trace, "%llu %04x:%04x ax=%04x bx=%04x cx=%04x dx=%04x si=%04x di=%04x bp=%04x sp=%04x "
 	        "ds=%04x es=%04x ss=%04x f=%03x dgroup=%08x\n",
 	        (unsigned long long)cpu.icount, sCS, cpu.ip, rAX, rBX, rCX, rDX, rSI, rDI, rBP, rSP, sDS, sES, sSS,

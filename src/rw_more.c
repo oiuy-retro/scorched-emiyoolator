@@ -215,16 +215,17 @@ int rw_round_06fc(void)
 /* 22f6:0498: a keyboard routine (calls crt_4d51) */
 int rw_kbd_0498(void)
 {
+	uint16_t a_[5]; /* a C library call's arguments (LIB_CALL) */
 	push16(rBP);
 	rBP = rSP;
 	STACK_CHECK(4, 0x04a6);
-	push16(0x100);
-	push16(0);
-	push16(sDS);
-	push16(0xd0ba);
+	a_[3] = 0x100;
+	a_[2] = 0;
+	a_[1] = sDS;
+	a_[0] = 0xd0ba;
 	IC(5);
-	CALLF(0x0110, 0x4d51, 0x04b4);
-	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x3f);
+	LIB_CALL(4, L_MEMSET, CALLF(0x0110, 0x4d51, 0x04b4), 0x04b4, lib_memset(FP(a_[1], a_[0]), a_[2], a_[3]));
+	(void)alu_add((uint16_t)(rSP - 0x8), 0x8, 0, 2, 0x3f);
 	rBP = pop16();
 	IC(3);
 	return retf();
@@ -1209,6 +1210,7 @@ int rw_score_052d(void)
 /* 3359:000f: a turn routine (calls 22f6:0498, 22f6:04bb, 22f6:04e8, kbd_0039, crt_4d51, 22f6:0525 and more) */
 int rw_turn_000f(void)
 {
+	uint16_t a_[5]; /* a C library call's arguments (LIB_CALL) */
 	enter(0x6);
 	push16(rSI);
 	push16(rDI);
@@ -1274,13 +1276,13 @@ L_0068:;
 	CALLF(0x22f6, 0x0039, 0x007d);
 	rCX = pop16();
 	SET_BPW(-0x2, rAX);
-	push16(0x16);
-	push16(0);
-	push16(sDS);
-	push16(0xeca2);
+	a_[3] = 0x16;
+	a_[2] = 0;
+	a_[1] = sDS;
+	a_[0] = 0xeca2;
 	IC(7);
-	CALLF(0x0110, 0x4d51, 0x008e);
-	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x3f);
+	LIB_CALL(4, L_MEMSET, CALLF(0x0110, 0x4d51, 0x008e), 0x008e, lib_memset(FP(a_[1], a_[0]), a_[2], a_[3]));
+	(void)alu_add((uint16_t)(rSP - 0x8), 0x8, 0, 2, 0x3f);
 	push16(sDS);
 	push16(0xeca2);
 	IC(4);
@@ -1360,13 +1362,13 @@ L_012a:;
 		goto L_0148;
 	IC(1);
 	CALLF(0x39a1, 0x01e8, 0x0136);
-	push16(0x16);
-	push16(0);
-	push16(sDS);
-	push16(0xeca2);
+	a_[3] = 0x16;
+	a_[2] = 0;
+	a_[1] = sDS;
+	a_[0] = 0xeca2;
 	IC(5);
-	CALLF(0x0110, 0x4d51, 0x0143);
-	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x3f);
+	LIB_CALL(4, L_MEMSET, CALLF(0x0110, 0x4d51, 0x0143), 0x0143, lib_memset(FP(a_[1], a_[0]), a_[2], a_[3]));
+	(void)alu_add((uint16_t)(rSP - 0x8), 0x8, 0, 2, 0x3f);
 	IC(2);
 	goto L_01b9;
 L_0148:;
@@ -4497,6 +4499,7 @@ L_095d:;
 /* 3b5c:0cbc: a team routine (calls crt_581d, crt_164f, gfx_4025_000e, crt_5902) */
 int rw_team_0cbc(void)
 {
+	uint16_t a_[5]; /* a C library call's arguments (LIB_CALL) */
 	enter(0x4);
 	STACK_CHECK(3, 0x0ccb);
 	IC(1);
@@ -4524,13 +4527,12 @@ L_0cd0:;
 	if (cond(4))
 		goto L_0d0f;
 	les_bx(0x6);
-	push16(ESW(0x8));
-	push16(ESW(0x6));
-	push16(BPW(0xc));
-	push16(BPW(0xa));
+	a_[3] = ESW(0x8);
+	a_[2] = ESW(0x6);
+	a_[1] = BPW(0xc);
+	a_[0] = BPW(0xa);
 	IC(6);
-	CALLF(0x0110, 0x581d, 0x0d06);
-	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x0);
+	LIB_CALL(4, L_STRCMP, CALLF(0x0110, 0x581d, 0x0d06), 0x0d06, lib_strcmp(FP(a_[1], a_[0]), FP(a_[3], a_[2])));
 	rAX = (uint16_t)alu_logic((uint32_t)(rAX) | (uint32_t)(rAX), 2, 0x3f);
 	IC(3);
 	if (cond(5))
@@ -4570,11 +4572,10 @@ L_0d44:;
 	SET_ESW(0x8, rDX);
 	SET_ESW(0x6, rAX);
 	les_bx(0x6);
-	push16(ESW(0x8));
-	push16(ESW(0x6));
+	a_[1] = ESW(0x8);
+	a_[0] = ESW(0x6);
 	IC(8);
-	CALLF(0x0110, 0x5902, 0x0d6d);
-	rSP = (uint16_t)alu_add(rSP, 0x4, 0, 2, 0x0);
+	LIB_CALL(2, L_STRLEN, CALLF(0x0110, 0x5902, 0x0d6d), 0x0d6d, lib_strlen(FP(a_[1], a_[0])));
 	les_bx(0x6);
 	rDX = ESW(0x8);
 	rAX = (uint16_t)alu_add(rAX, ESW(0x6), 0, 2, 0x0);

@@ -2355,6 +2355,7 @@ int rw_crt_50b2(void)
 /* 0110:5294: a runtime routine (calls 50f1, crt_4190, crt_1abc, crt_5f94, crt_4d07, 50d1 and more) */
 int rw_crt_5294(void)
 {
+	uint16_t a_[5]; /* a C library call's arguments (LIB_CALL) */
 	push16(rBP);
 	rBP = rSP;
 	rSP = (uint16_t)alu_sub(rSP, 0x2, 0, 2, 0x0);
@@ -2507,15 +2508,14 @@ L_5381:;
 	IC(1);
 	goto L_5490;
 L_5395:;
-	push16(BPW(0x8));
-	push16(BPW(0xc));
-	push16(BPW(0xa));
+	a_[4] = BPW(0x8);
+	a_[3] = BPW(0xc);
+	a_[2] = BPW(0xa);
 	les_bx(0x4);
-	push16(ESW(0xe));
-	push16(ESW(0xc));
+	a_[1] = ESW(0xe);
+	a_[0] = ESW(0xc);
 	IC(9);
-	CALL_OWN(0x4d07, 0x53ae);
-	rSP = (uint16_t)alu_add(rSP, 0xa, 0, 2, 0x0);
+	LIB_CALL(5, L_MEMCPY, CALL_OWN(0x4d07, 0x53ae), 0x53ae, lib_memcpy(FP(a_[1], a_[0]), FP(a_[3], a_[2]), a_[4]));
 	les_bx(0x4);
 	rAX = (uint16_t)(rd16(LIN(sES, rBX)));
 	rAX = (uint16_t)alu_add(rAX, BPW(0x8), 0, 2, 0x0);
@@ -2653,6 +2653,7 @@ L_5497:;
 /* 0110:5876: a runtime routine (calls crt_5902, crt_3340, crt_4d07) */
 int rw_crt_5876(void)
 {
+	uint16_t a_[5]; /* a C library call's arguments (LIB_CALL) */
 	push16(rBP);
 	rBP = rSP;
 	rSP = (uint16_t)alu_sub(rSP, 0x6, 0, 2, 0x3f);
@@ -2676,14 +2677,14 @@ int rw_crt_5876(void)
 	IC(5);
 	if (cond(4))
 		goto L_58b5;
-	push16(BPW(-0x6));
-	push16(BPW(0x8));
-	push16(BPW(0x6));
-	push16(rDX);
-	push16(BPW(-0x4));
+	a_[4] = BPW(-0x6);
+	a_[3] = BPW(0x8);
+	a_[2] = BPW(0x6);
+	a_[1] = rDX;
+	a_[0] = BPW(-0x4);
 	IC(8);
-	CALL_OWN(0x4d07, 0x58b2);
-	rSP = (uint16_t)alu_add(rSP, 0xa, 0, 2, 0x3f);
+	LIB_CALL(5, L_MEMCPY, CALL_OWN(0x4d07, 0x58b2), 0x58b2, lib_memcpy(FP(a_[1], a_[0]), FP(a_[3], a_[2]), a_[4]));
+	(void)alu_add((uint16_t)(rSP - 0xa), 0xa, 0, 2, 0x3f);
 	IC(1);
 L_58b5:;
 	rDX = BPW(-0x2);
