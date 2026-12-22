@@ -33,6 +33,10 @@
  *     --rewrite-trace FILE  test runs: the machine's state as each rewritten function
  *                      that calls others starts and returns; with --no-rewrite the
  *                      same for the originals, and the two files must be the same
+ *     --host-printf    sprintf and vsprintf by the host's C library (src/rw_libc.c)
+ *                      in play too, not only where --rewrite-check compares them
+ *                      with the game's own: the game reads what its printf leaves
+ *                      on the stack in one place, so a match can go otherwise
  *     --poll-clock     test runs: time moves only when the game looks at it, so
  *                      runs do not depend on how many instructions code takes
  *     --trace          log every interpreted instruction
@@ -62,6 +66,7 @@
 #include "embedded.h"
 #include "nheap.h"
 #include "rewrite.h"
+#include "libc_game.h"
 #include "mv.h"
 
 #include <signal.h>
@@ -570,6 +575,8 @@ int main(int argc, char **argv)
 			rewrite_trace = argv[++i];
 		} else if (!strcmp(a, "--rewrite-check") && i + 1 < argc) {
 			rewrite_check = atoi(argv[++i]);
+		} else if (!strcmp(a, "--host-printf")) {
+			lib_host_printf = 1;
 		} else if (!strcmp(a, "--poll-clock")) {
 			poll_clock = 1;
 		} else if (!strcmp(a, "--mips") && v) {

@@ -644,7 +644,7 @@ L_0565:;
 	IC(1);
 	goto L_06e1;
 L_056f:;
-	(void)alu_sub(DGW(DG_CFG_PLAY_MODE), 0x0, 0, 2, 0x8);
+	(void)alu_sub(DGW(DG_CFG_DIE_COMMENTS), 0x0, 0, 2, 0x8);
 	IC(2);
 	if (cond(5))
 		goto L_058c;
@@ -775,7 +775,7 @@ L_062d:;
 	IC(4);
 	if (cond(12))
 		goto L_06d5;
-	(void)alu_sub(DGW(DG_CFG_PLAY_MODE), 0x0, 0, 2, 0x8);
+	(void)alu_sub(DGW(DG_CFG_DIE_COMMENTS), 0x0, 0, 2, 0x8);
 	IC(2);
 	if (cond(5))
 		goto L_06d5;
@@ -798,7 +798,7 @@ L_06d8:;
 	LOOP(0x059a);
 	goto L_059a;
 L_06e1:;
-	(void)alu_sub(DGW(DG_CFG_PLAY_MODE), 0x0, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_DIE_COMMENTS), 0x0, 0, 2, 0x3f);
 	IC(2);
 	if (cond(5))
 		goto L_06f6;
@@ -1899,7 +1899,7 @@ L_22c3:;
 	rCX = pop16();
 	IC(1);
 L_22cb:;
-	(void)alu_sub(DGW(DG_CFG_PLAY_MODE), 0x1, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_DIE_COMMENTS), 0x1, 0, 2, 0x3f);
 	IC(2);
 	if (cond(5))
 		goto L_2331;
@@ -1988,7 +1988,7 @@ L_2382:;
 	IC(3);
 	CALL_OWN(0x23f8, 0x238e);
 L_238e:;
-	(void)alu_sub(DGW(DG_CFG_PLAY_MODE), 0x1, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_DIE_COMMENTS), 0x1, 0, 2, 0x3f);
 	IC(2);
 	if (cond(5))
 		goto L_23f4;
@@ -2140,7 +2140,7 @@ int rw_round_2827(void)
 	SET_DGW(0xe1e6, 0x0);
 	SET_DGW(0xe1e4, 0x0);
 	SET_DGW(0xe1e8, 0x0);
-	(void)alu_sub(DGW(DG_CFG_PLAY_MODE), 0x1, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_DIE_COMMENTS), 0x1, 0, 2, 0x3f);
 	IC(5);
 	if (cond(5))
 		goto L_28af;
@@ -2453,6 +2453,7 @@ int rw_kbd_0006(void)
 /* 22f6:0039: the key buffer set up (with the runtime's 0110:4d51) */
 int rw_kbd_0039(void)
 {
+	uint16_t a_[5]; /* a C library call's arguments (LIB_CALL) */
 	enter(0x2);
 	push16(rSI);
 	rSI = BPW(0x6);
@@ -2489,13 +2490,13 @@ L_0079:;
 	IC(1);
 	goto L_008e;
 L_007b:;
-	push16(0x100);
-	push16(0);
-	push16(sDS);
-	push16(0xd1be);
+	a_[3] = 0x100;
+	a_[2] = 0;
+	a_[1] = sDS;
+	a_[0] = 0xd1be;
 	IC(5);
-	CALLF(0x0110, 0x4d51, 0x0089);
-	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x3f);
+	LIB_CALL(4, L_MEMSET, CALLF(0x0110, 0x4d51, 0x0089), 0x0089, lib_memset(FP(a_[1], a_[0]), a_[2], a_[3]));
+	(void)alu_add((uint16_t)(rSP - 0x8), 0x8, 0, 2, 0x3f);
 	IC(2);
 	goto L_008e;
 L_008e:;

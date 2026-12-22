@@ -832,7 +832,7 @@ L_056d:;
 	IC(3);
 	CALLF(0x3a22, 0x015d, 0x057d);
 	rSP = (uint16_t)alu_add(rSP, 0x4, 0, 2, 0x0);
-	(void)alu_sub(DGW(DG_CFG_PLAY_MODE), 0x1, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_DIE_COMMENTS), 0x1, 0, 2, 0x3f);
 	IC(3);
 	if (cond(4))
 		goto L_058a;

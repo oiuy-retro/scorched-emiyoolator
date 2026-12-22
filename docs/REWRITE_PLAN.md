@@ -546,6 +546,48 @@ compared, and its frames, sounds and states are compared with the interpreter's,
 translated code's and the checksums as for every other.
 Checks: as before, with the new session.
 
+*Stage 25: checks without instruction counts, printf on the host, direct calls, names.*
+The checks no longer count instructions. A function that starts as Borland's C functions
+do (a BP frame) is compared on what its caller can see: AX (and DX where it returns a long),
+SI, DI, BP, SP, the segments, the memory and the FPU's registers in use; BX, CX, ES, the
+flags, the stack below the stack pointer and the number of instructions it ran are its
+own. The runtime's helpers that pass values in other registers keep every register but
+BX, CX, ES and the flags. The trace compares on a start only the stack bytes a function
+reads (`src/rw_args.h`, from `tools/rw_args.py`: its [bp + n] reads, for a helper its
+reads through SP), not the caller's dead stack past them, and a helper's AX or DX only
+where its code reads them before it sets them (`src/rw_notin.h`). The sessions on the
+instruction-counted clock (cover ... weapons, big, pieces, shop_big) run the translated
+code alone; the rewrites are checked on the poll clock, where time moves only at looks.
+
+With that, sprintf and vsprintf are done by the host's C library too (`lib_vsprintf`):
+Borland's format parsed and each conversion handed to the host's `snprintf`, with %e,
+%g, %p, %n and long doubles left to the game's own. Every checked call (--rewrite-check)
+runs it and the game's own from the same state and finds the same text. In play it is
+off unless `--host-printf` is given: the game reads what Borland's printf leaves on the
+stack below it in one place, the weights of a computer player's choice in the shop
+(2d09:0165, whose array of 30 its caller in 273c fills only in part), and with the
+host's printf, which leaves nothing there, the items session's computer player buys
+something else. A fix of that read would change the recordings, so it waits for a
+stage that may change them.
+
+The rewrites call the routines the host does as C functions with C arguments
+(`src/libc_game.h`, `LIB_CALL`): `tools/lib_calls.py` turned 164 of the 182 call sites
+into a direct call, the pushes into the arguments' values; the other 18 have a label or a
+read of the flags in the way. Where the caller takes the words off with another call's,
+they are still pushed (`LIB_CALL_PUSHED`, 6). For the same uninitialised read the words
+and the return address are still written below the stack pointer, where the original
+call left them. The library's test for an interrupt due inside its loops (`lib_due`)
+missed one already overdue, and now sees it.
+
+New names (`tools/dg_names.py`): `TANK_ITEMS` (+0xB2, a far pointer to a word per item in
+`DG_ITEMS` order: the routine that sets a tank up for a game, 2b26:0320, sets each to 0,
+99 for the Baby Missile, and the score routine 2b26:0819 counts the items' worth from
+them) and `TANK_CASH` (+0xBE, a big number that the same set-up routine sets to
+INITIAL_CASH). The score itself is worked out from several of the record's big numbers
+and is not named yet.
+Checks: as before; every poll clock session's trace, frames, sounds and states are
+identical to the translated code's and to the checksums recorded before.
+
 ### 11. No simulated processor left
 
 When the coverage report shows no translated function runs in any recording, the

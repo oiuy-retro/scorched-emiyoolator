@@ -36,6 +36,7 @@ int fpu_exec(const Insn *in);
 void fpu_shortcut(int code);
 /* for rewrite.c */
 void *fpu_state(size_t *n);
+uint64_t fpu_live_hash(int sw);
 uint16_t fpu_cw(void);
 uint16_t fpu_status(void);
 void fpu_load_f64(uint32_t a);

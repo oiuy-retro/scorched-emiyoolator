@@ -1261,6 +1261,7 @@ int rw_vga_0506(void)
 /* 2691:000f: an effect drawing routine with sound (calls random, crt_4d51, fxs_00d4; calls through a pointer) */
 int rw_fxs_000f(void)
 {
+	uint16_t a_[5]; /* a C library call's arguments (LIB_CALL) */
 	enter(0x8);
 	push16(rSI);
 	push16(rDI);
@@ -1316,13 +1317,13 @@ int rw_fxs_000f(void)
 	IC(4);
 	CALLF_PTR(0xeefc, 0x00a1);
 	rSP = (uint16_t)alu_add(rSP, 0x4, 0, 2, 0x3f);
-	push16(0x3c);
-	push16(0);
-	push16(sDS);
-	push16(0xe522);
+	a_[3] = 0x3c;
+	a_[2] = 0;
+	a_[1] = sDS;
+	a_[0] = 0xe522;
 	IC(6);
-	CALLF(0x0110, 0x4d51, 0x00b1);
-	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x3f);
+	LIB_CALL(4, L_MEMSET, CALLF(0x0110, 0x4d51, 0x00b1), 0x00b1, lib_memset(FP(a_[1], a_[0]), a_[2], a_[3]));
+	(void)alu_add((uint16_t)(rSP - 0x8), 0x8, 0, 2, 0x3f);
 	SET_DGW(0xe55e, 0x0);
 	push16(rSI);
 	push16(BPW(-0x8));

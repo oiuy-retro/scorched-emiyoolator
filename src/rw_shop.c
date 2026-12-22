@@ -934,6 +934,7 @@ L_0500:;
 /* 2dd4:0523: a shop or players screen routine (calls crt_2d25, 4699:0b87, 3ebb:0180, 3b5c:0de6, crt_5754, 4699:0684 and more; calls through a pointer) */
 int rw_shop_0523(void)
 {
+	uint16_t a_[5]; /* a C library call's arguments (LIB_CALL) */
 	enter(0x70);
 	push16(rSI);
 	push16(rDI);
@@ -1322,14 +1323,14 @@ L_0819:;
 	IC(4);
 	CALLF(0x0bb8, 0x003b, 0x08ba);
 	rSP = (uint16_t)alu_add(rSP, 0x4, 0, 2, 0x3f);
-	push16(rDX);
-	push16(rAX);
-	push16(sSS);
+	a_[3] = rDX;
+	a_[2] = rAX;
+	a_[1] = sSS;
 	rAX = (uint16_t)((uint16_t)(rBP + 0xff90));
-	push16(rAX);
+	a_[0] = rAX;
 	IC(7);
-	CALLF(0x0110, 0x584d, 0x08c9);
-	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x3f);
+	LIB_CALL(4, L_STRCPY, CALLF(0x0110, 0x584d, 0x08c9), 0x08c9, lib_strcpy(FP(a_[1], a_[0]), FP(a_[3], a_[2])));
+	(void)alu_add((uint16_t)(rSP - 0x8), 0x8, 0, 2, 0x3f);
 	push16(0x2);
 	push16(sSS);
 	rAX = (uint16_t)((uint16_t)(rBP + 0xfffc));
@@ -1386,6 +1387,7 @@ L_0923:;
 /* 2dd4:0983: a shop or players screen routine (calls crt_2d25, sky_palette_show, 3fb1:028f, 4699:0684, menu_1a52, 4029:00e2 and more; calls through a pointer) */
 int rw_shop_0983(void)
 {
+	uint16_t a_[5]; /* a C library call's arguments (LIB_CALL) */
 	enter(0x9a);
 	push16(rSI);
 	push16(rDI);
@@ -1399,7 +1401,7 @@ int rw_shop_0983(void)
 	IC(3);
 	CALLF(0x33d2, 0x0a79, 0x09ab);
 	rCX = pop16();
-	(void)alu_sub(DGW(DG_CFG_PLAY_MODE), 0x1, 0, 2, 0x8);
+	(void)alu_sub(DGW(DG_CFG_DIE_COMMENTS), 0x1, 0, 2, 0x8);
 	IC(3);
 	if (cond(5))
 		goto L_09b6;
@@ -1874,14 +1876,14 @@ L_0d0d:;
 	IC(4);
 	CALLF(0x0bb8, 0x003b, 0x0d82);
 	rSP = (uint16_t)alu_add(rSP, 0x4, 0, 2, 0x3f);
-	push16(rDX);
-	push16(rAX);
-	push16(sSS);
+	a_[3] = rDX;
+	a_[2] = rAX;
+	a_[1] = sSS;
 	rAX = (uint16_t)((uint16_t)(rBP + 0xff66));
-	push16(rAX);
+	a_[0] = rAX;
 	IC(7);
-	CALLF(0x0110, 0x584d, 0x0d92);
-	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x3f);
+	LIB_CALL(4, L_STRCPY, CALLF(0x0110, 0x584d, 0x0d92), 0x0d92, lib_strcpy(FP(a_[1], a_[0]), FP(a_[3], a_[2])));
+	(void)alu_add((uint16_t)(rSP - 0x8), 0x8, 0, 2, 0x3f);
 	push16(0x2);
 	push16(sSS);
 	rAX = (uint16_t)((uint16_t)(rBP + 0xfffc));
@@ -1953,13 +1955,13 @@ L_0e20:;
 	IC(4);
 	if (cond(5))
 		goto L_0e42;
-	push16(DGW(0x226a));
-	push16(DGW(0x2268));
-	push16(sDS);
-	push16(0xe05e);
+	a_[3] = DGW(0x226a);
+	a_[2] = DGW(0x2268);
+	a_[1] = sDS;
+	a_[0] = 0xe05e;
 	IC(5);
-	CALLF(0x0110, 0x584d, 0x0e3d);
-	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x3f);
+	LIB_CALL(4, L_STRCPY, CALLF(0x0110, 0x584d, 0x0e3d), 0x0e3d, lib_strcpy(FP(a_[1], a_[0]), FP(a_[3], a_[2])));
+	(void)alu_add((uint16_t)(rSP - 0x8), 0x8, 0, 2, 0x3f);
 	IC(2);
 	goto L_0e6a;
 L_0e42:;
@@ -1982,13 +1984,12 @@ L_0e42:;
 	rSP = (uint16_t)alu_add(rSP, 0xc, 0, 2, 0x3f);
 	IC(1);
 L_0e6a:;
-	push16(sDS);
-	push16(0x6059);
-	push16(sDS);
-	push16(0xe05e);
+	a_[3] = sDS;
+	a_[2] = 0x6059;
+	a_[1] = sDS;
+	a_[0] = 0xe05e;
 	IC(5);
-	CALLF(0x0110, 0x579f, 0x0e77);
-	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x0);
+	LIB_CALL(4, L_STRCAT, CALLF(0x0110, 0x579f, 0x0e77), 0x0e77, lib_strcat(FP(a_[1], a_[0]), FP(a_[3], a_[2])));
 	push16(0x4029);
 	push16(0x17d0);
 	push16(sDS);

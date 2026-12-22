@@ -819,6 +819,7 @@ int rw_save_dlg_008b(void)
 /* 311b:00b6: a save_dlg routine (calls crt_5902, dlg_37bc) */
 int rw_save_dlg_00b6(void)
 {
+	uint16_t a_[5]; /* a C library call's arguments (LIB_CALL) */
 	enter(0x2);
 	STACK_CHECK(3, 0x00c5);
 	rAX = DGW(0xec58);
@@ -828,11 +829,10 @@ int rw_save_dlg_00b6(void)
 	les_bx(0x6);
 	rBX = (uint16_t)alu_add(rBX, rAX, 0, 2, 0x3f);
 	{ uint32_t A = LIN(sES, (uint16_t)(rBX + 0x0020)); uint16_t o_ = rd16(A), s_ = rd16(A + 2); rBX = o_; sES = s_; }
-	push16(ESW(0x18));
-	push16(ESW(0x16));
+	a_[1] = ESW(0x18);
+	a_[0] = ESW(0x16);
 	IC(10);
-	CALLF(0x0110, 0x5902, 0x00e7);
-	rSP = (uint16_t)alu_add(rSP, 0x4, 0, 2, 0x0);
+	LIB_CALL(2, L_STRLEN, CALLF(0x0110, 0x5902, 0x00e7), 0x00e7, lib_strlen(FP(a_[1], a_[0])));
 	rAX = (uint16_t)alu_logic((uint32_t)(rAX) | (uint32_t)(rAX), 2, 0x9);
 	IC(3);
 	if (cond(6))
@@ -877,6 +877,7 @@ int rw_save_dlg_0119(void)
 /* 311b:012e: a save_dlg routine (calls dlg_00e2, dlg_2577, dlg_30be, dlg_2a9b, dlg_2862, dlg_36db and more) */
 int rw_save_dlg_012e(void)
 {
+	uint16_t a_[5]; /* a C library call's arguments (LIB_CALL) */
 	enter(0x14);
 	STACK_CHECK(3, 0x013d);
 	SET_DGW(0xec54, 0x0);
@@ -1037,13 +1038,13 @@ int rw_save_dlg_012e(void)
 	les_bx(-0x4);
 	rBX = (uint16_t)alu_add(rBX, rAX, 0, 2, 0x3f);
 	{ uint32_t A = LIN(sES, (uint16_t)(rBX + 0x0020)); uint16_t o_ = rd16(A), s_ = rd16(A + 2); rBX = o_; sES = s_; }
-	push16(ESW(0x18));
-	push16(ESW(0x16));
-	push16(sDS);
-	push16(0xec5a);
+	a_[3] = ESW(0x18);
+	a_[2] = ESW(0x16);
+	a_[1] = sDS;
+	a_[0] = 0xec5a;
 	IC(11);
-	CALLF(0x0110, 0x584d, 0x0313);
-	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x3f);
+	LIB_CALL(4, L_STRCPY, CALLF(0x0110, 0x584d, 0x0313), 0x0313, lib_strcpy(FP(a_[1], a_[0]), FP(a_[3], a_[2])));
+	(void)alu_add((uint16_t)(rSP - 0x8), 0x8, 0, 2, 0x3f);
 	push16(BPW(-0x2));
 	push16(BPW(-0x4));
 	IC(4);
@@ -1070,19 +1071,20 @@ L_0336:;
 /* 311b:033a: a save_dlg routine (calls crt_577a, dlg_00e2, dlg_2577, dlg_2a9b, dlg_2862, dlg_36db and more) */
 int rw_save_dlg_033a(void)
 {
+	uint16_t a_[5]; /* a C library call's arguments (LIB_CALL) */
 	enter(0x12);
 	STACK_CHECK(3, 0x0349);
 	rAX = (uint16_t)((uint16_t)(rBP + 0x000a));
 	SET_BPW(-0x6, sSS);
 	SET_BPW(-0x8, rAX);
 	push16(BPW(-0x6));
-	push16(BPW(-0x8));
-	push16(BPW(0x8));
-	push16(BPW(0x6));
-	push16(sDS);
-	push16(0xe05e);
+	push16(a_[4] = BPW(-0x8));
+	push16(a_[3] = BPW(0x8));
+	push16(a_[2] = BPW(0x6));
+	push16(a_[1] = sDS);
+	push16(a_[0] = 0xe05e);
 	IC(10);
-	CALLF(0x0110, 0x577a, 0x0367);
+	LIB_CALL_PUSHED(L_SPRINTF, CALLF(0x0110, 0x577a, 0x0367), 0x0367, lib_vsprintf(FP(a_[1], a_[0]), FP(a_[3], a_[2]), a_[4]));
 	rSP = (uint16_t)alu_add(rSP, 0xc, 0, 2, 0x3f);
 	push16(0);
 	push16(0);

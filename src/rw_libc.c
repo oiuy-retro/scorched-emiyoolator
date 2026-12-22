@@ -1,32 +1,35 @@
 /*
- * The game's string and memory routines on the host's C library (stage 24).
+ * The game's C runtime routines on the host's C library (stages 24 and 25).
  *
  * The game carries its own copy of the Borland C runtime (0110). Its string
- * and memory routines were rewritten in stages 14 to 18 as the same
- * instructions in C (src/rw_crt*.c, now named rwo_crt_*). Here they are done
- * by the host's library instead: strlen, memcpy, memset, strcmp and strchr do
- * the work on the game's memory where it lives (the 1 MB area, the native
- * heap, the moved data segment), and Borland's loops are gone.
+ * and memory routines and its sprintf were rewritten in stages 14 to 18 as
+ * the same instructions in C (src/rw_crt*.c, now named rwo_crt_*). Here they
+ * are real C functions (src/libc_game.h): far pointers in, the result out,
+ * and the work done by the host's library (strlen, memcpy, memset, memcmp,
+ * memchr, toupper, snprintf) on the game's memory where it lives (the 1 MB
+ * area, the native heap, the moved data segment). The rewrites call them
+ * directly (LIB_CALL); the translated code reaches them through the adapters
+ * at the end of this file, which read the arguments the caller pushed.
  *
- * What stays from the original is what its callers can see: the result, and
- * the registers, flags and stack bytes it leaves, and the count of
- * instructions it would have run (the test clock of the recordings is counted
- * in instructions, so the same game needs the same count). --rewrite-check
- * runs each of these and the original from the same state and compares all
- * of that, on every call for the first hundred and then every Nth.
+ * What a C caller can see stays what Borland's routines gave: the result in
+ * AX (and DX), and SI, DI, BP, DS and the memory as they were. The checks
+ * compare that much (src/rewrite.c); BX, CX, ES, the flags and the dead
+ * stack below the stack pointer are the routines' own, and no check counts
+ * instructions any more.
  *
- * A call whose strings or buffers aren't plain memory in one piece (across
- * the end of a segment or of the moved data segment, in the VGA window, over
- * a byte whose reading counts as a look at the test clock) goes to the
- * rewritten original, which does it byte by byte through the machine's
- * accessors. So do the two routines with loops (strchr, stricmp) when an
- * interrupt could fall due inside the loop: the original takes it at its
- * backward jump, so it runs then.
+ * Strings and buffers in one piece of plain memory go to the host's library;
+ * one across the end of a segment or of the moved data segment, or in the VGA
+ * window, is done byte by byte through the machine's accessors. On the poll
+ * clock (the test runs) a call goes to the original while an interrupt is
+ * due (lib_due): the original takes it at its loop's backward jump, and the
+ * runs must take it in the same place.
  */
 #include <string.h>
 #include <ctype.h>
+#include <stdio.h>
 #include "rewrite_impl.h"
 #include "nheap.h"
+#include "libc_game.h"
 
 int rwo_crt_5902(void);
 int rwo_crt_584d(void);
@@ -36,17 +39,17 @@ int rwo_crt_58c1(void);
 int rwo_crt_57de(void);
 int rwo_crt_4d07(void);
 int rwo_crt_4d2b(void);
+int rwo_crt_4d51(void);
 int rwo_crt_21b2(void);
 int rwo_crt_21e2(void);
+int rwo_crt_5754(void);
+int rwo_crt_577a(void);
 
 /* how many calls each did on the host and how many went to the original
  * (logged at the end of a run with the rewrites' counts) */
-enum { L_STRLEN, L_STRCPY, L_STRCAT, L_STRCMP, L_STRCHR, L_STRICMP, L_MEMCPY, L_SETMEM, L_TOLOWER, L_TOUPPER, L_N };
-static const char *const lib_name[L_N] = { "strlen", "strcpy", "strcat", "strcmp", "strchr",
-	                                    "stricmp", "memcpy", "setmem", "tolower", "toupper" };
+static const char *const lib_name[L_N] = { "strlen", "strcpy", "strcat", "strcmp", "strchr", "stricmp",
+	                                    "memcpy", "setmem", "memset", "tolower", "toupper", "sprintf" };
 static uint64_t lib_host[L_N], lib_orig[L_N];
-#define BACK(i, f) return (lib_orig[i]++, f())
-#define HOST(i) (lib_host[i]++)
 
 void rw_libc_stats(void)
 {
@@ -57,30 +60,62 @@ void rw_libc_stats(void)
 			    (unsigned long long)lib_host[i], (unsigned long long)lib_orig[i]);
 }
 
-/* Host bytes for seg:off, and in *avail how many follow it in one piece:
- * not past the end of the segment, the ends of the moved data segment
- * (mv.h), the VGA window or the memory there is. NULL where seg:off itself
- * isn't plain memory. */
-static uint8_t *lib_at(uint16_t seg, uint16_t off, uint32_t *avail)
+int lib_due(void)
 {
-	uint32_t a = LIN(seg, off), end, n;
-	uint8_t *p;
+	return poll_on && cpu.deadline < cpu.icount + (1u << 20); /* due, or past due */
+}
+
+/* only the originals with a loop of their own take an interrupt inside:
+ * strchr, stricmp and the printf engine; the others' copies, scans and
+ * compares are single string instructions */
+int lib_host_printf;
+int rw_checking(void);
+#define DUE(i) ((i) == L_STRCHR || (i) == L_STRICMP || (i) == L_SPRINTF ? lib_due() || ((i) == L_SPRINTF && !lib_host_printf && !rw_checking()) : 0)
+
+int lib_go(int i)
+{
+	if (!DUE(i))
+		return 1;
+	lib_orig[i]++;
+	return 0;
+}
+
+int64_t lib_done(int i, int64_t r)
+{
+	if (r < 0)
+		lib_orig[i]++;
+	else
+		lib_host[i]++;
+	return r;
+}
+
+/* ---- the game's memory from C ------------------------------------------------------------ */
+
+/* Host bytes for the far pointer p, and in *avail how many follow it in one
+ * piece: not past the end of the segment, the ends of the moved data segment
+ * (mv.h), the VGA window or the memory there is. NULL where p itself isn't
+ * plain memory. */
+static uint8_t *lib_at(farptr p, uint32_t *avail)
+{
+	uint16_t off = FP_OFF(p);
+	uint32_t a = LIN(FP_SEG(p), off), end, n;
+	uint8_t *h;
 
 #ifdef NATIVE_HEAP
 	if (a - MV_DGLIN < mv_lim) {
-		p = mv_mem + (a - MV_DGLIN);
+		h = mv_mem + (a - MV_DGLIN);
 		end = MV_DGLIN + mv_lim;
 	} else
 #endif
 	if (a < 0xA0000u) {
-		p = mem + a;
+		h = mem + a;
 		end = 0xA0000u;
 #ifdef NATIVE_HEAP
 		if (a < MV_DGLIN && mv_lim)
 			end = MV_DGLIN;
 #endif
 	} else if (a >= 0xC0000u && a < nheap_top()) {
-		p = mem + a;
+		h = mem + a;
 		end = (uint32_t)nheap_top();
 	} else {
 		return NULL;
@@ -89,386 +124,470 @@ static uint8_t *lib_at(uint16_t seg, uint16_t off, uint32_t *avail)
 	if (n > 0x10000u - off)
 		n = 0x10000u - off;
 	*avail = n;
-	return p;
+	return h;
 }
 
-/* whether reading n bytes from linear a would count as a look at the test
- * clock (machine.c's poll_watch): those reads go through the accessors */
-static int lib_watched(uint16_t seg, uint16_t off, uint32_t n)
+/* whether reading n bytes there would count as a look at the test clock
+ * (machine.c's poll_watch): such reads go through the accessors */
+static int lib_watched(farptr p, uint32_t n)
 {
 #ifdef NATIVE_HEAP
-	uint32_t a = LIN(seg, off), i;
+	uint32_t a = LIN(FP_SEG(p), FP_OFF(p)), i;
 	if (!poll_on || a >= POLL_WATCH_END)
 		return 0;
 	for (i = 0; i < n && a + i < POLL_WATCH_END; i++)
 		if (poll_watch[a + i])
 			return 1;
 #else
-	(void)seg, (void)off, (void)n;
+	(void)p, (void)n;
 #endif
 	return 0;
 }
 
-/* a string at seg:off in one piece: its host bytes, its length in *len */
-static uint8_t *lib_str(uint16_t seg, uint16_t off, uint32_t *len)
+/* n bytes there in one piece of plain memory, or NULL */
+static uint8_t *lib_buf(farptr p, uint32_t n, int rd)
 {
 	uint32_t avail;
-	uint8_t *p = lib_at(seg, off, &avail), *z;
-	if (!p || !(z = memchr(p, 0, avail)))
+	uint8_t *h = lib_at(p, &avail);
+	if (!h || avail < n || (rd && lib_watched(p, n)))
 		return NULL;
-	*len = (uint32_t)(z - p);
-	if (lib_watched(seg, off, *len + 1))
-		return NULL;
-	return p;
+	return h;
 }
 
-/* n bytes at seg:off in one piece, read (rd) or written */
-static uint8_t *lib_buf(uint16_t seg, uint16_t off, uint32_t n, int rd)
+/* byte i of the string or buffer at p, as the CPU reaches it (the offset
+ * wraps inside the segment) */
+static uint8_t g_rd(farptr p, uint32_t i)
 {
-	uint32_t avail;
-	uint8_t *p = lib_at(seg, off, &avail);
-	if (!p || avail < n || (rd && lib_watched(seg, off, n)))
-		return NULL;
-	return p;
+	return rd8(LIN(FP_SEG(p), (uint16_t)(FP_OFF(p) + i)));
 }
 
-static int lib_overlap(const uint8_t *a, uint32_t na, const uint8_t *b, uint32_t nb)
+static void g_wr(farptr p, uint32_t i, uint8_t v)
 {
-	return a < b + nb && b < a + na;
+	wr8(LIN(FP_SEG(p), (uint16_t)(FP_OFF(p) + i)), v);
 }
 
-/* a far pointer argument, at the caller's stack pointer + o (before the
- * routine's own pushes) */
-#define ARG_OFF(o) rds16(SSA(rSP + (o)))
-#define ARG_SEG(o) rds16(SSA(rSP + (o) + 2))
-
-/* the frame every one of them opens and closes */
-#define OPEN()                                                                      \
-	do {                                                                        \
-		push16(rBP);                                                        \
-		rBP = rSP;                                                          \
-		push16(rSI);                                                        \
-		push16(rDI);                                                        \
-	} while (0)
-#define CLOSE()                                                                     \
-	do {                                                                        \
-		rDI = pop16();                                                      \
-		rSI = pop16();                                                      \
-		rBP = pop16();                                                      \
-	} while (0)
-
-/* 0110:5902: strlen(s) */
-int rw_crt_5902(void)
+static farptr fp_add(farptr p, uint32_t n)
 {
-	uint16_t off = ARG_OFF(4), seg = ARG_SEG(4);
-	uint32_t n;
-	if (!(seg | off) || !lib_str(seg, off, &n) || n + 1 > 0xffff)
-		BACK(L_STRLEN, rwo_crt_5902);
-	HOST(L_STRLEN);
-	OPEN();
-	rDI = off;
-	sES = seg;
-	rAX = 0;
-	cpu.df = 0;
-	IC(8 + (seg ? 0 : 2) + 6 + 4);
-	(void)alu_sub(0, 0, 0, 1, 0x3f); /* the scan's last compare, on the zero */
-	rCX = 0;                         /* from AX, swapped */
-	rAX = (uint16_t)alu_dec(n + 1, 2, 0x3e);
-	CLOSE();
-	return retf();
+	return FP(FP_SEG(p), FP_OFF(p) + n);
 }
 
-/* 0110:584d: strcpy(dst, src) */
-int rw_crt_584d(void)
+/* n bytes from s to d, forward one by one as the CPU's copy does (so an
+ * overlap repeats bytes the way the original's does) */
+static void g_copy(farptr d, farptr s, uint32_t n)
 {
-	uint16_t doff = ARG_OFF(4), dseg = ARG_SEG(4), soff = ARG_OFF(8), sseg = ARG_SEG(8);
-	uint32_t n;
-	uint8_t *s = lib_str(sseg, soff, &n), *d;
-	if (!s || n + 1 > 0xffff || !(d = lib_buf(dseg, doff, n + 1, 0)) || lib_overlap(d, n + 1, s, n + 1))
-		BACK(L_STRCPY, rwo_crt_584d);
-	HOST(L_STRCPY);
-	OPEN();
-	cpu.df = 0;
-	rAL = 0;
-	(void)alu_sub(0, 0, 0, 1, 0x3f);
-	push16(sDS);
-	(void)pop16();
-	memcpy(d, s, n + 1);
-	rCX = 0;
-	sES = dseg;
-	rDX = dseg;
-	rAX = doff;
-	CLOSE();
-	IC(23);
-	return retf();
+	uint8_t *hd = lib_buf(d, n, 0), *hs = lib_buf(s, n, 1);
+	uint32_t i;
+	if (hd && hs && (hd + n <= hs || hs + n <= hd)) {
+		memcpy(hd, hs, n);
+		return;
+	}
+	for (i = 0; i < n; i++)
+		g_wr(d, i, g_rd(s, i));
 }
 
-/* 0110:579f: strcat(dst, src) */
-int rw_crt_579f(void)
+/* ---- the routines ------------------------------------------------------------------------ */
+
+/* the length of the string at s (at most 0xffff, where the original's scan stops) */
+static uint32_t g_strlen(farptr s)
 {
-	uint16_t doff = ARG_OFF(4), dseg = ARG_SEG(4), soff = ARG_OFF(8), sseg = ARG_SEG(8);
-	uint32_t dn, sn, cx;
-	uint8_t *d = lib_str(dseg, doff, &dn), *s = lib_str(sseg, soff, &sn), *to;
-	int odd;
-	if (!d || !s || dn + 1 > 0xffff || sn + 1 > 0xffff || !(to = lib_buf(dseg, (uint16_t)(doff + dn), sn + 1, 0)) ||
-	    (uint32_t)doff + dn + sn + 1 > 0x10000u || lib_overlap(to, sn + 1, s, sn + 1))
-		BACK(L_STRCAT, rwo_crt_579f);
-	HOST(L_STRCAT);
-	OPEN();
-	cpu.df = 0;
-	push16(sDS);
-	push16(dseg);
-	push16(sseg);
-	(void)pop16();
-	(void)pop16();
-	memcpy(to, s, sn + 1);
-	odd = soff & 1;
-	cx = sn + 1 - odd;
-	rCX = (uint16_t)alu_shift(24, cx, 1, 2, 0x3f); /* the count of words; CF its odd byte */
-	rCX = 0;
-	IC(24 + (odd ? 2 : 0) + 3 + (cx & 1) + 7);
-	rAL = 0;
-	rDX = dseg;
-	rAX = doff;
-	sES = dseg;
-	sDS = pop16();
-	CLOSE();
-	return retf();
+	uint32_t avail, n;
+	uint8_t *h = lib_at(s, &avail), *z;
+	if (h && (z = memchr(h, 0, avail)) && !lib_watched(s, (uint32_t)(z - h) + 1))
+		return (uint32_t)(z - h);
+	for (n = 0; n < 0xffff && g_rd(s, n); n++)
+		;
+	return n;
 }
 
-/* 0110:581d: strcmp(a, b): the difference of the first bytes that differ */
-int rw_crt_581d(void)
+int64_t lib_strlen(farptr s)
 {
-	uint16_t aoff = ARG_OFF(4), aseg = ARG_SEG(4), boff = ARG_OFF(8), bseg = ARG_SEG(8);
-	uint32_t bn, k;
-	uint8_t *b = lib_str(bseg, boff, &bn), *a;
-	if (!b || bn + 1 > 0xffff || !(a = lib_buf(aseg, aoff, bn + 1, 1)))
-		BACK(L_STRCMP, rwo_crt_581d);
-	/* the original compares up to b's end, the zero included */
-	if (memcmp(a, b, bn + 1) == 0)
-		k = bn + 1;
-	else
-		for (k = 1; a[k - 1] == b[k - 1]; k++)
+	if (!s)
+		return LIB_KEEP_DX;
+	return LIB_KEEP_DX | g_strlen(s);
+}
+
+int64_t lib_strcpy(farptr d, farptr s)
+{
+	g_copy(d, s, g_strlen(s) + 1);
+	return d;
+}
+
+int64_t lib_strcat(farptr d, farptr s)
+{
+	g_copy(fp_add(d, g_strlen(d)), s, g_strlen(s) + 1);
+	return d;
+}
+
+/* the original compares up to the end of b, its zero included, and gives
+ * the difference of the first bytes that differ */
+int64_t lib_strcmp(farptr a, farptr b)
+{
+	uint32_t n = g_strlen(b) + 1, k;
+	uint8_t *ha = lib_buf(a, n, 1), *hb = lib_buf(b, n, 1);
+	if (ha && hb) {
+		if (!memcmp(ha, hb, n))
+			return LIB_DX_DS;
+		for (k = 0; ha[k] == hb[k]; k++)
 			;
-	HOST(L_STRCMP);
-	OPEN();
-	rDX = sDS;
-	cpu.df = 0;
-	rBX = b[k - 1];
-	rCX = (uint16_t)(bn + 1 - k);
-	sES = bseg;
-	rAX = (uint16_t)alu_sub(a[k - 1], rBX, 0, 2, 0x3f);
-	CLOSE();
-	IC(25);
-	return retf();
+		return LIB_DX_DS | (uint16_t)(ha[k] - hb[k]);
+	}
+	for (k = 0; k < n; k++) {
+		uint8_t x = g_rd(a, k), y = g_rd(b, k);
+		if (x != y)
+			return LIB_DX_DS | (uint16_t)(x - y);
+	}
+	return LIB_DX_DS;
 }
 
-/* 0110:57de: strchr(s, c) (a loop) */
-int rw_crt_57de(void)
+/* letters compared as capitals; at the end of a, the original gives 0 minus
+ * b's byte as it is */
+int64_t lib_stricmp(farptr a, farptr b)
 {
-	uint16_t off = ARG_OFF(4), seg = ARG_SEG(4);
-	uint8_t c = (uint8_t)rds16(SSA(rSP + 8));
-	uint32_t n, p, ic, avail;
-	uint8_t *s = lib_str(seg, off, &n), *q;
-	int odd = off & 1, found, ah;
-
-	if (!s || !lib_at(seg, off, &avail) || n + 2 > avail)
-		BACK(L_STRCHR, rwo_crt_57de);
-	q = (uint8_t *)strchr((char *)s, c);
-	p = q ? (uint32_t)(q - s) : n; /* where the scan stops: c, or the zero */
-	found = s[p] == c;
-	if (lib_watched(seg, off, p + 2))
-		BACK(L_STRCHR, rwo_crt_57de);
-	/* the count: 10 to start; a first odd byte alone (3, then 2 more if it
-	 * isn't c); then words (3 for the low byte, 2 more if it isn't c, 2 to
-	 * test it for the end, 2 for the high byte, 2 more if not c) */
-	ic = 10;
-	ah = 0;
-	if (odd && p == 0) {
-		ic += 3 + (found ? 0 : 2);
-		ah = 1; /* taken as the byte that ends a word */
-	} else {
-		uint32_t i = odd ? 1 : 0;
-		if (odd)
-			ic += 3 + 2;
-		while (p >= i + 2) { /* whole words before the one with p */
-			ic += 3 + 2 + 2 + 2;
-			i += 2;
-		}
-		if (p == i) {
-			ic += 3 + (found ? 0 : 2);
-		} else {
-			ic += 3 + 2 + 2 + (found ? 0 : 2);
-			ah = 1;
-		}
-	}
-	ic += found ? (ah ? 1 : 0) + 3 + 4 : 4 + 4;
-	if (cpu.icount + ic > cpu.deadline)
-		BACK(L_STRCHR, rwo_crt_57de); /* an interrupt could come in at its loop */
-
-	HOST(L_STRCHR);
-	OPEN();
-	cpu.df = 0;
-	push16(sDS);
-	rBL = c;
-	if (found) {
-		/* the last compare, equal; after the high byte of a word (or the
-		 * odd first byte) the pointer's increment sets all but CF */
-		(void)alu_sub(c, c, 0, 1, ah ? 0x9 : 0x3f);
-		if (ah)
-			(void)alu_inc((uint16_t)(off + p + 1), 2, 0x3e);
-		rAX = (uint16_t)(off + p);
-		rDX = seg;
-	} else {
-		rDX = 0;
-		rAX = (uint16_t)alu_logic(0, 2, 0x3f);
-	}
-	sDS = pop16();
-	CLOSE();
-	IC(ic);
-	return retf();
-}
-
-/* 0110:58c1: stricmp(a, b) (a loop): letters compared as capitals */
-int rw_crt_58c1(void)
-{
-	uint16_t aoff = ARG_OFF(4), aseg = ARG_SEG(4), boff = ARG_OFF(8), bseg = ARG_SEG(8);
-	uint32_t an, i, avail, ic = 11;
-	uint8_t *a = lib_str(aseg, aoff, &an), *b, ca = 0, cb = 0;
-
-	if (!a || !(b = lib_at(bseg, boff, &avail)) || avail < an + 1 || lib_watched(bseg, boff, an + 1))
-		BACK(L_STRICMP, rwo_crt_58c1);
+	uint32_t i;
 	for (i = 0;; i++) {
-		ca = a[i];
-		cb = b[i];
-		ic += 4;
-		if (!ca)
-			break;
-		ic += 2;
-		if (ca == cb)
+		uint8_t x = g_rd(a, i), y = g_rd(b, i);
+		if (!x)
+			return LIB_DX_DS | (uint16_t)(0 - y);
+		if (x == y)
 			continue;
-		ic += 2;
-		if (ca >= 'a') {
-			ic += 2;
-			if (ca <= 'z') {
-				ca = (uint8_t)toupper(ca);
-				ic += 1;
+		x = (uint8_t)toupper(x);
+		y = (uint8_t)toupper(y);
+		if (x != y)
+			return LIB_DX_DS | (uint16_t)(x - y);
+	}
+}
+
+int64_t lib_strchr(farptr s, uint16_t c)
+{
+	uint32_t n = g_strlen(s), i;
+	uint8_t *h = lib_buf(s, n + 1, 1), *q;
+	c &= 0xff;
+	if (h) {
+		q = c ? memchr(h, c, n) : h + n;
+		return q ? (int64_t)fp_add(s, (uint32_t)(q - h)) : 0;
+	}
+	for (i = 0; i <= n; i++)
+		if (g_rd(s, i) == c)
+			return fp_add(s, i);
+	return 0;
+}
+
+int64_t lib_memcpy(farptr d, farptr s, uint16_t n)
+{
+	g_copy(d, s, n);
+	return d;
+}
+
+/* setmem(d, n, v), which memset calls: AX left as v twice */
+int64_t lib_setmem(farptr d, uint16_t n, uint8_t v)
+{
+	uint8_t *h = lib_buf(d, n, 0);
+	uint32_t i;
+	if (h)
+		memset(h, v, n);
+	else
+		for (i = 0; i < n; i++)
+			g_wr(d, i, v);
+	return LIB_KEEP_DX | (uint16_t)(v * 0x101);
+}
+
+int64_t lib_memset(farptr d, uint16_t c, uint16_t n)
+{
+	lib_setmem(d, n, (uint8_t)c);
+	return d;
+}
+
+/* tolower and toupper: the low byte, by Borland's table, which marks A to Z
+ * and a to z as the host's C locale does; EOF as itself; DX left as c */
+int64_t lib_tolower(uint16_t c)
+{
+	return ((int64_t)c << 16) | (c == 0xffff ? 0xffff : (uint16_t)tolower(c & 0xff));
+}
+
+int64_t lib_toupper(uint16_t c)
+{
+	return ((int64_t)c << 16) | (c == 0xffff ? 0xffff : (uint16_t)toupper(c & 0xff));
+}
+
+/* ---- sprintf ----------------------------------------------------------------------------- */
+
+/*
+ * Borland's printf engine (0110:279a) by the host's snprintf, one conversion
+ * at a time: flags (- + space # 0), a width and a precision (digits or *),
+ * the sizes F, N, h and l, and the conversions d i u o x X c s f and %. In the
+ * large model an int is 16 bits, a long 32, %s takes a far pointer (N: near,
+ * in the data segment) and prints "(null)" for a null one, and %f a double.
+ * The arguments after the format are in the stack segment, from ap. Anything
+ * else (%e, %g, %p, %n, a long double) is left to the original: the whole
+ * format is read first, before anything is written.
+ */
+static char spr_out[0x10000];
+
+static int spr_supported(farptr fmt)
+{
+	uint32_t i = 0, n = g_strlen(fmt);
+	while (i < n) {
+		uint8_t ch = g_rd(fmt, i++);
+		if (ch != '%')
+			continue;
+		while (i < n && strchr("-+ #0", g_rd(fmt, i)))
+			i++;
+		while (i < n && (isdigit(g_rd(fmt, i)) || g_rd(fmt, i) == '*' || g_rd(fmt, i) == '.'))
+			i++;
+		while (i < n && strchr("FNhl", g_rd(fmt, i)))
+			i++;
+		if (i >= n || !strchr("diuoxXcsf%", g_rd(fmt, i)))
+			return 0;
+		i++;
+	}
+	return 1;
+}
+
+int64_t lib_vsprintf(farptr buf, farptr fmt, uint16_t ap)
+{
+	static char str[0x10000];
+	uint32_t n = g_strlen(fmt), i = 0, len = 0;
+	uint8_t *hb;
+
+#define ARG16() (ap = (uint16_t)(ap + 2), rds16(LIN(sSS, (uint16_t)(ap - 2))))
+	if (!spr_supported(fmt))
+		return -1;
+	while (i < n) {
+		char spec[48], piece[512];
+		int sl = 0, width, prec = -1, star_w = 0, star_p = 0, l = 0, near = 0, k;
+		uint8_t ch = g_rd(fmt, i++), conv;
+		if (ch != '%') {
+			spr_out[len++] = (char)ch;
+			if (len >= sizeof spr_out - 1)
+				return -1;
+			continue;
+		}
+		spec[sl++] = '%';
+		while (sl < 8 && strchr("-+ #0", g_rd(fmt, i)))
+			spec[sl++] = (char)g_rd(fmt, i++);
+		if (g_rd(fmt, i) == '*') {
+			star_w = 1;
+			i++;
+		} else {
+			while (isdigit(g_rd(fmt, i)) && sl < 16)
+				spec[sl++] = (char)g_rd(fmt, i++);
+		}
+		if (g_rd(fmt, i) == '.') {
+			i++;
+			if (g_rd(fmt, i) == '*') {
+				star_p = 1;
+				i++;
+			} else {
+				prec = 0;
+				while (isdigit(g_rd(fmt, i)))
+					prec = prec * 10 + (g_rd(fmt, i++) - '0');
 			}
 		}
-		ic += 2;
-		if (cb >= 'a') {
-			ic += 2;
-			if (cb <= 'z') {
-				cb = (uint8_t)toupper(cb);
-				ic += 1;
-			}
+		for (;;) {
+			uint8_t m = g_rd(fmt, i);
+			if (m == 'l')
+				l = 1;
+			else if (m == 'N')
+				near = 1;
+			else if (m != 'F' && m != 'h')
+				break;
+			i++;
 		}
-		ic += 2;
-		if (ca != cb)
+		conv = g_rd(fmt, i++);
+		if (conv == '%') {
+			spr_out[len++] = '%';
+			continue;
+		}
+		if (star_w) {
+			width = (int16_t)ARG16();
+			if (width < 0) {
+				spec[sl++] = '-';
+				width = -width;
+			}
+			sl += sprintf(spec + sl, "%d", width);
+		}
+		if (star_p) {
+			prec = (int16_t)ARG16();
+			if (prec < 0)
+				prec = -1;
+		}
+		if (prec >= 0)
+			sl += sprintf(spec + sl, ".%d", prec > 400 ? 400 : prec);
+		switch (conv) {
+		case 'd':
+		case 'i': {
+			long v;
+			if (l) {
+				uint16_t lo = ARG16(), hi = ARG16();
+				v = (int32_t)((uint32_t)hi << 16 | lo);
+			} else {
+				v = (int16_t)ARG16();
+			}
+			spec[sl++] = 'l';
+			spec[sl++] = (char)conv;
+			spec[sl] = 0;
+			k = snprintf(piece, sizeof piece, spec, v);
 			break;
+		}
+		case 'u':
+		case 'o':
+		case 'x':
+		case 'X': {
+			unsigned long v;
+			if (l) {
+				uint16_t lo = ARG16(), hi = ARG16();
+				v = (uint32_t)hi << 16 | lo;
+			} else {
+				v = ARG16();
+			}
+			spec[sl++] = 'l';
+			spec[sl++] = (char)conv;
+			spec[sl] = 0;
+			k = snprintf(piece, sizeof piece, spec, v);
+			break;
+		}
+		case 'c':
+			spec[sl++] = 'c';
+			spec[sl] = 0;
+			k = snprintf(piece, sizeof piece, spec, (int)(uint8_t)ARG16());
+			break;
+		case 's': {
+			farptr s;
+			uint32_t sn, q;
+			if (near) {
+				s = FP(sDS, ARG16());
+			} else {
+				uint16_t o = ARG16(), g = ARG16();
+				s = FP(g, o);
+			}
+			if (!s) {
+				strcpy(str, "(null)");
+			} else {
+				sn = g_strlen(s);
+				if (prec >= 0 && (uint32_t)prec < sn)
+					sn = (uint32_t)prec; /* no further than it prints */
+				for (q = 0; q < sn; q++)
+					str[q] = (char)g_rd(s, q);
+				str[sn] = 0;
+			}
+			spec[sl++] = 's';
+			spec[sl] = 0;
+			k = snprintf(piece, sizeof piece, spec, str);
+			break;
+		}
+		default: { /* f: a double */
+			double v;
+			uint8_t b[8];
+			int q;
+			for (q = 0; q < 8; q += 2) {
+				uint16_t w = ARG16();
+				b[q] = (uint8_t)w;
+				b[q + 1] = (uint8_t)(w >> 8);
+			}
+			memcpy(&v, b, 8);
+			spec[sl++] = 'f';
+			spec[sl] = 0;
+			k = snprintf(piece, sizeof piece, spec, v);
+			break;
+		}
+		}
+		if (k < 0 || k >= (int)sizeof piece || len + (uint32_t)k >= sizeof spr_out - 1)
+			return -1;
+		memcpy(spr_out + len, piece, (size_t)k);
+		len += (uint32_t)k;
 	}
-	ic += 6;
-	if (cpu.icount + ic > cpu.deadline)
-		BACK(L_STRICMP, rwo_crt_58c1);
-
-	HOST(L_STRICMP);
-	OPEN();
-	rDX = sDS;
-	cpu.df = 0;
-	sES = bseg;
-	rBX = cb;
-	rCX = 0x617a;
-	rAH = 0;
-	rAX = (uint16_t)alu_sub(ca, cb, 0, 2, 0x3f);
-	CLOSE();
-	IC(ic);
-	return retf();
+#undef ARG16
+	spr_out[len] = 0;
+	if ((hb = lib_buf(buf, len + 1, 0)))
+		memcpy(hb, spr_out, len + 1);
+	else
+		for (i = 0; i <= len; i++)
+			g_wr(buf, i, (uint8_t)spr_out[i]);
+	return len; /* and DX 0, as the engine leaves it */
 }
 
-/* 0110:4d07: memcpy(dst, src, n) */
-int rw_crt_4d07(void)
+/* ---- what the checks compare ------------------------------------------------------------ */
+
+/* Where the routine about to run writes, for the check against the original
+ * from the same state (rewrite.c's rw_check): its destination, as long as it
+ * writes there and 64 bytes more, which catch the original writing further.
+ * sprintf's length isn't known before it runs: 2 KB. 0 for the ones that
+ * write nothing. The arguments are at the stack pointer + 4, as below. */
+int lib_check_window(int what, uint16_t *seg, uint16_t *off, uint32_t *len)
 {
-	uint16_t doff = ARG_OFF(4), dseg = ARG_SEG(4), soff = ARG_OFF(8), sseg = ARG_SEG(8);
-	uint16_t n = rds16(SSA(rSP + 12));
-	uint8_t *d = lib_buf(dseg, doff, n, 0), *s = lib_buf(sseg, soff, n, 1);
-	if (!d || !s || (n && lib_overlap(d, n, s, n)))
-		BACK(L_MEMCPY, rwo_crt_4d07);
-	HOST(L_MEMCPY);
-	OPEN();
-	if (n)
-		memcpy(d, s, n);
-	(void)alu_shift(24, n, 1, 2, 0x3f);
-	cpu.df = 0;
-	rCX = 0;
-	sES = dseg;
-	rDX = dseg;
-	rAX = doff;
-	CLOSE();
-	IC(12 + (n & 1) + 7);
-	return retf();
+#define CW(k) rds16(SSA(rSP + 4 + 2 * (k)))
+#define CP(k) FP(CW((k) + 1), CW(k))
+	farptr d = CP(0);
+	uint32_t n;
+	switch (what) {
+	case 1: /* strcpy */
+		n = g_strlen(CP(2)) + 1;
+		break;
+	case 2: /* strcat */
+		n = g_strlen(d) + g_strlen(CP(2)) + 1;
+		break;
+	case 3: /* memcpy */
+		n = CW(4);
+		break;
+	case 4: /* setmem, memset */
+		n = CW(2);
+		break;
+	case 5: /* sprintf, vsprintf */
+		n = 0x800;
+		break;
+	default:
+		return 0;
+	}
+#undef CW
+#undef CP
+	n += 64;
+	if (n > 0x10000u - FP_OFF(d))
+		n = 0x10000u - FP_OFF(d);
+	*seg = FP_SEG(d);
+	*off = FP_OFF(d);
+	*len = n;
+	return 1;
 }
 
-/* 0110:4d2b: setmem(dst, n, value) (memset calls it) */
-int rw_crt_4d2b(void)
+/* ---- the adapters: the translated code's calls --------------------------------------------- */
+
+/* the caller's arguments: words from the stack pointer + 4 (past the far
+ * return address) */
+#define W(k) rds16(SSA(rSP + 4 + 2 * (k)))
+#define P(k) FP(W((k) + 1), W(k))
+
+static int lib_ret(int i, int64_t r)
 {
-	uint16_t off = ARG_OFF(4), seg = ARG_SEG(4), n = rds16(SSA(rSP + 8));
-	uint8_t v = rds8(SSA(rSP + 10));
-	uint8_t *d = lib_buf(seg, off, n, 0);
-	int odd = off & 1;
-	if (!d)
-		BACK(L_SETMEM, rwo_crt_4d2b);
-	HOST(L_SETMEM);
-	OPEN();
-	if (n)
-		memset(d, v, n);
-	cpu.df = 0;
-	sES = seg;
-	rAL = v;
-	rAH = v;
-	if (odd && !n) {
-		(void)alu_logic(1, 2, 0x3f); /* test di,1 */
-		IC(11 + 1 + 4);
-	} else {
-		uint16_t cx = (uint16_t)(n - odd);
-		(void)alu_shift(24, cx, 1, 2, 0x3f);
-		IC(11 + (odd ? 3 : 0) + 3 + (cx & 1) + 4);
-	}
-	rCX = 0;
-	CLOSE();
+	lib_host[i]++;
+	rAX = (uint16_t)r;
+	if (r & LIB_DX_DS)
+		rDX = sDS;
+	else if (!(r & LIB_KEEP_DX))
+		rDX = (uint16_t)(r >> 16);
 	return retf();
 }
 
-/* 0110:21b2 and 21e2: tolower(c) and toupper(c), EOF as itself; Borland's
- * table marks the letters A to Z and a to z, as the host's C locale does */
-static int lib_case(int up)
-{
-	uint16_t c = rds16(SSA(rSP + 4));
-	uint8_t t = rd8(DSA(0xc2eb + (c & 0xff)));
-	int is = up ? islower(c & 0xff) : isupper(c & 0xff);
-	if (c == 0xffff || (!(t & (up ? 8 : 4))) != !is || (c & 0xff) >= 0x80)
-		{
-		lib_orig[up ? L_TOUPPER : L_TOLOWER]++;
-		return up ? rwo_crt_21e2() : rwo_crt_21b2();
-	}
-	HOST(up ? L_TOUPPER : L_TOLOWER);
-	OPEN();
-	rDX = c;
-	if (is) {
-		IC(7 + 5 + 4 + 4);
-		rAX = (uint16_t)alu_add(c & 0xff, up ? 0xffe0 : 0x20, 0, 2, 0x3f);
-		rBX = c & 0xff;
-	} else {
-		/* the test of the table, false */
-		(void)alu_logic(t & (up ? 8 : 4), 1, 0x3f);
-		IC(7 + 5 + 2 + 4);
-		rAX = c & 0xff;
-		rBX = c & 0xff;
-	}
-	if (is)
-		rAX = (uint16_t)(up ? toupper(c & 0xff) : tolower(c & 0xff));
-	CLOSE();
-	return retf();
-}
+#define ADAPT(i, orig, expr)                                                        \
+	do {                                                                        \
+		int64_t r_;                                                         \
+		if (DUE(i) || (r_ = (expr)) < 0) {                                  \
+			lib_orig[i]++;                                              \
+			return orig();                                              \
+		}                                                                   \
+		return lib_ret(i, r_);                                              \
+	} while (0)
 
-int rw_crt_21b2(void) { return lib_case(0); }
-int rw_crt_21e2(void) { return lib_case(1); }
+int rw_crt_5902(void) { ADAPT(L_STRLEN, rwo_crt_5902, lib_strlen(P(0))); }
+int rw_crt_584d(void) { ADAPT(L_STRCPY, rwo_crt_584d, lib_strcpy(P(0), P(2))); }
+int rw_crt_579f(void) { ADAPT(L_STRCAT, rwo_crt_579f, lib_strcat(P(0), P(2))); }
+int rw_crt_581d(void) { ADAPT(L_STRCMP, rwo_crt_581d, lib_strcmp(P(0), P(2))); }
+int rw_crt_58c1(void) { ADAPT(L_STRICMP, rwo_crt_58c1, lib_stricmp(P(0), P(2))); }
+int rw_crt_57de(void) { ADAPT(L_STRCHR, rwo_crt_57de, lib_strchr(P(0), W(2))); }
+int rw_crt_4d07(void) { ADAPT(L_MEMCPY, rwo_crt_4d07, lib_memcpy(P(0), P(2), W(4))); }
+int rw_crt_4d2b(void) { ADAPT(L_SETMEM, rwo_crt_4d2b, lib_setmem(P(0), W(2), (uint8_t)W(3))); }
+int rw_crt_4d51(void) { ADAPT(L_MEMSET, rwo_crt_4d51, lib_memset(P(0), W(2), W(3))); }
+int rw_crt_21b2(void) { ADAPT(L_TOLOWER, rwo_crt_21b2, lib_tolower(W(0))); }
+int rw_crt_21e2(void) { ADAPT(L_TOUPPER, rwo_crt_21e2, lib_toupper(W(0))); }
+/* sprintf(buf, fmt, ...) and vsprintf(buf, fmt, args) */
+int rw_crt_5754(void) { ADAPT(L_SPRINTF, rwo_crt_5754, lib_vsprintf(P(0), P(2), (uint16_t)(rSP + 12))); }
+int rw_crt_577a(void) { ADAPT(L_SPRINTF, rwo_crt_577a, lib_vsprintf(P(0), P(2), W(4))); }

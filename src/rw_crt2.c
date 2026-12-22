@@ -2878,19 +2878,20 @@ L_4d4d:;
 }
 
 /* 0110:4d51: a runtime routine (calls crt_4d2b) */
-int rw_crt_4d51(void)
+int rwo_crt_4d51(void)
 {
+	uint16_t a_[5]; /* a C library call's arguments (LIB_CALL) */
 	push16(rBP);
 	rBP = rSP;
 	push16(rSI);
 	push16(rDI);
-	push16(BPW(0xa));
-	push16(BPW(0xc));
-	push16(BPW(0x8));
-	push16(BPW(0x6));
+	a_[3] = BPW(0xa);
+	a_[2] = BPW(0xc);
+	a_[1] = BPW(0x8);
+	a_[0] = BPW(0x6);
 	IC(10);
-	CALL_OWN(0x4d2b, 0x4d66);
-	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x3f);
+	LIB_CALL(4, L_SETMEM, CALL_OWN(0x4d2b, 0x4d66), 0x4d66, lib_setmem(FP(a_[1], a_[0]), a_[2], (uint8_t)a_[3]));
+	(void)alu_add((uint16_t)(rSP - 0x8), 0x8, 0, 2, 0x3f);
 	rDX = BPW(0x8);
 	rAX = BPW(0x6);
 	rDI = pop16();

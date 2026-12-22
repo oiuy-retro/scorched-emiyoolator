@@ -2034,19 +2034,19 @@ L_4d1f:;
 /* 0110:570f: a runtime routine (4d07) */
 int rw_crt_570f(void)
 {
+	uint16_t a_[5]; /* a C library call's arguments (LIB_CALL) */
 	push16(rBP);
 	rBP = rSP;
 	push16(rSI);
 	push16(rDI);
-	push16(BPW(0x8));
-	push16(BPW(0xc));
-	push16(BPW(0xa));
+	a_[4] = BPW(0x8);
+	a_[3] = BPW(0xc);
+	a_[2] = BPW(0xa);
 	les_bx(0x4);
-	push16(ESW(0x2));
-	push16((uint16_t)(rd16(LIN(sES, rBX))));
+	a_[1] = ESW(0x2);
+	a_[0] = (uint16_t)(rd16(LIN(sES, rBX)));
 	IC(13);
-	CALL_OWN(0x4d07, 0x572c);
-	rSP = (uint16_t)alu_add(rSP, 0xa, 0, 2, 0x0);
+	LIB_CALL(5, L_MEMCPY, CALL_OWN(0x4d07, 0x572c), 0x572c, lib_memcpy(FP(a_[1], a_[0]), FP(a_[3], a_[2]), a_[4]));
 	rAX = BPW(0x8);
 	les_bx(0x4);
 	{ uint32_t A = LIN(sES, rBX); uint32_t r = alu_add(rd16(A), rAX, 0, 2, 0x3f); wr16(A, (uint16_t)(r)); }
@@ -2068,7 +2068,7 @@ int rw_crt_570f(void)
 }
 
 /* 0110:5754: probably sprintf() through the engine (279a) */
-int rw_crt_5754(void)
+int rwo_crt_5754(void)
 {
 	push16(rBP);
 	rBP = rSP;
@@ -2095,7 +2095,7 @@ int rw_crt_5754(void)
 }
 
 /* 0110:577a: a printf-type routine through the engine (279a) */
-int rw_crt_577a(void)
+int rwo_crt_577a(void)
 {
 	push16(rBP);
 	rBP = rSP;
@@ -2206,6 +2206,7 @@ int rw_crt_5aa4(void)
 /* 0110:5b46: a runtime routine of the time and date code (calls 4c6f, 584d, 5902, 595b, 3f49, 4d51 and lxmul_near) */
 int rw_crt_5b46(void)
 {
+	uint16_t a_[5]; /* a C library call's arguments (LIB_CALL) */
 	push16(rBP);
 	rBP = rSP;
 	rSP = (uint16_t)alu_sub(rSP, 0x6, 0, 2, 0x3f);
@@ -2227,12 +2228,12 @@ int rw_crt_5b46(void)
 	IC(1);
 	goto L_5bfc;
 L_5b67:;
-	push16(rDX);
-	push16(BPW(-0x6));
+	a_[1] = rDX;
+	a_[0] = BPW(-0x6);
 	IC(5);
-	CALL_OWN(0x5902, 0x5b70);
-	rCX = pop16();
-	rCX = pop16();
+	LIB_CALL(2, L_STRLEN, CALL_OWN(0x5902, 0x5b70), 0x5b70, lib_strlen(FP(a_[1], a_[0])));
+	rCX = a_[0];
+	rCX = a_[1];
 	{ (void)alu_sub(rAX, 0x4, 0, 2, 0x3f); }
 	IC(4);
 	if (cond(3))
@@ -2318,13 +2319,13 @@ L_5bfc:;
 	push16(DGW(0xc8e6));
 	IC(11);
 	CALL_OWN(0x584d, 0x5c20);
-	push16(sDS);
+	push16(a_[3] = sDS);
 	rAX = 0xc8fb;
-	push16(rAX);
-	push16(DGW(0xc8ec));
-	push16(DGW(0xc8ea));
+	push16(a_[2] = rAX);
+	push16(a_[1] = DGW(0xc8ec));
+	push16(a_[0] = DGW(0xc8ea));
 	IC(8);
-	CALL_OWN(0x584d, 0x5c32);
+	LIB_CALL_PUSHED(L_STRCPY, CALL_OWN(0x584d, 0x5c32), 0x5c32, lib_strcpy(FP(a_[1], a_[0]), FP(a_[3], a_[2])));
 	rSP = (uint16_t)alu_add(rSP, 0x10, 0, 2, 0x3f);
 	IC(2);
 	goto L_5d3c;
@@ -2382,12 +2383,12 @@ L_5ca1:;
 		goto L_5d2a;
 	rAX = BPW(-0x6);
 	rAX = (uint16_t)alu_add(rAX, BPW(-0x2), 0, 2, 0x3f);
-	push16(BPW(-0x4));
-	push16(rAX);
+	a_[1] = BPW(-0x4);
+	a_[0] = rAX;
 	IC(7);
-	CALL_OWN(0x5902, 0x5cc3);
-	rCX = pop16();
-	rCX = pop16();
+	LIB_CALL(2, L_STRLEN, CALL_OWN(0x5902, 0x5cc3), 0x5cc3, lib_strlen(FP(a_[1], a_[0])));
+	rCX = a_[0];
+	rCX = a_[1];
 	{ (void)alu_sub(rAX, 0x3, 0, 2, 0x3f); }
 	IC(4);
 	if (cond(2))

@@ -2327,7 +2327,7 @@ L_0060:;
 	IC(1);
 	goto L_0235;
 L_006d:;
-	(void)alu_sub(DGW(DG_CFG_PLAY_MODE), 0x0, 0, 2, 0x8);
+	(void)alu_sub(DGW(DG_CFG_DIE_COMMENTS), 0x0, 0, 2, 0x8);
 	IC(2);
 	if (cond(5))
 		goto L_007b;
@@ -2802,7 +2802,7 @@ L_03fe:;
 	IC(3);
 	CALLF(0x173c, 0x0078, 0x0407);
 	rSP = (uint16_t)alu_add(rSP, 0x4, 0, 2, 0x0);
-	(void)alu_sub(DGW(DG_CFG_PLAY_MODE), 0x0, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_DIE_COMMENTS), 0x0, 0, 2, 0x3f);
 	IC(3);
 	if (cond(4))
 		goto L_0415;
@@ -2839,7 +2839,7 @@ int rw_fx_26e5_041b(void)
 	rBX = (uint16_t)alu_add(rBX, rAX, 0, 2, 0x0);
 	SET_ESW(0x52, 0x0);
 	SET_ESW(0x50, 0x0);
-	(void)alu_sub(DGW(DG_CFG_PLAY_MODE), 0x0, 0, 2, 0x3f);
+	(void)alu_sub(DGW(DG_CFG_DIE_COMMENTS), 0x0, 0, 2, 0x3f);
 	IC(14);
 	if (cond(5))
 		goto L_048b;
