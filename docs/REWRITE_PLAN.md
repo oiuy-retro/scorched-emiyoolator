@@ -626,6 +626,66 @@ jump table reaches, not a function, and 0110:309a works on the flags register it
 (pushf, popf).
 Checks: as before, with the new session.
 
+*Stage 27: more real C functions, the tanks as a C struct, the files by name.* More of
+the runtime's helpers are real C functions (`src/game_math.c`): Borland's long
+division and remainder (LDIV@, LUDIV@, LUMOD@) and its long shifts (LXLSH@, LXRSH@,
+LXURSH@), which the cash, the scores and the interest are worked out with. They give
+the 16-bit originals' results also where C's own operators don't say (a shift by 32
+or more, the most negative number divided by -1). `tools/lib_calls.py` turned 24 more
+calls in the rewrites into direct C calls; the division takes its own arguments off
+the stack, so its direct call puts the arguments and the words the original pushes
+below the stack pointer, and a division by 0 still goes to the original (which faults).
+On the poll clock a division with an interrupt due goes to the original too: its loop
+lets the interrupt in at its backward jump, and the runs must take it in the same
+place (the first try missed that, and the trace showed the timer's tick count a tick
+apart at the end of one function). The registers the helpers leave as their own (BX,
+CX, the flags) aren't compared; the compiler's code never reads them after such a
+call, and in the runtime's own code `lib_calls.py` checks that before converting.
+
+The round shapes' helpers are real C functions too (`src/game_draw.c`): the aspect
+that squashes circles into ellipses (3edc:0019, a scale of the x or of the y offsets
+in 16.16 fixed point, worked out with float to long) and a point around a centre
+with it (3edc:00ce and 3d80:0a4e, the same code for two centres; 3edc:00a1 sets the
+centre first). The shapes' loops call them for every point: 5.6 million calls in the
+recorded matches.
+
+The tanks' records are a C struct (`src/tank.h`: `Tank`, 0xCA bytes, packed, its
+fields' offsets checked when it compiles). `tools/tank_struct.py` turned the rewrites'
+396 accesses that the code shows to be a tank's into field accesses: `TANK_ES->power`
+where ES:BX was just loaded with the current tank or a tank argument, `TANK_DS(o)->team`
+where BX was just a tank's number times 0xCA. Eleven fields have names (colour, team,
+angle, power and its most, the item counts, the name, the score and the cash); the
+other words the code uses are `w_XX` by their place, and the 32-bit fields are read in
+halves where the 16-bit code does that (`LO16`, `HI16`, `SET_LO16`, `SET_HI16`). The
+struct points into the data segment where it lives. `tools/dg_names.py` reads its
+evidence from the code with the fields put back as words (`tank_struct.plain`), and
+gives the same 79 names.
+
+Opening, creating, deleting, renaming and finding files are C functions on the port's
+files (`src/game_io.c` on `src/dos.c`'s `dos_file_open`, `dos_file_create`,
+`dos_file_delete`, `dos_file_rename`, `dos_file_attr`, `dos_find_first` and
+`dos_find_next`, which its INT 21h calls as well): Borland's `_rtl_open` (with the
+handle's flags in `_openfd[]`), its create, `unlink`, `rename`, `_rtl_chmod`,
+`findfirst` and `findnext` (into the caller's `ffblk` without touching the DTA). With
+read, write, seek and close from stage 26, every file operation under Borland's
+buffered streams (fopen, fgets, fprintf and the rest, which stay rewrites of the
+original code) is now a C function. `__IOerror` is checked like any leaf rewrite now,
+not traced, so a C function's error and the original's give the same trace.
+
+A new session on the poll clock, `tests/ai4_delay.txt` (300 s, four computer players
+as in `ai4`), turns on settings no other session uses (`tests/ai4_delay.cfg`): the
+sound and flying-sound settings, firing and falling delays, talking tanks with a
+delay, flat land, falling tanks that take damage. Its checksums were recorded with
+stage 26's build. With SOUND=On the game plays the match without a sound (its sound
+logs are empty, which the checks allow for it as for the settings session) and calls
+routines no session ran: 6 functions of a 360-pixel-wide unchained VGA mode, reached
+through a pointer (3e7e: setting the mode up, points, lines and boxes; why the sound
+setting leads there is not worked out). Without SOUND=On the same match makes its
+sounds and reaches nothing new. They are rewrites now (`src/rw_delay.c`), checked by
+the trace: 881 of 1,155 in C, and the recordings run 887 of the 1,155 translated
+functions.
+Checks: as before, with the new session.
+
 ### 11. No simulated processor left
 
 When the coverage report shows no translated function runs in any recording, the

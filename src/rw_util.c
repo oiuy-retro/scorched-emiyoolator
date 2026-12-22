@@ -11,6 +11,7 @@
  * where the translated code has them.
  */
 #include "rewrite_impl.h"
+#include "tank.h"
 #include "dg_names.h"
 #include "hal.h"
 #include "x87.h"
@@ -2714,12 +2715,12 @@ L_1a5c:;
 	rDX = (uint16_t)alu_add(rDX, BPW(-0x98), 0, 2, 0x3f);
 	SET_BPW(-0x9c, rDX);
 	SET_BPW(-0x9e, rAX);
-	push16(0);
-	push16(BPW(-0x9a));
-	push16(BPW(-0x9c));
-	push16(BPW(-0x9e));
+	a_[3] = 0;
+	a_[2] = BPW(-0x9a);
+	a_[1] = BPW(-0x9c);
+	a_[0] = BPW(-0x9e);
 	IC(14);
-	CALLF(0x0110, 0x181d, 0x1a89);
+	if (unlikely(!(a_[2] | a_[3])) || lib_due()) { push16(a_[3]); push16(a_[2]); push16(a_[1]); push16(a_[0]); CALLF(0x0110, 0x181d, 0x1a89); } else { GAME_STACK(4, 0x1a89); { uint32_t a_l = (uint32_t)a_[1] << 16 | a_[0], b_l = (uint32_t)a_[3] << 16 | a_[2], v_; game_ldiv_stack((uint16_t)(rSP - 12), GAME_LUNSIGNED, a_l, b_l); v_ = game_ldiv(a_l, b_l, GAME_LUNSIGNED); rAX = (uint16_t)v_; rDX = (uint16_t)(v_ >> 16); } }
 	SET_BPW(-0xa0, rAX);
 	rAX = rSI;
 	rAX = (uint16_t)alu_add(rAX, rAX, 0, 2, 0x0);
@@ -3080,12 +3081,12 @@ L_1d14:;
 	les_bx(-0x6e);
 	rAX = (uint16_t)(rd16(LIN(sES, rBX)));
 	rAX = (uint16_t)alu_inc(rAX, 2, 0x3e);
-	push16(0);
-	push16(rAX);
-	push16(0x1);
-	push16(0);
+	a_[3] = 0;
+	a_[2] = rAX;
+	a_[1] = 0x1;
+	a_[0] = 0;
 	IC(11);
-	CALLF(0x0110, 0x181d, 0x1d2f);
+	if (unlikely(!(a_[2] | a_[3])) || lib_due()) { push16(a_[3]); push16(a_[2]); push16(a_[1]); push16(a_[0]); CALLF(0x0110, 0x181d, 0x1d2f); } else { GAME_STACK(4, 0x1d2f); { uint32_t a_l = (uint32_t)a_[1] << 16 | a_[0], b_l = (uint32_t)a_[3] << 16 | a_[2], v_; game_ldiv_stack((uint16_t)(rSP - 12), GAME_LUNSIGNED, a_l, b_l); v_ = game_ldiv(a_l, b_l, GAME_LUNSIGNED); rAX = (uint16_t)v_; rDX = (uint16_t)(v_ >> 16); } }
 	SET_BPW(-0x74, rAX);
 	rDX = BPW(-0x68);
 	rAX = BPW(-0x6a);
@@ -3672,12 +3673,12 @@ L_2277:;
 	rDX = (uint16_t)alu_add(rDX, BPW(-0x94), 0, 2, 0x3f);
 	SET_BPW(-0x98, rDX);
 	SET_BPW(-0x9a, rAX);
-	push16(0);
-	push16(BPW(-0x74));
-	push16(BPW(-0x98));
-	push16(BPW(-0x9a));
+	a_[3] = 0;
+	a_[2] = BPW(-0x74);
+	a_[1] = BPW(-0x98);
+	a_[0] = BPW(-0x9a);
 	IC(14);
-	CALLF(0x0110, 0x181d, 0x22a3);
+	if (unlikely(!(a_[2] | a_[3])) || lib_due()) { push16(a_[3]); push16(a_[2]); push16(a_[1]); push16(a_[0]); CALLF(0x0110, 0x181d, 0x22a3); } else { GAME_STACK(4, 0x22a3); { uint32_t a_l = (uint32_t)a_[1] << 16 | a_[0], b_l = (uint32_t)a_[3] << 16 | a_[2], v_; game_ldiv_stack((uint16_t)(rSP - 12), GAME_LUNSIGNED, a_l, b_l); v_ = game_ldiv(a_l, b_l, GAME_LUNSIGNED); rAX = (uint16_t)v_; rDX = (uint16_t)(v_ >> 16); } }
 	SET_BPW(-0x9c, rAX);
 	rAX = BPW(-0x96);
 	rAX = (uint16_t)alu_add(rAX, rAX, 0, 2, 0x0);
@@ -4300,7 +4301,7 @@ int rw_listh_0038(void)
 	if (cond(4))
 		goto L_009c;
 	les_bx(0xa);
-	rBX = ESW(0x30);
+	rBX = TANK_ES->team;
 	rBX = (uint16_t)alu_imul(rBX, 0x16, 2, 0x0);
 	{ uint32_t A = LIN(sDS, (uint16_t)(rBX + 0xe1ee)); (void)alu_sub(rd16(A), 0x2, 0, 2, 0x8); }
 	IC(5);
@@ -4308,7 +4309,7 @@ int rw_listh_0038(void)
 		goto L_009c;
 	SET_BPW(-0x12, 0x6);
 	les_bx(0xa);
-	rAX = ESW(TANK_TEAM);
+	rAX = TANK_ES->team;
 	rAX = (uint16_t)alu_imul(rAX, 0x16, 2, 0x0);
 	rAX = (uint16_t)alu_add(rAX, 0xe1ec, 0, 2, 0x3f);
 	push16(sDS);

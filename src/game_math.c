@@ -1,6 +1,6 @@
 /*
- * The game's random numbers, Borland's rand(), long multiply and float to
- * long as real C functions (src/game.h). They give the same numbers as the
+ * The game's random numbers, Borland's rand(), long multiply, division and
+ * shifts and float to long as real C functions (src/game.h). They give the same numbers as the
  * game's own, which --rewrite-check compares on every call.
  */
 #include <math.h>
@@ -53,4 +53,75 @@ uint32_t game_ftol(double v)
 	if (!(t >= -9223372036854775808.0 && t < 9223372036854775808.0))
 		return 0; /* the low half of 0x8000000000000000 */
 	return (uint32_t)(uint64_t)(int64_t)t;
+}
+
+uint32_t game_ldiv(uint32_t a, uint32_t b, int how)
+{
+	int na, nb;
+	uint32_t r;
+
+	if (how & GAME_LUNSIGNED)
+		return how & GAME_LMOD ? a % b : a / b;
+	na = (int32_t)a < 0;
+	nb = (int32_t)b < 0;
+	if (na)
+		a = 0u - a;
+	if (nb)
+		b = 0u - b;
+	if (how & GAME_LMOD) {
+		r = a % b;
+		return na ? 0u - r : r;
+	}
+	r = a / b;
+	return na != nb ? 0u - r : r;
+}
+
+/* the original pushes BP, SI and DI, and on its long way (divisor or
+ * dividend 65536 and up, as 32-bit numbers) a word of how plus the signs */
+void game_ldiv_stack(uint16_t sp0, int how, uint32_t a, uint32_t b)
+{
+	wrs16(SSA((uint16_t)(sp0 - 2)), rBP);
+	wrs16(SSA((uint16_t)(sp0 - 4)), rSI);
+	wrs16(SSA((uint16_t)(sp0 - 6)), rDI);
+	if (b >> 16 || a >> 16) {
+		uint16_t w = (uint16_t)how;
+		if (!(how & GAME_LUNSIGNED)) {
+			if ((int32_t)a < 0)
+				w |= 0xc;
+			if ((int32_t)b < 0)
+				w ^= 4;
+		}
+		wrs16(SSA((uint16_t)(sp0 - 8)), w);
+	}
+}
+
+uint32_t game_lshl(uint32_t v, uint8_t n)
+{
+	uint8_t m;
+
+	if (n < 16)
+		return v << n;
+	m = (uint8_t)((n - 16) & 0x1f);
+	return m < 16 ? (uint32_t)(uint16_t)((uint16_t)v << m) << 16 : 0;
+}
+
+uint32_t game_lsar(uint32_t v, uint8_t n)
+{
+	int16_t hi = (int16_t)(v >> 16);
+	uint8_t m;
+
+	if (n < 16)
+		return (uint32_t)((int32_t)v >> n);
+	m = (uint8_t)((n - 16) & 0x1f);
+	return ((uint32_t)(uint16_t)(hi >> (m < 16 ? m : 15))) | (hi < 0 ? 0xffff0000u : 0);
+}
+
+uint32_t game_lshr(uint32_t v, uint8_t n)
+{
+	uint8_t m;
+
+	if (n < 16)
+		return v >> n;
+	m = (uint8_t)((n - 16) & 0x1f);
+	return m < 16 ? (uint16_t)((uint16_t)(v >> 16) >> m) : 0;
 }

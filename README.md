@@ -156,6 +156,9 @@ printf leaves on the stack in one place, so a match with the host's can go other
 The game's random numbers, its long arithmetic and its low-level file reads, writes and
 seeks, date and time are real C functions (`src/game_math.c`, `src/game_io.c`) on the
 port's own files and clock, and the rewritten code calls them directly.
+The long division and shifts, the round shapes' aspect and points (`src/game_draw.c`),
+and opening, creating, deleting, renaming and finding files are real C functions too, and
+the rewritten code reads and writes the tanks' records as a C struct (`src/tank.h`).
 
 On GitHub Actions the `replays` job downloads the shareware game from the original port's
 v0.3.4 release (checked against a fixed checksum), recompiles it and runs

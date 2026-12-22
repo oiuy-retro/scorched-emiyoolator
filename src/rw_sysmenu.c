@@ -13,6 +13,7 @@
  * where the translated code has them.
  */
 #include "rewrite_impl.h"
+#include "tank.h"
 #include "dg_names.h"
 #include "hal.h"
 #include "x87.h"
@@ -385,14 +386,14 @@ int rw_sliders_0436(void)
 L_04c8:;
 	rBX = rSI;
 	rBX = (uint16_t)alu_imul(rBX, 0xca, 2, 0x21);
-	push16((uint16_t)(rd16(LIN(sDS, (uint16_t)(rBX + 0xd582)))));
+	push16((uint16_t)(TANK_DS(rBX)->w_1a));
 	IC(4);
 	CALLF(0x3fb1, 0x028f, 0x04d7);
 	rCX = pop16();
 	rBX = rSI;
 	rBX = (uint16_t)alu_imul(rBX, 0xca, 2, 0x0);
-	push16((uint16_t)(rd16(LIN(sDS, (uint16_t)(rBX + 0xd620)))));
-	push16((uint16_t)(rd16(LIN(sDS, (uint16_t)(rBX + 0xd61e)))));
+	push16((uint16_t)(HI16(TANK_DS(rBX)->name)));
+	push16((uint16_t)(LO16(TANK_DS(rBX)->name)));
 	les_bx(0x6);
 	rAX = ESW(0x2);
 	rDX = rSI;
@@ -1496,14 +1497,14 @@ int rw_score_0001(void)
 L_0033:;
 	rBX = rSI;
 	rBX = (uint16_t)alu_imul(rBX, 0xca, 2, 0x0);
-	{ uint32_t A = LIN(sDS, (uint16_t)(rBX + 0xd580)); (void)alu_sub(rd16(A), 0x0, 0, 2, 0x8); }
+	{ (void)alu_sub(TANK_DS(rBX)->w_18, 0x0, 0, 2, 0x8); }
 	IC(4);
 	if (cond(4))
 		goto L_0089;
 	rBX = rSI;
 	rBX = (uint16_t)alu_imul(rBX, 0xca, 2, 0x0);
-	rCX = (uint16_t)(rd16(LIN(sDS, (uint16_t)(rBX + 0xd60c))));
-	rBX = (uint16_t)(rd16(LIN(sDS, (uint16_t)(rBX + 0xd60a))));
+	rCX = (uint16_t)(TANK_DS(rBX)->w_a4);
+	rBX = (uint16_t)(TANK_DS(rBX)->w_a2);
 	rDX = (uint16_t)alu_logic((uint32_t)(rDX) ^ (uint32_t)(rDX), 2, 0x3f);
 	rAX = 0x1e;
 	IC(7);
@@ -1515,7 +1516,7 @@ L_0033:;
 	x87_fst_m64(SSA(rBP - 0x8), 1);
 	rBX = rSI;
 	rBX = (uint16_t)alu_imul(rBX, 0xca, 2, 0x0);
-	rAX = (uint16_t)(rd16(LIN(sDS, (uint16_t)(rBX + 0xd5fe))));
+	rAX = (uint16_t)(TANK_DS(rBX)->w_96);
 	rAX = (uint16_t)alu_add(rAX, rAX, 0, 2, 0x0);
 	SET_BPW(-0xc, rAX);
 	x87_fild_m16(SSA(rBP - 0xc));
@@ -1551,7 +1552,7 @@ L_00b0:;
 L_00b4:;
 	rBX = rSI;
 	rBX = (uint16_t)alu_imul(rBX, 0xca, 2, 0x0);
-	{ uint32_t A = LIN(sDS, (uint16_t)(rBX + 0xd580)); (void)alu_sub(rd16(A), 0x0, 0, 2, 0x3f); }
+	{ (void)alu_sub(TANK_DS(rBX)->w_18, 0x0, 0, 2, 0x3f); }
 	IC(4);
 	if (cond(4))
 		goto L_00e9;

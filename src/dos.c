@@ -78,6 +78,16 @@ static void ok(void)
 	set_cf(0);
 }
 
+/* for the functions that give minus a DOS error: 0 for 0, else -err, kept
+ * for INT 21h 59h as fail() keeps it */
+static int dos_error(int err)
+{
+	if (!err)
+		return 0;
+	last_error = (uint16_t)err;
+	return -err;
+}
+
 static void read_str(uint16_t seg, uint16_t off, char *out, int max)
 {
 	int i;
@@ -418,11 +428,10 @@ static struct tm file_tm(time_t mtime)
 	return tm;
 }
 
-static void fill_dta(const char *dir, const char *name)
+static void fill_dta(uint32_t a, const char *dir, const char *name)
 {
 	char path[1024];
 	struct stat st;
-	uint32_t a = LIN(dta_seg, dta_off);
 	struct tm tm;
 	char up[13];
 	int i;
@@ -485,7 +494,9 @@ static void search_read(Search *s)
 		qsort(s->names, (size_t)s->n, sizeof(char *), cmp_name);
 }
 
-static void find_next_in(int id)
+/* the next match of search id into the DTA at dta (its first two bytes keep
+ * the search's number); 0, or minus the DOS error */
+static int find_next_in(int id, uint32_t dta)
 {
 	Search *s = &searches[id];
 
@@ -500,24 +511,26 @@ static void find_next_in(int id)
 			continue;
 		if (S_ISDIR(st.st_mode) && !(s->attr & 0x10))
 			continue;
-		fill_dta(s->dir, name);
-		wr8(LIN(dta_seg, dta_off), (uint8_t)id);
-		wr8(LIN(dta_seg, dta_off + 1), 0xA5);
-		ok();
-		return;
+		fill_dta(dta, s->dir, name);
+		wr8(dta, (uint8_t)id);
+		wr8(dta + 1, 0xA5);
+		return 0;
 	}
 	search_free(s);
 	s->used = 0;
-	fail(18);
+	return -18;
 }
 
-static void find_first(void)
+/* find first / find next (INT 21h 4Eh, 4Fh, and the game's findfirst() and
+ * findnext(), src/game_io.c) into the DTA at seg:off; 0, or minus the DOS
+ * error */
+int dos_find_first(const char *pattern, uint8_t attr, uint16_t seg, uint16_t off)
 {
 	char dospath[128], dir[1024], *slash;
 	const char *pat;
-	int id;
+	int id, r;
 
-	read_str(sDS, rDX, dospath, sizeof(dospath));
+	snprintf(dospath, sizeof(dospath), "%s", pattern);
 	for (id = 0; id < MAX_SEARCH && searches[id].used; id++)
 		;
 	if (id == MAX_SEARCH) {
@@ -531,10 +544,8 @@ static void find_first(void)
 	if (slash) {
 		*slash = 0;
 		pat = slash + 1;
-		if (!host_path(dospath[0] ? dospath : "\\", dir, sizeof(dir))) {
-			fail(3);
-			return;
-		}
+		if (!host_path(dospath[0] ? dospath : "\\", dir, sizeof(dir)))
+			return dos_error(3);
 	} else {
 		pat = dospath[0] && dospath[1] == ':' ? dospath + 2 : dospath;
 		if (!host_path(".", dir, sizeof(dir)))
@@ -543,23 +554,20 @@ static void find_first(void)
 	searches[id].used = 1;
 	snprintf(searches[id].dir, sizeof(searches[id].dir), "%s", dir);
 	snprintf(searches[id].pattern, sizeof(searches[id].pattern), "%s", pat);
-	searches[id].attr = rCL;
+	searches[id].attr = attr;
 	search_read(&searches[id]);
-	find_next_in(id);
-	if (rAX == 18) {
-		/* "no more files" from the first call is "file not found" */
-		fail(2);
-	}
+	r = find_next_in(id, LIN(seg, off));
+	/* "no more files" from the first call is "file not found" */
+	return dos_error(r == -18 ? 2 : -r);
 }
 
-static void find_next(void)
+int dos_find_next(uint16_t seg, uint16_t off)
 {
-	int id = rd8(LIN(dta_seg, dta_off));
-	if (id >= MAX_SEARCH || rd8(LIN(dta_seg, dta_off + 1)) != 0xA5 || !searches[id].used) {
-		fail(18);
-		return;
-	}
-	find_next_in(id);
+	uint32_t dta = LIN(seg, off);
+	int id = rd8(dta);
+	if (id >= MAX_SEARCH || rd8(dta + 1) != 0xA5 || !searches[id].used)
+		return dos_error(18);
+	return dos_error(-find_next_in(id, dta));
 }
 
 /* ---- the program's own clock for dates ------------------------------------------- */
@@ -692,6 +700,80 @@ int dos_file_close(uint16_t h)
 		handles[h] = -1;
 	}
 	return 0;
+}
+
+/* ---- files by name, for INT 21h and the game's own C functions ------------------- */
+
+/* open (INT 21h 3Dh): mode as AL; the handle, or minus the DOS error */
+int32_t dos_file_open(const char *name, uint8_t mode)
+{
+	char path[1024];
+	int fd, h, m = mode & 3;
+	if (strcasecmp(name, "CON") == 0 || strcasecmp(name, "NUL") == 0)
+		return 1;
+	if (!host_path(name, path, sizeof(path)))
+		return dos_error(3);
+	fd = open(path, m == 0 ? O_RDONLY : m == 1 ? O_WRONLY : O_RDWR);
+	if (fd < 0) {
+		LOG("dos: open %s failed", name);
+		return dos_error(2);
+	}
+	h = new_handle(fd);
+	if (h < 0) {
+		close(fd);
+		return dos_error(4);
+	}
+	LOG("dos: open %s (mode %d) -> %d", name, m, h);
+	return h;
+}
+
+/* create (INT 21h 3Ch; 5Bh with only_new): the handle, or minus the DOS error */
+int32_t dos_file_create(const char *name, int only_new)
+{
+	char path[1024];
+	int fd, h, flags = only_new ? O_RDWR | O_CREAT | O_EXCL : O_RDWR | O_CREAT | O_TRUNC;
+	if (!host_path(name, path, sizeof(path)))
+		return dos_error(3);
+	fd = open(path, flags, 0644);
+	if (fd < 0)
+		return dos_error(errno == EEXIST ? 80 : 5);
+	h = new_handle(fd);
+	if (h < 0) {
+		close(fd);
+		return dos_error(4);
+	}
+	LOG("dos: create %s -> %d", name, h);
+	return h;
+}
+
+/* delete (INT 21h 41h): 0, or minus the DOS error */
+int dos_file_delete(const char *name)
+{
+	char path[1024];
+	if (!host_path(name, path, sizeof(path)) || unlink(path) != 0)
+		return dos_error(2);
+	LOG("dos: delete %s", name);
+	return 0;
+}
+
+/* rename (INT 21h 56h): 0, or minus the DOS error */
+int dos_file_rename(const char *from, const char *to)
+{
+	char path[1024], path2[1024];
+	if (!host_path(from, path, sizeof(path)) || !host_path(to, path2, sizeof(path2)) || rename(path, path2) != 0)
+		return dos_error(2);
+	return 0;
+}
+
+/* attributes (INT 21h 43h): with set 0 the file's (a directory or a
+ * file), with set 1 attr itself (nothing is changed); minus the DOS error */
+int32_t dos_file_attr(const char *name, int set, uint16_t attr)
+{
+	char path[1024];
+	struct stat st;
+	if (!host_path(name, path, sizeof(path)) || stat(path, &st) != 0)
+		return dos_error(2);
+	return set ? attr : S_ISDIR(st.st_mode) ? 0x10 : 0x20;
 }
 
 /* ---- INT 21h ------------------------------------------------------------------------ */
@@ -858,66 +940,33 @@ void dos_int21(void)
 		break;
 	}
 	case 0x3C: case 0x5A: case 0x5B: { /* create */
-		int fd, h, flags = O_RDWR | O_CREAT | O_TRUNC;
+		int32_t r;
 		if (ah == 0x5A) {
-			/* temp file: DS:DX = path ending in '\', name appended */
-			uint16_t off = rDX;
+			/* temp file: DS:DX = path ending in '\\', name appended */
 			read_str(sDS, rDX, name, sizeof(name));
-			off = (uint16_t)(off + strlen(name));
 			snprintf(name + strlen(name), sizeof(name) - strlen(name), "TMP%05u.$$$", (unsigned)(time_us() % 100000));
 			write_str(sDS, rDX, name);
-			(void)off;
 		} else {
 			read_str(sDS, rDX, name, sizeof(name));
 		}
-		if (ah == 0x5B)
-			flags = O_RDWR | O_CREAT | O_EXCL;
-		if (!host_path(name, path, sizeof(path))) {
-			fail(3);
+		r = dos_file_create(name, ah == 0x5B);
+		if (r < 0) {
+			fail((uint16_t)-r);
 			break;
 		}
-		fd = open(path, flags, 0644);
-		if (fd < 0) {
-			fail(errno == EEXIST ? 80 : 5);
-			break;
-		}
-		h = new_handle(fd);
-		if (h < 0) {
-			close(fd);
-			fail(4);
-			break;
-		}
-		LOG("dos: create %s -> %d", name, h);
-		rAX = (uint16_t)h;
+		rAX = (uint16_t)r;
 		ok();
 		break;
 	}
 	case 0x3D: { /* open */
-		int fd, h, mode = rAL & 3;
+		int32_t r;
 		read_str(sDS, rDX, name, sizeof(name));
-		if (strcasecmp(name, "CON") == 0 || strcasecmp(name, "NUL") == 0) {
-			rAX = 1;
-			ok();
+		r = dos_file_open(name, rAL);
+		if (r < 0) {
+			fail((uint16_t)-r);
 			break;
 		}
-		if (!host_path(name, path, sizeof(path))) {
-			fail(3);
-			break;
-		}
-		fd = open(path, mode == 0 ? O_RDONLY : mode == 1 ? O_WRONLY : O_RDWR);
-		if (fd < 0) {
-			LOG("dos: open %s failed", name);
-			fail(2);
-			break;
-		}
-		h = new_handle(fd);
-		if (h < 0) {
-			close(fd);
-			fail(4);
-			break;
-		}
-		LOG("dos: open %s (mode %d) -> %d", name, mode, h);
-		rAX = (uint16_t)h;
+		rAX = (uint16_t)r;
 		ok();
 		break;
 	}
@@ -945,15 +994,17 @@ void dos_int21(void)
 		ok();
 		break;
 	}
-	case 0x41:
+	case 0x41: {
+		int r;
 		read_str(sDS, rDX, name, sizeof(name));
-		if (!host_path(name, path, sizeof(path)) || unlink(path) != 0) {
-			fail(2);
+		r = dos_file_delete(name);
+		if (r < 0) {
+			fail((uint16_t)-r);
 			break;
 		}
-		LOG("dos: delete %s", name);
 		ok();
 		break;
+	}
 	case 0x42: { /* seek */
 		int64_t r = dos_file_seek(rBX, (int32_t)(((uint32_t)rCX << 16) | rDX), rAL);
 		if (r < 0) {
@@ -966,14 +1017,14 @@ void dos_int21(void)
 		break;
 	}
 	case 0x43: {
-		struct stat st;
+		int32_t r;
 		read_str(sDS, rDX, name, sizeof(name));
-		if (!host_path(name, path, sizeof(path)) || stat(path, &st) != 0) {
-			fail(2);
+		r = dos_file_attr(name, rAL != 0, rCX);
+		if (r < 0) {
+			fail((uint16_t)-r);
 			break;
 		}
-		if (rAL == 0)
-			rCX = S_ISDIR(st.st_mode) ? 0x10 : 0x20;
+		rCX = (uint16_t)r;
 		ok();
 		break;
 	}
@@ -1056,20 +1107,34 @@ void dos_int21(void)
 	case 0x4D:
 		rAX = return_code;
 		break;
-	case 0x4E: find_first(); break;
-	case 0x4F: find_next(); break;
+	case 0x4E: case 0x4F: {
+		int r;
+		if (ah == 0x4E) {
+			read_str(sDS, rDX, name, sizeof(name));
+			r = dos_find_first(name, rCL, dta_seg, dta_off);
+		} else {
+			r = dos_find_next(dta_seg, dta_off);
+		}
+		if (r < 0) {
+			fail((uint16_t)-r);
+			break;
+		}
+		ok();
+		break;
+	}
 	case 0x50:
 		break;
 	case 0x51: case 0x62:
 		rBX = PSP_SEG;
 		break;
 	case 0x56: {
-		char to[256], path2[1024];
+		char to[256];
+		int r;
 		read_str(sDS, rDX, name, sizeof(name));
 		read_str(sES, rDI, to, sizeof(to));
-		if (!host_path(name, path, sizeof(path)) || !host_path(to, path2, sizeof(path2)) ||
-		    rename(path, path2) != 0) {
-			fail(2);
+		r = dos_file_rename(name, to);
+		if (r < 0) {
+			fail((uint16_t)-r);
 			break;
 		}
 		ok();

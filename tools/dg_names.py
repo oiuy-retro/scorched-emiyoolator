@@ -43,6 +43,7 @@ fails stops the tool.
 import re
 import struct
 import sys
+sys.path.insert(0, 'tools')
 
 EXE = 'Original_EXE/SCORCH.EXE'
 OUT = 'src/dg_names.h'
@@ -85,6 +86,13 @@ def known():
         return {}
 
 
+def plain_src(p):
+    """a rewrite's source with the tanks' fields as plain word accesses
+    (tools/tank_struct.py), as the evidence below reads it"""
+    import tank_struct
+    return tank_struct.plain(open(p).read())
+
+
 def unnamed(t, names):
     """t with the names in the rewrites' accesses back as offsets"""
     def sub(m):
@@ -99,7 +107,7 @@ def unnamed(t, names):
 
 
 def settings():
-    src = unnamed(open('src/rw_rest.c').read(), known())
+    src = unnamed(plain_src('src/rw_rest.c'), known())
     b = re.search(r'\nint rw_config_0005\(void\)\n\{\n(.*?)\n\}\n', src, re.S)
     check(b, 'the settings reader (rw_config_0005) is not in src/rw_rest.c')
     parts = re.split(r'push16\(0x([0-9a-f]+)\);\n\tIC\(\d+\);\n\tCALLF\(0x157a, 0x00d4', b.group(1))
@@ -201,7 +209,7 @@ def text_at(o):
 
 def tanks():
     """the tanks' records and the fields the code shows: (DG names, TANK names)"""
-    play = unnamed(open('src/rw_play.c').read(), known())
+    play = unnamed(plain_src('src/rw_play.c'), known())
     turn = body(play, 'play_0c62')
     # it keeps its tank (bp+6, a far pointer) in 5182
     check(re.search(r'rDX = BPW\(0x8\);\n\trAX = BPW\(0x6\);\n\tSET_DGW\(0x5184, rDX\);\n\tSET_DGW\(0x5182, rAX\);', turn),
@@ -236,7 +244,7 @@ def tanks():
     n = 0
     for p in __import__('glob').glob('src/rw_*.c'):
         n += len(re.findall(r'alu_imul\(rAX, 0xca, 2, 0x0\);\n\trAX = \(uint16_t\)alu_add\(rAX, 0xd568,',
-                            unnamed(open(p).read(), known())))
+                            unnamed(plain_src(p), known())))
     check(n >= 4, 'the tanks\' records are no longer found as d568 + 0xCA * n')
     # 0320 sets a tank up for a game (its tank at bp+6): every item's count,
     # a word in the table at the far pointer +b2, to 0 for the 48 items of
@@ -267,11 +275,11 @@ def tanks():
           'player_0819 no longer gives the big number at +ba as the score')
     # the scores screen writes "Team %d" with the tank's +30 plus one, and
     # 1199:0038 (a tank's cash, at bp+a) takes its team's record by +30
-    sc = unnamed(open('src/rw_screens.c').read(), known())
+    sc = unnamed(plain_src('src/rw_screens.c'), known())
     check(cstr(0x4fd8) == 'Team %d' and re.search(r'rAX = ESW\(0x30\);\n\trAX = \(uint16_t\)alu_inc\(rAX, 2, 0x3e\);\n\t'
                                                     r'push16\(rAX\);\n\tpush16\(sDS\);\n\tpush16\(0x4fd8\);', sc),
           'the scores screen no longer writes the tank\'s team')
-    lh = body(unnamed(open('src/rw_util.c').read(), known()), 'listh_0038')
+    lh = body(unnamed(plain_src('src/rw_util.c'), known()), 'listh_0038')
     check(re.search(r'les_bx\(0xa\);\n\trBX = ESW\(0x30\);\n\trBX = \(uint16_t\)alu_imul\(rBX, 0x16', lh),
           'listh_0038 no longer finds the tank\'s team record')
     dg = [(0x5182, 'CUR_TANK', 'far pointer: the tank whose turn it is (the turn routine keeps its tank here)'),
