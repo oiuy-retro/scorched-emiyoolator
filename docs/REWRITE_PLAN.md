@@ -588,6 +588,44 @@ and is not named yet.
 Checks: as before; every poll clock session's trace, frames, sounds and states are
 identical to the translated code's and to the checksums recorded before.
 
+*Stage 26: real C functions, the files and the clock, more names, saving.* The first of
+the game's functions are real C functions (`src/game.h`): C arguments, a C result, the
+game's data where it lives, and no simulated registers, stack or instruction count.
+`src/game_math.c` has the random numbers (r250 and random(n), and Borland's rand(),
+which fills their table), the long multiply and float to long; `src/game_io.c` has
+Borland's low-level read, write, lseek and close and getdate and gettime, on the port's
+own files and clock (`src/dos.c` now does that work in C functions, `dos_file_read` and
+the rest, which its INT 21h calls as well), with `_openfd[]`, errno and `_doserrno` kept
+as Borland's. The translated code reaches them through thin adapters in
+`src/rewrite.c` and `src/rw_crt*.c`, and `tools/lib_calls.py` turned 223 of the
+rewrites' calls of the maths ones into direct C calls (`GAME_STACK`: 97 float to long,
+94 random, 30 long multiply, 2 rand); a call stays where the flags it leaves are read
+after it. For the shop's uninitialised read the direct calls still write their
+argument words and return address below the stack pointer. The checks know the new
+functions' conventions: an int result in AX only, the long multiply's CX and the flags
+its own, no result for getdate and gettime, and the stack below the stack pointer dead
+for each. The trace leaves out a helper's AX and DX on its start where its code sets
+them before reading them, now also past unconditional jumps, and the registers an
+interrupt handler borrows from the code it interrupted.
+
+New names (`tools/dg_names.py`): `TANK_SCORE` (+0xBA: the score routine 2b26:0819
+gives that big number as a tank's score, except with SCORING 2, where it is the cash
+plus the items' worth) and `TANK_TEAM` (+0x30: the scores screen writes "Team %d" with
+it plus one, and 1199:0038 takes the team's record by it).
+
+Save Game is not a full-version feature: the game lets it be used only in the shop,
+which is why the System Menu session found it greyed out. A new session on the poll
+clock, `tests/savegame.txt` (62 s, set up as `items`), opens the System Menu with F1
+in the shop before the first round, saves the game as MYSAVE, buys two items, restores
+MYSAVE, leaves the shop and plays on. Its checksums were recorded with stage 25's build.
+It reaches 12 functions no session ran; 10 are now rewrites (`src/rw_save.c`: the save
+dialog, the saved game's number formatting and writing, a second set of timer and
+keyboard interrupt handlers and runtime helpers), checked by the trace: 875 of 1,155
+in C. Two stay translated: 0110:2678 is a place inside Borland's printf engine that a
+jump table reaches, not a function, and 0110:309a works on the flags register itself
+(pushf, popf).
+Checks: as before, with the new session.
+
 ### 11. No simulated processor left
 
 When the coverage report shows no translated function runs in any recording, the

@@ -149,7 +149,7 @@ L_0101:;
 	rCX = pop16();
 	rBX = pop16();
 	IC(13);
-	CALLF(0x0110, 0x17a6, 0x011e);
+	GAME_STACK_PUSHED(0x011e); { uint32_t p_ = game_lxmul((uint32_t)rDX << 16 | rAX, (uint32_t)rCX << 16 | rBX); rAX = (uint16_t)p_; rDX = (uint16_t)(p_ >> 16); }
 	rDX = (uint16_t)alu_add(rDX, DGW(0xee9e), 0, 2, 0x3f);
 	les_bx(0xe);
 	wr16(LIN(sES, rBX), rDX);
@@ -167,7 +167,7 @@ L_012a:;
 	rCX = pop16();
 	rBX = pop16();
 	IC(9);
-	CALLF(0x0110, 0x17a6, 0x013b);
+	GAME_STACK_PUSHED(0x013b); { uint32_t p_ = game_lxmul((uint32_t)rDX << 16 | rAX, (uint32_t)rCX << 16 | rBX); rAX = (uint16_t)p_; rDX = (uint16_t)(p_ >> 16); }
 	rDX = (uint16_t)alu_add(rDX, DGW(0xee9c), 0, 2, 0x0);
 	les_bx(0xa);
 	wr16(LIN(sES, rBX), rDX);
@@ -1268,10 +1268,10 @@ int rw_fxs_000f(void)
 	STACK_CHECK(5, 0x0020);
 	rAX = DGW(0xef3c);
 	rAX = (uint16_t)alu_sub(rAX, DGW(0xef42), 0, 2, 0x3f);
-	push16(rAX);
+	a_[0] = rAX;
 	IC(4);
-	CALLF(0x2d09, 0x048b, 0x002d);
-	rCX = pop16();
+	GAME_STACK(1, 0x002d); rAX = game_random(a_[0]);
+	rCX = a_[0];
 	rAX = (uint16_t)alu_add(rAX, DGW(0xef42), 0, 2, 0x0);
 	rDI = rAX;
 	rAX = DGW(0xef40);
@@ -1279,19 +1279,19 @@ int rw_fxs_000f(void)
 	SET_BPW(-0x2, rAX);
 	rAX = DGW(0xef3c);
 	rAX = (uint16_t)alu_sub(rAX, DGW(0xef42), 0, 2, 0x3f);
-	push16(rAX);
+	a_[0] = rAX;
 	IC(10);
-	CALLF(0x2d09, 0x048b, 0x0048);
-	rCX = pop16();
+	GAME_STACK(1, 0x0048); rAX = game_random(a_[0]);
+	rCX = a_[0];
 	rAX = (uint16_t)alu_add(rAX, DGW(0xef42), 0, 2, 0x0);
 	SET_BPW(-0x4, rAX);
 	rAX = DGW(0xef38);
 	rAX = (uint16_t)alu_sub(rAX, DGW(0xef40), 0, 2, 0x0);
 	rAX = (uint16_t)alu_add(rAX, 0xffec, 0, 2, 0x3f);
-	push16(rAX);
+	a_[0] = rAX;
 	IC(8);
-	CALLF(0x2d09, 0x048b, 0x0060);
-	rCX = pop16();
+	GAME_STACK(1, 0x0060); rAX = game_random(a_[0]);
+	rCX = a_[0];
 	rAX = (uint16_t)alu_add(rAX, DGW(0xef40), 0, 2, 0x0);
 	rAX = (uint16_t)alu_add(rAX, 0x14, 0, 2, 0x0);
 	SET_BPW(-0x6, rAX);
@@ -2040,6 +2040,7 @@ L_013a:;
 /* 173c:0238: a short sound effect routine (calls tank_0465, random, 1b2e:0107, sfx_000c, sfx_029f) */
 int rw_sfx_0238(void)
 {
+	uint16_t a_[5]; /* a C library call's arguments (LIB_CALL) */
 	push16(rBP);
 	rBP = rSP;
 	STACK_CHECK(4, 0x0246);
@@ -2077,10 +2078,10 @@ L_026a:;
 	IC(2);
 	if (cond(5))
 		goto L_029b;
-	push16(0x64);
+	a_[0] = 0x64;
 	IC(2);
-	CALLF(0x2d09, 0x048b, 0x027f);
-	rCX = pop16();
+	GAME_STACK(1, 0x027f); rAX = game_random(a_[0]);
+	rCX = a_[0];
 	{ (void)alu_sub(rAX, DGW(DG_CFG_SUSPEND_DIRT), 0, 2, 0x3f); }
 	IC(3);
 	if (cond(13))

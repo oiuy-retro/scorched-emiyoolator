@@ -111,6 +111,15 @@ void bios_tick(void);
 int dos_load(const char *exe, const char *args);
 uint32_t dos_image_checksum(void);
 void dos_int21(void);
+/* the DOS calls' work as C functions (src/dos.c), for src/game_io.c too */
+typedef struct { uint16_t year; uint8_t month, day, weekday; } DosDate;
+typedef struct { uint8_t hour, minute, second, hundredth; } DosTime;
+DosDate dos_date(void);
+DosTime dos_time(void);
+int32_t dos_file_read(uint16_t h, uint16_t seg, uint16_t off, uint16_t n);
+int32_t dos_file_write(uint16_t h, uint16_t seg, uint16_t off, uint16_t n);
+int64_t dos_file_seek(uint16_t h, int32_t offset, uint8_t how);
+int dos_file_close(uint16_t h);
 void dos_shutdown(void);
 
 void pit_init(void);

@@ -348,7 +348,7 @@ int rw_player_0320(void)
 	les_bx(0x6);
 	SET_ESW(TANK_BLUE, rAX);
 	les_bx(0x6);
-	SET_ESW(0x30, rDI);
+	SET_ESW(TANK_TEAM, rDI);
 	les_bx(0x6);
 	SET_ESW(0x96, 0x0);
 	les_bx(0x6);
@@ -440,7 +440,7 @@ L_0456:;
 	push16(0);
 	push16(0);
 	rAX = BPW(0x6);
-	rAX = (uint16_t)alu_add(rAX, 0xba, 0, 2, 0x3f);
+	rAX = (uint16_t)alu_add(rAX, TANK_SCORE, 0, 2, 0x3f);
 	push16(BPW(0x8));
 	push16(rAX);
 	IC(9);
@@ -575,7 +575,7 @@ L_08a6:;
 	x87_reg(6, 0xf9);
 	x87_op_m64(X87_MUL, DSA(0x5820));
 	IC(25);
-	CALLF(0x0110, 0x14df, 0x08fa);
+	GAME_STACK_PUSHED(0x08fa); { uint32_t v_ = game_ftol(x87_pop()); rAX = (uint16_t)v_; rDX = (uint16_t)(v_ >> 16); }
 	push16(rDX);
 	push16(rAX);
 	push16(sSS);
@@ -655,7 +655,7 @@ L_0948:;
 L_098b:;
 	SET_BPW(-0x22, 0x2e);
 	rAX = BPW(0xa);
-	rAX = (uint16_t)alu_add(rAX, 0xba, 0, 2, 0x3f);
+	rAX = (uint16_t)alu_add(rAX, TANK_SCORE, 0, 2, 0x3f);
 	push16(BPW(0xc));
 	push16(rAX);
 	push16(BPW(0x8));
@@ -846,7 +846,7 @@ int rw_player_0b03(void)
 	rDX = (uint16_t)alu_logic((uint32_t)(rDX) ^ (uint32_t)(rDX), 2, 0x3f);
 	rAX = 0x3e8;
 	IC(9);
-	CALLF(0x0110, 0x17a6, 0x0b35);
+	GAME_STACK_PUSHED(0x0b35); { uint32_t p_ = game_lxmul((uint32_t)rDX << 16 | rAX, (uint32_t)rCX << 16 | rBX); rAX = (uint16_t)p_; rDX = (uint16_t)(p_ >> 16); }
 	push16(rDX);
 	push16(rAX);
 	IC(3);
@@ -1121,7 +1121,7 @@ int rw_player_0d78(void)
 	rAX = 0x64;
 	rBX = pop16();
 	IC(14);
-	CALLF(0x0110, 0x17a6, 0x0dbb);
+	GAME_STACK_PUSHED(0x0dbb); { uint32_t p_ = game_lxmul((uint32_t)rDX << 16 | rAX, (uint32_t)rCX << 16 | rBX); rAX = (uint16_t)p_; rDX = (uint16_t)(p_ >> 16); }
 	push16(rDX);
 	push16(rAX);
 	IC(3);
@@ -1156,7 +1156,7 @@ L_0dd5:;
 	x87_fild_m16(SSA(rBP - 0xc));
 	x87_op_m64(X87_MUL, SSA(rBP - 0xa));
 	IC(19);
-	CALLF(0x0110, 0x14df, 0x0e10);
+	GAME_STACK_PUSHED(0x0e10); { uint32_t v_ = game_ftol(x87_pop()); rAX = (uint16_t)v_; rDX = (uint16_t)(v_ >> 16); }
 	push16(rAX);
 	les_bx(0x6);
 	rAX = ESW(0x1e);
@@ -1164,7 +1164,7 @@ L_0dd5:;
 	x87_fild_m16(SSA(rBP - 0xc));
 	x87_op_m64(X87_MUL, SSA(rBP - 0xa));
 	IC(7);
-	CALLF(0x0110, 0x14df, 0x0e28);
+	GAME_STACK_PUSHED(0x0e28); { uint32_t v_ = game_ftol(x87_pop()); rAX = (uint16_t)v_; rDX = (uint16_t)(v_ >> 16); }
 	push16(rAX);
 	les_bx(0x6);
 	rAX = ESW(0x1c);
@@ -1172,7 +1172,7 @@ L_0dd5:;
 	x87_fild_m16(SSA(rBP - 0xc));
 	x87_op_m64(X87_MUL, SSA(rBP - 0xa));
 	IC(7);
-	CALLF(0x0110, 0x14df, 0x0e40);
+	GAME_STACK_PUSHED(0x0e40); { uint32_t v_ = game_ftol(x87_pop()); rAX = (uint16_t)v_; rDX = (uint16_t)(v_ >> 16); }
 	push16(rAX);
 	les_bx(0x6);
 	rAX = ESW(0x1a);
@@ -1243,7 +1243,7 @@ L_0e9f:;
 	rDX = (uint16_t)alu_logic((uint32_t)(rDX) ^ (uint32_t)(rDX), 2, 0x3f);
 	rAX = 0x3e8;
 	IC(9);
-	CALLF(0x0110, 0x17a6, 0x0ec3);
+	GAME_STACK_PUSHED(0x0ec3); { uint32_t p_ = game_lxmul((uint32_t)rDX << 16 | rAX, (uint32_t)rCX << 16 | rBX); rAX = (uint16_t)p_; rDX = (uint16_t)(p_ >> 16); }
 	push16(rDX);
 	push16(rAX);
 	IC(3);
@@ -1752,7 +1752,7 @@ L_1283:;
 	x87_reg(6, 0xf9);
 	x87_op_m32(X87_MUL, DSA(0x5830));
 	IC(12);
-	CALLF(0x0110, 0x14df, 0x12b2);
+	GAME_STACK_PUSHED(0x12b2); { uint32_t v_ = game_ftol(x87_pop()); rAX = (uint16_t)v_; rDX = (uint16_t)(v_ >> 16); }
 	rSI = rAX;
 	{ (void)alu_sub(rSI, 0x64, 0, 2, 0x8); }
 	IC(3);
@@ -4743,7 +4743,7 @@ int rw_tankui_00a5(void)
 	x87_fild_m16(SSA(rBP - 0xa));
 	x87_reg(6, 0xc1);
 	IC(8);
-	CALLF(0x0110, 0x14df, 0x0103);
+	GAME_STACK_PUSHED(0x0103); { uint32_t v_ = game_ftol(x87_pop()); rAX = (uint16_t)v_; rDX = (uint16_t)(v_ >> 16); }
 	push16(rAX);
 	x87_fld_m64(SSA(rBP - 0x8));
 	rSP = (uint16_t)alu_sub(rSP, 0x8, 0, 2, 0x3f);
@@ -4758,7 +4758,7 @@ int rw_tankui_00a5(void)
 	x87_fild_m16(SSA(rBP - 0xa));
 	x87_reg(6, 0xc1);
 	IC(8);
-	CALLF(0x0110, 0x14df, 0x0134);
+	GAME_STACK_PUSHED(0x0134); { uint32_t v_ = game_ftol(x87_pop()); rAX = (uint16_t)v_; rDX = (uint16_t)(v_ >> 16); }
 	push16(rAX);
 	les_bx(0x6);
 	push16(ESW(0x14));
@@ -4775,6 +4775,7 @@ int rw_tankui_00a5(void)
 /* 1386:014e: a small tank helper (calls random) */
 int rw_tankui_014e(void)
 {
+	uint16_t a_[5]; /* a C library call's arguments (LIB_CALL) */
 	push16(rBP);
 	rBP = rSP;
 	push16(rSI);
@@ -4845,10 +4846,10 @@ L_01bd:;
 	IC(1);
 	goto L_01da;
 L_01cd:;
-	push16(0x2);
+	a_[0] = 0x2;
 	IC(2);
-	CALLF(0x2d09, 0x048b, 0x01d4);
-	rCX = pop16();
+	GAME_STACK(1, 0x01d4); rAX = game_random(a_[0]);
+	rCX = a_[0];
 	{ (void)alu_sub(rAX, 0x1, 0, 2, 0x3f); }
 	IC(3);
 	if (cond(5))
@@ -4871,6 +4872,7 @@ L_01e4:;
 /* 1386:01e7: a small tank helper (calls random) */
 int rw_tankui_01e7(void)
 {
+	uint16_t a_[5]; /* a C library call's arguments (LIB_CALL) */
 	push16(rBP);
 	rBP = rSP;
 	push16(rSI);
@@ -4944,10 +4946,10 @@ L_025c:;
 	IC(1);
 	goto L_0279;
 L_026c:;
-	push16(0x2);
+	a_[0] = 0x2;
 	IC(2);
-	CALLF(0x2d09, 0x048b, 0x0273);
-	rCX = pop16();
+	GAME_STACK(1, 0x0273); rAX = game_random(a_[0]);
+	rCX = a_[0];
 	{ (void)alu_sub(rAX, 0x1, 0, 2, 0x3f); }
 	IC(3);
 	if (cond(5))
@@ -5191,7 +5193,7 @@ L_0130:;
 	rDX = (uint16_t)alu_logic((uint32_t)(rDX) ^ (uint32_t)(rDX), 2, 0x3f);
 	rAX = 0xa;
 	IC(11);
-	CALLF(0x0110, 0x17a6, 0x0153);
+	GAME_STACK_PUSHED(0x0153); { uint32_t p_ = game_lxmul((uint32_t)rDX << 16 | rAX, (uint32_t)rCX << 16 | rBX); rAX = (uint16_t)p_; rDX = (uint16_t)(p_ >> 16); }
 	rBX = pop16();
 	{ (void)alu_sub(rBX, rDX, 0, 2, 0x38); }
 	rDX = pop16();
@@ -6491,6 +6493,7 @@ L_0039:;
 /* 1254:00c9: a tank talk routine (comments.cpp) (calls random) */
 int rw_comment_00c9(void)
 {
+	uint16_t a_[5]; /* a C library call's arguments (LIB_CALL) */
 	push16(rBP);
 	rBP = rSP;
 	STACK_CHECK(4, 0x00d7);
@@ -6506,10 +6509,10 @@ int rw_comment_00c9(void)
 	return retf();
 L_00e7:;
 	les_bx(0x6);
-	push16((uint16_t)(rd16(LIN(sES, rBX))));
+	a_[0] = (uint16_t)(rd16(LIN(sES, rBX)));
 	IC(3);
-	CALLF(0x2d09, 0x048b, 0x00f2);
-	rCX = pop16();
+	GAME_STACK(1, 0x00f2); rAX = game_random(a_[0]);
+	rCX = a_[0];
 	rAX = (uint16_t)alu_shift(23, rAX, 2, 2, 0x0);
 	les_bx(0x6);
 	rDX = ESW(0x4);
@@ -6816,6 +6819,7 @@ L_035d:;
 /* 1254:0361: a tank talk routine (comments.cpp) (calls 1e1b:00da, random, comment_02c7, comment_04bd, comment_00c9) */
 int rw_comment_0361(void)
 {
+	uint16_t a_[5]; /* a C library call's arguments (LIB_CALL) */
 	enter(0x6);
 	STACK_CHECK(3, 0x0370);
 	rAX = BPW(0x6);
@@ -6856,10 +6860,10 @@ L_0396:;
 	IC(4);
 	if (cond(5))
 		goto L_03fa;
-	push16(0x64);
+	a_[0] = 0x64;
 	IC(2);
-	CALLF(0x2d09, 0x048b, 0x03bd);
-	rCX = pop16();
+	GAME_STACK(1, 0x03bd); rAX = game_random(a_[0]);
+	rCX = a_[0];
 	{ (void)alu_sub(rAX, 0x2, 0, 2, 0x3f); }
 	IC(3);
 	if (cond(5))
@@ -6867,10 +6871,10 @@ L_0396:;
 	rAX = DGW(DG_CFG_TALKING_TANKS);
 	SET_BPW(-0x6, rAX);
 	SET_DGW(DG_CFG_TALKING_TANKS, 0x1);
-	push16(0xa);
+	a_[0] = 0xa;
 	IC(5);
-	CALLF(0x2d09, 0x048b, 0x03d6);
-	rCX = pop16();
+	GAME_STACK(1, 0x03d6); rAX = game_random(a_[0]);
+	rCX = a_[0];
 	rAX = (uint16_t)alu_shift(23, rAX, 2, 2, 0x3f);
 	rBX = rAX;
 	push16((uint16_t)(rd16(LIN(sDS, (uint16_t)(rBX + 0x012c)))));
@@ -7010,10 +7014,10 @@ L_04e3:;
 	IC(1);
 	goto L_05ef;
 L_04e6:;
-	push16(0x64);
+	a_[0] = 0x64;
 	IC(2);
-	CALLF(0x2d09, 0x048b, 0x04ed);
-	rCX = pop16();
+	GAME_STACK(1, 0x04ed); rAX = game_random(a_[0]);
+	rCX = a_[0];
 	{ (void)alu_sub(rAX, DGW(DG_CFG_TALK_PROBABILITY), 0, 2, 0x3f); }
 	IC(3);
 	if (cond(12))

@@ -1217,6 +1217,7 @@ L_0a3f:;
 /* 24b1:0a43: a start-up and main loop routine (calls random, shop_0184, menu_1a52, player_0245, crt_1421, ftol and more; floating point; calls through a pointer) */
 int rw_main_0a43(void)
 {
+	uint16_t a_[5]; /* a C library call's arguments (LIB_CALL) */
 	enter(0x40);
 	push16(rSI);
 	push16(rDI);
@@ -1280,10 +1281,10 @@ L_0a94:;
 	rDI = rAX;
 	IC(2);
 L_0aa0:;
-	push16(DGW(DG_CFG_MAXPLAYERS));
+	a_[0] = DGW(DG_CFG_MAXPLAYERS);
 	IC(2);
-	CALLF(0x2d09, 0x048b, 0x0aa9);
-	rCX = pop16();
+	GAME_STACK(1, 0x0aa9); rAX = game_random(a_[0]);
+	rCX = a_[0];
 	SET_BPW(-0x6, rAX);
 	{ (void)alu_sub(rDI, BPW(-0x6), 0, 2, 0x3f); }
 	IC(4);
@@ -1369,10 +1370,10 @@ L_0b46:;
 	rDI = rAX;
 	IC(2);
 L_0b52:;
-	push16(DGW(DG_CFG_MAXPLAYERS));
+	a_[0] = DGW(DG_CFG_MAXPLAYERS);
 	IC(2);
-	CALLF(0x2d09, 0x048b, 0x0b5b);
-	rCX = pop16();
+	GAME_STACK(1, 0x0b5b); rAX = game_random(a_[0]);
+	rCX = a_[0];
 	SET_BPW(-0x6, rAX);
 	{ (void)alu_sub(rDI, BPW(-0x6), 0, 2, 0x3f); }
 	IC(4);
@@ -1478,10 +1479,10 @@ L_0c15:;
 	IC(6);
 	goto L_0d23;
 L_0c2b:;
-	push16(DGW(DG_CFG_MAXPLAYERS));
+	a_[0] = DGW(DG_CFG_MAXPLAYERS);
 	IC(2);
-	CALLF(0x2d09, 0x048b, 0x0c34);
-	rCX = pop16();
+	GAME_STACK(1, 0x0c34); rAX = game_random(a_[0]);
+	rCX = a_[0];
 	SET_DGW(0xe4f4, rAX);
 	push16(0x1);
 	push16(sSS);
@@ -1541,10 +1542,10 @@ L_0ca3:;
 	IC(1);
 	goto L_0d23;
 L_0cab:;
-	push16(DGW(DG_CFG_MAXPLAYERS));
+	a_[0] = DGW(DG_CFG_MAXPLAYERS);
 	IC(2);
-	CALLF(0x2d09, 0x048b, 0x0cb4);
-	rCX = pop16();
+	GAME_STACK(1, 0x0cb4); rAX = game_random(a_[0]);
+	rCX = a_[0];
 	SET_DGW(0xe4f4, rAX);
 	push16(0x1);
 	push16(sSS);
@@ -1677,7 +1678,7 @@ L_0da0:;
 	rSP = (uint16_t)alu_add(rSP, 0x10, 0, 2, 0x3f);
 	x87_op_m64(X87_MUL, DSA(0x5248));
 	IC(3);
-	CALLF(0x0110, 0x14df, 0x0def);
+	GAME_STACK_PUSHED(0x0def); { uint32_t v_ = game_ftol(x87_pop()); rAX = (uint16_t)v_; rDX = (uint16_t)(v_ >> 16); }
 	SET_BPW(-0x8, rAX);
 	(void)alu_sub(BPW(-0x8), 0x5a, 0, 2, 0x3f);
 	IC(3);

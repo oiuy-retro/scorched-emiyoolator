@@ -2,8 +2,9 @@
 # opens the game's System Menu, and the mouse picks, one after another:
 # Reassign Players, the Sound box, Restore Game (a file that isn't there: the
 # error message), New Game (answered with Esc), Clear Screen, Mass Kill (Yes:
-# the rankings), then Quit Game (Yes). Save Game is greyed out in the
-# shareware version, so it can't be recorded. tests/sysmenu.cfg: status bar on.
+# the rankings), then Quit Game (Yes). Save Game is greyed out here: the game
+# lets it be used only in the shop (tests/savegame.txt). tests/sysmenu.cfg:
+# status bar on.
 1500 key s
 2500 type Seth
 3200 key enter

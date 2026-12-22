@@ -696,6 +696,14 @@ double x87_st(int i)
 	return *st(i);
 }
 
+/* st(0), popped: the value a C function takes from the x87 */
+double x87_pop(void)
+{
+	double v = *st(0);
+	pop();
+	return v;
+}
+
 void x87_fld_m32(uint32_t a)
 {
 	push(rd_f32(a));

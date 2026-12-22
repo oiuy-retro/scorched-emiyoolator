@@ -5243,7 +5243,7 @@ L_1564:;
 	rDX = (uint16_t)alu_logic((uint32_t)(rDX) ^ (uint32_t)(rDX), 2, 0x3f);
 	rAX = 0xa;
 	IC(7);
-	CALLF(0x0110, 0x17a6, 0x15ad);
+	GAME_STACK_PUSHED(0x15ad); { uint32_t p_ = game_lxmul((uint32_t)rDX << 16 | rAX, (uint32_t)rCX << 16 | rBX); rAX = (uint16_t)p_; rDX = (uint16_t)(p_ >> 16); }
 	push16(rDX);
 	push16(rAX);
 	push16(sDS);
@@ -5482,7 +5482,7 @@ L_0073:;
 	CALLF(0x0110, 0x0fc8, 0x0085);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x3f);
 	IC(2);
-	CALLF(0x0110, 0x14df, 0x008d);
+	GAME_STACK_PUSHED(0x008d); { uint32_t v_ = game_ftol(x87_pop()); rAX = (uint16_t)v_; rDX = (uint16_t)(v_ >> 16); }
 	leave();
 	IC(2);
 	return retf();
@@ -6001,7 +6001,7 @@ int rw_unused2492_0006(void)
 	x87_fild_m16(SSA(rBP - 0x14));
 	x87_op_m64(X87_MUL, DSA(0x50da));
 	IC(12);
-	CALLF(0x0110, 0x14df, 0x0040);
+	GAME_STACK_PUSHED(0x0040); { uint32_t v_ = game_ftol(x87_pop()); rAX = (uint16_t)v_; rDX = (uint16_t)(v_ >> 16); }
 	SET_BPW(-0x12, rAX);
 	rBX = DGW(0xe4da);
 	rBX = (uint16_t)alu_add(rBX, rBX, 0, 2, 0x0);
@@ -7100,7 +7100,7 @@ L_0027:;
 	rCX = pop16();
 	rBX = pop16();
 	IC(11);
-	CALLF(0x0110, 0x17a6, 0x0043);
+	GAME_STACK_PUSHED(0x0043); { uint32_t p_ = game_lxmul((uint32_t)rDX << 16 | rAX, (uint32_t)rCX << 16 | rBX); rAX = (uint16_t)p_; rDX = (uint16_t)(p_ >> 16); }
 	SET_BPW(-0x4, rAX);
 	SET_BPW(-0x2, rDX);
 	x87_fild_m32(SSA(rBP - 0x4));
@@ -7112,7 +7112,7 @@ L_0027:;
 	x87_fild_m16(SSA(rBP - 0x4));
 	x87_reg(6, 0xf9);
 	IC(11);
-	CALLF(0x0110, 0x14df, 0x006c);
+	GAME_STACK_PUSHED(0x006c); { uint32_t v_ = game_ftol(x87_pop()); rAX = (uint16_t)v_; rDX = (uint16_t)(v_ >> 16); }
 	leave();
 	IC(2);
 	return retf();

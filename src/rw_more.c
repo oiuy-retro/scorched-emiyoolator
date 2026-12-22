@@ -47,7 +47,7 @@ int rw_listh_0714(void)
 	x87_fld_m64(DSA(0x5190));
 	x87_op_m32(X87_MUL, DSA(0x0124));
 	IC(5);
-	CALLF(0x0110, 0x14df, 0x076b);
+	GAME_STACK_PUSHED(0x076b); { uint32_t v_ = game_ftol(x87_pop()); rAX = (uint16_t)v_; rDX = (uint16_t)(v_ >> 16); }
 	push16(rDX);
 	push16(rAX);
 	push16(sSS);
@@ -200,7 +200,7 @@ int rw_round_06fc(void)
 	x87_op_m64(X87_MUL, DSA(0x512a));
 	x87_reg(6, 0xf9);
 	IC(13);
-	CALLF(0x0110, 0x14df, 0x0758);
+	GAME_STACK_PUSHED(0x0758); { uint32_t v_ = game_ftol(x87_pop()); rAX = (uint16_t)v_; rDX = (uint16_t)(v_ >> 16); }
 	push16(rAX);
 	rAX = BPW(0x6);
 	rDX = pop16();
@@ -2081,7 +2081,7 @@ L_0740:;
 	rDX = (uint16_t)alu_logic((uint32_t)(rDX) ^ (uint32_t)(rDX), 2, 0x3f);
 	rAX = 0xa;
 	IC(9);
-	CALLF(0x0110, 0x17a6, 0x0764);
+	GAME_STACK_PUSHED(0x0764); { uint32_t p_ = game_lxmul((uint32_t)rDX << 16 | rAX, (uint32_t)rCX << 16 | rBX); rAX = (uint16_t)p_; rDX = (uint16_t)(p_ >> 16); }
 	push16(rDX);
 	push16(rAX);
 	IC(3);
@@ -2117,6 +2117,7 @@ L_0795:;
 /* 35c2:0163: a ai_35c2 routine (calls random, main_0ff5, 3005:029a, aicom_0abc, ai_35c2_000a, 0163) */
 int rw_ai_35c2_0163(void)
 {
+	uint16_t a_[5]; /* a C library call's arguments (LIB_CALL) */
 	enter(0x1a);
 	push16(rSI);
 	push16(rDI);
@@ -2189,10 +2190,10 @@ L_01e7:;
 	IC(1);
 	goto L_02ef;
 L_01f6:;
-	push16(BPW(-0x4));
+	a_[0] = BPW(-0x4);
 	IC(2);
-	CALLF(0x2d09, 0x048b, 0x01fe);
-	rCX = pop16();
+	GAME_STACK(1, 0x01fe); rAX = game_random(a_[0]);
+	rCX = a_[0];
 	rAX = (uint16_t)alu_add(rAX, rAX, 0, 2, 0x0);
 	rDX = (uint16_t)((uint16_t)(rBP + 0xffe6));
 	rAX = (uint16_t)alu_add(rAX, rDX, 0, 2, 0x0);

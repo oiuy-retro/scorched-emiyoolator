@@ -1,0 +1,34 @@
+# savegame: a player against a computer player (set up as items, tests/items.cfg
+# copied to tests/savegame.cfg) who, in the shop before the first round, opens
+# the System Menu with F1 and saves the game as MYSAVE (Save Game: the game
+# lets it be used only in the shop), buys two items, then restores MYSAVE
+# (Restore Game: the purchases are gone), leaves the shop and fires a few times.
+1500 key s
+2500 type Seth
+3200 key enter
+4000 key enter
+5000 key esc
+5500 key tab
+6500 key m
+7500 key enter
+10000 key f1
+11500 key g
+13500 type mysave
+15500 key enter
+16500 mickeys -4000 -4000
+16560 mickeys 564 510
+16700 click
+20000 key down
+20150 key space
+20400 key down
+20550 key space
+21500 key f1
+23000 key r
+24500 type mysave
+26000 mickeys -4000 -4000
+26060 mickeys 570 510
+26200 click
+29000 key d
+34000 key space
+44000 key space
+54000 key space

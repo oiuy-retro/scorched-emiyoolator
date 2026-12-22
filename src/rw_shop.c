@@ -94,7 +94,7 @@ L_013a:;
 	x87_fild_m32(SSA(rBP - 0xc));
 	x87_op_m64(X87_MUL, SSA(rBP - 0x8));
 	IC(19);
-	CALLF(0x0110, 0x14df, 0x019f);
+	GAME_STACK_PUSHED(0x019f); { uint32_t v_ = game_ftol(x87_pop()); rAX = (uint16_t)v_; rDX = (uint16_t)(v_ >> 16); }
 	leave();
 	IC(2);
 	return retf();
@@ -448,7 +448,7 @@ L_04c3:;
 	x87_fst_m64(SSA(rBP - 0x32), 1);
 	x87_fld_m64(SSA(rBP - 0x32));
 	IC(34);
-	CALLF(0x0110, 0x14df, 0x0532);
+	GAME_STACK_PUSHED(0x0532); { uint32_t v_ = game_ftol(x87_pop()); rAX = (uint16_t)v_; rDX = (uint16_t)(v_ >> 16); }
 	push16(rDX);
 	push16(rAX);
 	push16(BPW(0x8));
@@ -483,7 +483,7 @@ L_04c3:;
 	x87_fld_m64(SSA(rBP - 0x3a));
 	x87_reg(1, 0xe0);
 	IC(28);
-	CALLF(0x0110, 0x14df, 0x05a0);
+	GAME_STACK_PUSHED(0x05a0); { uint32_t v_ = game_ftol(x87_pop()); rAX = (uint16_t)v_; rDX = (uint16_t)(v_ >> 16); }
 	push16(rDX);
 	push16(rAX);
 	push16(BPW(0x8));

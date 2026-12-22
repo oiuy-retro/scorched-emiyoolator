@@ -599,6 +599,7 @@ int rw_explode_rays(void)
  * original's addresses (L_ip). */
 int rw_tank_death(void)
 {
+	uint16_t a_[5]; /* a C library call's arguments (LIB_CALL) */
 	enter(0x8);
 	push16(rSI);
 	push16(rDI);
@@ -694,10 +695,10 @@ L_00a2:;
 	rSP = (uint16_t)alu_add(rSP, 0x4, 0, 2, 0x3f);
 	IC(1);
 L_00f4:;
-	push16(0xb);
+	a_[0] = 0xb;
 	IC(2);
-	CALLF(0x2d09, 0x048b, 0x00fb);
-	rCX = pop16();
+	GAME_STACK(1, 0x00fb); rAX = game_random(a_[0]);
+	rCX = a_[0];
 	SET_BPW(-0x2, rAX);
 	(void)alu_sub(DGW(0x50d8), 0x0, 0, 2, 0x8);
 	IC(4);

@@ -25,6 +25,7 @@ enum { X87_ADD, X87_MUL, X87_COM, X87_COMP, X87_SUB, X87_SUBR, X87_DIV, X87_DIVR
 
 void x87_fld(double v);
 double x87_st(int i);
+double x87_pop(void);
 void x87_fld_m32(uint32_t a);
 void x87_fld_m64(uint32_t a);
 void x87_fld_m80(uint32_t a);

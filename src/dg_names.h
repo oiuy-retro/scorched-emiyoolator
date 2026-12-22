@@ -75,10 +75,12 @@
 #define TANK_RED                     0x1c   /* in a tank's record: its colour, red (0 to 63) */
 #define TANK_GREEN                   0x1e   /* its colour, green */
 #define TANK_BLUE                    0x20   /* its colour, blue */
+#define TANK_TEAM                    0x30   /* its team, from 0 (the scores screen's "Team %d" is it plus one) */
 #define TANK_ANGLE                   0x92   /* its angle (the status line's "Angle") */
 #define TANK_MAXPOWER                0x9c   /* the most power it can have (1000 at full health) */
 #define TANK_POWER                   0x9e   /* its power (the status line's "Power") */
 #define TANK_ITEMS                   0xb2   /* far pointer to its count of each item, a word each in DG_ITEMS order */
 #define TANK_NAME                    0xb6   /* far pointer to its name */
+#define TANK_SCORE                   0xba   /* its score, a big number (the score routine gives it, but with SCORING 2) */
 #define TANK_CASH                    0xbe   /* its cash, a big number (0c07:02c4 sets one from a long; INITIAL_CASH at the start) */
 #endif
