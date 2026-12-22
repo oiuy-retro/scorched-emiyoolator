@@ -804,7 +804,7 @@ L_067f:;
 	x87_fild_m16(SSA(rBP - 0xf0));
 	x87_reg(6, 0xc9);
 	IC(7);
-	CALLF(0x0110, 0x14df, 0x06d5);
+	GAME_STACK_PUSHED(0x06d5); { uint32_t v_ = game_ftol(x87_pop()); rAX = (uint16_t)v_; rDX = (uint16_t)(v_ >> 16); }
 	SET_BPW(-0xc8, rAX);
 	rBX = rSI;
 	rBX = (uint16_t)alu_imul(rBX, 0x12, 2, 0x0);

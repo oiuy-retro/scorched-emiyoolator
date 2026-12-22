@@ -533,7 +533,7 @@ L_03f6:;
 	x87_fild_m16(SSA(rBP - 0xa));
 	x87_reg(6, 0xc9);
 	IC(6);
-	CALLF(0x0110, 0x14df, 0x0450);
+	GAME_STACK_PUSHED(0x0450); { uint32_t v_ = game_ftol(x87_pop()); rAX = (uint16_t)v_; rDX = (uint16_t)(v_ >> 16); }
 	push16(rAX);
 	x87_fld_m64(SSA(rBP - 0x8));
 	rSP = (uint16_t)alu_sub(rSP, 0x8, 0, 2, 0x3f);
@@ -546,7 +546,7 @@ L_03f6:;
 	x87_fild_m16(SSA(rBP - 0xa));
 	x87_reg(6, 0xc9);
 	IC(6);
-	CALLF(0x0110, 0x14df, 0x0478);
+	GAME_STACK_PUSHED(0x0478); { uint32_t v_ = game_ftol(x87_pop()); rAX = (uint16_t)v_; rDX = (uint16_t)(v_ >> 16); }
 	push16(rAX);
 	push16(0);
 	push16(0);

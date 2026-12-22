@@ -153,6 +153,9 @@ are done by the host's C library (`src/rw_libc.c`), with the same results the ga
 copy of the Borland runtime gave, and the rewritten code calls them as C functions. So are
 sprintf and vsprintf with `--host-printf` (off by default: the game reads what its own
 printf leaves on the stack in one place, so a match with the host's can go otherwise).
+The game's random numbers, its long arithmetic and its low-level file reads, writes and
+seeks, date and time are real C functions (`src/game_math.c`, `src/game_io.c`) on the
+port's own files and clock, and the rewritten code calls them directly.
 
 On GitHub Actions the `replays` job downloads the shareware game from the original port's
 v0.3.4 release (checked against a fixed checksum), recompiles it and runs

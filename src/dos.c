@@ -580,6 +580,120 @@ static struct tm dos_now(void)
 	return tm;
 }
 
+/* the date and the time as DOS gives them (INT 21h 2Ah, 2Ch), for the game's
+ * getdate() and gettime() too (src/game_io.c); asking the time is a look at
+ * it (poll clock) */
+DosDate dos_date(void)
+{
+	struct tm tm = dos_now();
+	DosDate d = { (uint16_t)(tm.tm_year + 1900), (uint8_t)(tm.tm_mon + 1), (uint8_t)tm.tm_mday,
+		      (uint8_t)tm.tm_wday };
+	return d;
+}
+
+DosTime dos_time(void)
+{
+	struct tm tm;
+	uint64_t us;
+	DosTime t;
+	poll_observe(0); /* keys or the time: a look (poll clock) */
+	tm = dos_now();
+	us = time_us();
+	t.hour = (uint8_t)tm.tm_hour;
+	t.minute = (uint8_t)tm.tm_min;
+	t.second = (uint8_t)tm.tm_sec;
+	t.hundredth = (uint8_t)((us / 10000) % 100);
+	return t;
+}
+
+/* ---- files by handle, for INT 21h and the game's own C functions -------------------- */
+
+/* Each gives the result, or minus the DOS error code. The bytes are the
+ * game's at seg:off and on (offsets past 0xFFFF going on as INT 21h's do). */
+int32_t dos_file_read(uint16_t h, uint16_t seg, uint16_t off, uint16_t n)
+{
+	uint8_t buf[4096];
+	uint32_t done = 0;
+
+	if (h == 0)
+		return 0; /* stdin: a line from the keyboard is not needed by the game */
+	if (!valid_file(h))
+		return -6;
+	while (done < n) {
+		size_t chunk = n - done > sizeof(buf) ? sizeof(buf) : n - done;
+		ssize_t r = read(handles[h], buf, chunk);
+		size_t i;
+		if (r <= 0)
+			break;
+		for (i = 0; i < (size_t)r; i++)
+			wr8(LIN(seg, off + done + i), buf[i]);
+		done += (uint32_t)r;
+		if ((size_t)r < chunk)
+			break;
+	}
+	return (int32_t)done;
+}
+
+int32_t dos_file_write(uint16_t h, uint16_t seg, uint16_t off, uint16_t n)
+{
+	uint8_t buf[4096];
+	uint32_t done = 0;
+
+	if (h >= 1 && h <= 4) {
+		char cbuf[512];
+		uint32_t i, k = 0;
+		for (i = 0; i < n; i++) {
+			cbuf[k++] = (char)rd8(LIN(seg, off + i));
+			if (k == sizeof(cbuf)) {
+				con_write(cbuf, (int)k);
+				k = 0;
+			}
+		}
+		con_write(cbuf, (int)k);
+		return n;
+	}
+	if (!valid_file(h))
+		return -6;
+	if (n == 0) {
+		off_t pos = lseek(handles[h], 0, SEEK_CUR);
+		return ftruncate(handles[h], pos) != 0 ? -5 : 0;
+	}
+	while (done < n) {
+		uint32_t chunk = n - done > sizeof(buf) ? (uint32_t)sizeof(buf) : n - done, i;
+		ssize_t w;
+		for (i = 0; i < chunk; i++)
+			buf[i] = rd8(LIN(seg, off + done + i));
+		w = write(handles[h], buf, chunk);
+		if (w <= 0)
+			break;
+		done += (uint32_t)w;
+	}
+	return (int32_t)done;
+}
+
+/* how: 0 from the start, 1 from here, 2 from the end */
+int64_t dos_file_seek(uint16_t h, int32_t offset, uint8_t how)
+{
+	off_t r;
+	int whence = how == 0 ? SEEK_SET : how == 1 ? SEEK_CUR : SEEK_END;
+	if (h <= 4)
+		return 0;
+	if (!valid_file(h))
+		return -6;
+	r = lseek(handles[h], whence == SEEK_SET ? (off_t)(uint32_t)offset : (off_t)offset, whence);
+	return r < 0 ? -25 : (int64_t)(uint32_t)r;
+}
+
+int dos_file_close(uint16_t h)
+{
+	if (valid_file(h)) {
+		fsync(handles[h]); /* the card may lose power any time */
+		close(handles[h]);
+		handles[h] = -1;
+	}
+	return 0;
+}
+
 /* ---- INT 21h ------------------------------------------------------------------------ */
 
 void dos_int21(void)
@@ -651,24 +765,22 @@ void dos_int21(void)
 		wr16((uint32_t)rAL * 4 + 2, sDS);
 		break;
 	case 0x2A: {
-		struct tm tm = dos_now();
-		rCX = (uint16_t)(tm.tm_year + 1900);
-		rDH = (uint8_t)(tm.tm_mon + 1);
-		rDL = (uint8_t)tm.tm_mday;
-		rAL = (uint8_t)tm.tm_wday;
+		DosDate d = dos_date();
+		rCX = d.year;
+		rDH = d.month;
+		rDL = d.day;
+		rAL = d.weekday;
 		break;
 	}
 	case 0x2B: case 0x2D:
 		rAL = 0;
 		break;
 	case 0x2C: {
-		poll_observe(0); /* keys or the time: a look (poll clock) */
-		struct tm tm = dos_now();
-		uint64_t us = time_us();
-		rCH = (uint8_t)tm.tm_hour;
-		rCL = (uint8_t)tm.tm_min;
-		rDH = (uint8_t)tm.tm_sec;
-		rDL = (uint8_t)((us / 10000) % 100);
+		DosTime t = dos_time();
+		rCH = t.hour;
+		rCL = t.minute;
+		rDH = t.second;
+		rDL = t.hundredth;
 		break;
 	}
 	case 0x2F:
@@ -810,91 +922,26 @@ void dos_int21(void)
 		break;
 	}
 	case 0x3E:
-		if (valid_file(rBX)) {
-			fsync(handles[rBX]); /* the card may lose power any time */
-			close(handles[rBX]);
-			handles[rBX] = -1;
-		}
+		dos_file_close(rBX);
 		ok();
 		break;
 	case 0x3F: { /* read */
-		uint16_t h = rBX, n = rCX, off = rDX;
-		if (h == 0) {
-			/* stdin: a line from the keyboard is not needed by the game */
-			rAX = 0;
-			ok();
+		int32_t r = dos_file_read(rBX, sDS, rDX, rCX);
+		if (r < 0) {
+			fail((uint16_t)-r);
 			break;
 		}
-		if (!valid_file(h)) {
-			fail(6);
-			break;
-		}
-		{
-			uint8_t buf[4096];
-			uint32_t done = 0;
-			while (done < n) {
-				size_t chunk = n - done > sizeof(buf) ? sizeof(buf) : n - done;
-				ssize_t r = read(handles[h], buf, chunk);
-				size_t i;
-				if (r <= 0)
-					break;
-				for (i = 0; i < (size_t)r; i++)
-					wr8(LIN(sDS, off + done + i), buf[i]);
-				done += (uint32_t)r;
-				if ((size_t)r < chunk)
-					break;
-			}
-			rAX = (uint16_t)done;
-		}
+		rAX = (uint16_t)r;
 		ok();
 		break;
 	}
 	case 0x40: { /* write */
-		uint16_t h = rBX, n = rCX, off = rDX;
-		if (h >= 1 && h <= 4) {
-			char buf[512];
-			uint32_t i, k = 0;
-			for (i = 0; i < n; i++) {
-				buf[k++] = (char)rd8(LIN(sDS, off + i));
-				if (k == sizeof(buf)) {
-					con_write(buf, (int)k);
-					k = 0;
-				}
-			}
-			con_write(buf, (int)k);
-			rAX = n;
-			ok();
+		int32_t r = dos_file_write(rBX, sDS, rDX, rCX);
+		if (r < 0) {
+			fail((uint16_t)-r);
 			break;
 		}
-		if (!valid_file(h)) {
-			fail(6);
-			break;
-		}
-		if (n == 0) {
-			off_t pos = lseek(handles[h], 0, SEEK_CUR);
-			if (ftruncate(handles[h], pos) != 0) {
-				fail(5);
-				break;
-			}
-			rAX = 0;
-			ok();
-			break;
-		}
-		{
-			uint8_t buf[4096];
-			uint32_t done = 0;
-			while (done < n) {
-				uint32_t chunk = n - done > sizeof(buf) ? (uint32_t)sizeof(buf) : n - done, i;
-				ssize_t w;
-				for (i = 0; i < chunk; i++)
-					buf[i] = rd8(LIN(sDS, off + done + i));
-				w = write(handles[h], buf, chunk);
-				if (w <= 0)
-					break;
-				done += (uint32_t)w;
-			}
-			rAX = (uint16_t)done;
-		}
+		rAX = (uint16_t)r;
 		ok();
 		break;
 	}
@@ -908,22 +955,9 @@ void dos_int21(void)
 		ok();
 		break;
 	case 0x42: { /* seek */
-		off_t r;
-		int whence = rAL == 0 ? SEEK_SET : rAL == 1 ? SEEK_CUR : SEEK_END;
-		int32_t offset = (int32_t)(((uint32_t)rCX << 16) | rDX);
-		if (rBX <= 4) {
-			rAX = 0;
-			rDX = 0;
-			ok();
-			break;
-		}
-		if (!valid_file(rBX)) {
-			fail(6);
-			break;
-		}
-		r = lseek(handles[rBX], whence == SEEK_SET ? (off_t)(uint32_t)offset : (off_t)offset, whence);
+		int64_t r = dos_file_seek(rBX, (int32_t)(((uint32_t)rCX << 16) | rDX), rAL);
 		if (r < 0) {
-			fail(25);
+			fail((uint16_t)-r);
 			break;
 		}
 		rAX = (uint16_t)r;

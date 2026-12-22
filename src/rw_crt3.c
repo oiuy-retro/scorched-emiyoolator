@@ -2659,12 +2659,12 @@ int rw_crt_5876(void)
 	rSP = (uint16_t)alu_sub(rSP, 0x6, 0, 2, 0x3f);
 	push16(rSI);
 	push16(rDI);
-	push16(BPW(0x8));
-	push16(BPW(0x6));
+	a_[1] = BPW(0x8);
+	a_[0] = BPW(0x6);
 	IC(10);
-	CALL_OWN(0x5902, 0x5889);
-	rCX = pop16();
-	rCX = pop16();
+	LIB_CALL(2, L_STRLEN, CALL_OWN(0x5902, 0x5889), 0x5889, lib_strlen(FP(a_[1], a_[0])));
+	rCX = a_[0];
+	rCX = a_[1];
 	rAX = (uint16_t)alu_inc(rAX, 2, 0x3e);
 	SET_BPW(-0x6, rAX);
 	push16(rAX);
@@ -2904,53 +2904,11 @@ L_5f8e:;
 	return retf();
 }
 
-/* 0110:5f94: a runtime routine (calls crt_1983; DOS int 21h) */
+/* 0110:5f94 int _rtl_write(int fd, const void far *buf, unsigned n): game_write */
 int rw_crt_5f94(void)
 {
-	push16(rBP);
-	rBP = rSP;
-	push16(rSI);
-	push16(rDI);
-	rBX = BPW(0x6);
-	rBX = (uint16_t)alu_add(rBX, rBX, 0, 2, 0x0);
-	{ uint32_t A = LIN(sDS, (uint16_t)(rBX + 0xc200)); (void)alu_logic((uint32_t)(rd8(A)) & (uint32_t)(0x1), 1, 0x3f); }
-	IC(8);
-	if (cond(4))
-		goto L_5fab;
-	rAX = 0x5;
-	push16(rAX);
-	IC(3);
-	goto L_5fcc;
-L_5fab:;
-	push16(sDS);
-	rAH = (uint8_t)(0x40);
-	rBX = BPW(0x6);
-	rCX = BPW(0xc);
-	{ uint32_t A = SSA(rBP + 0x8); uint16_t o_ = rd16(A), s_ = rd16(A + 2); rDX = o_; sDS = s_; }
-	IC(6);
-	compiled_int(0x21, 0x5fb9);
-	sDS = pop16();
-	IC(2);
-	if (cond(2))
-		goto L_5fcb;
-	push16(rAX);
-	rBX = BPW(0x6);
-	rBX = (uint16_t)alu_add(rBX, rBX, 0, 2, 0x0);
-	{ uint32_t A = LIN(sDS, (uint16_t)(rBX + 0xc200)); uint32_t r = alu_logic((uint32_t)(rd16(A)) | (uint32_t)(0x1000), 2, 0x3f); wr16(A, (uint16_t)(r)); }
-	rAX = pop16();
-	IC(6);
-	goto L_5fcf;
-L_5fcb:;
-	push16(rAX);
-	IC(1);
-L_5fcc:;
-	IC(1);
-	CALL_NEAR(0x1983, 0x5fcf);
-L_5fcf:;
-	rDI = pop16();
-	rSI = pop16();
-	rBP = pop16();
-	IC(4);
+	rAX = (uint16_t)game_write(rds16(SSA(rSP + 0x4)), FP(rds16(SSA(rSP + 0x8)), rds16(SSA(rSP + 0x6))),
+	                           rds16(SSA(rSP + 0xa)));
 	return retf();
 }
 

@@ -3,6 +3,8 @@
  */
 #include "rewrite_impl.h"
 #include "nheap.h"
+#include "game.h"
+#include "x87.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -61,35 +63,22 @@ static int stack_low(uint16_t sp)
 	return !(rd16(DSA(0x519a)) > sp);
 }
 
-/* Borland's long multiply (N_LXMUL@, F_LXMUL@): DX:AX times CX:BX, low 32
- * bits in DX:AX. CX is left at hi(x)*lo(y) + hi(y)*lo(x) partly summed, as the
- * original leaves it (lo words of each product). */
-static void lxmul(void)
-{
-	uint16_t sp = rSP, lo_x = rAX, hi_x = rDX, lo_y = rBX, hi_y = rCX;
-	uint16_t a = hi_x ? (uint16_t)(hi_x * lo_y) : 0, t = a;
-	uint32_t p = (uint32_t)lo_x * lo_y;
-
-	wrs16(SSA(sp - 2), rSI); /* push si */
-	if (hi_y) {
-		t = (uint16_t)(hi_y * lo_x + a);
-		rCX = a;
-	}
-	rAX = (uint16_t)p;
-	rDX = (uint16_t)alu_add((uint16_t)(p >> 16), t, 0, 2, 0x3f);
-	cpu.icount += 11 + (hi_x ? 1 : 0) + (hi_y ? 3 : 0);
-}
-
+/* Borland's long multiply (N_LXMUL@, F_LXMUL@): DX:AX times CX:BX, the low
+ * 32 bits in DX:AX (game_lxmul); CX and the flags are its own (rw_clobber) */
 int rw_lxmul(void)
 {
-	lxmul();
+	uint32_t p = game_lxmul((uint32_t)rDX << 16 | rAX, (uint32_t)rCX << 16 | rBX);
+	rAX = (uint16_t)p;
+	rDX = (uint16_t)(p >> 16);
 	ret_far(rSP);
 	return 1;
 }
 
 int rw_lxmul_near(void)
 {
-	lxmul();
+	uint32_t p = game_lxmul((uint32_t)rDX << 16 | rAX, (uint32_t)rCX << 16 | rBX);
+	rAX = (uint16_t)p;
+	rDX = (uint16_t)(p >> 16);
 	ret_near(rSP);
 	return 1;
 }
@@ -162,22 +151,15 @@ int rw_lxursh(void)
 	return rshift(0);
 }
 
-/* long ftol(void): ST(0) to a whole number, chopping the fraction, popped;
- * Borland's float-to-int conversion, which the game calls for every pixel
- * of many of its loops. The control word and the 64-bit result are left in
- * the original's stack frame. */
+/* long ftol(void): ST(0) to a whole number, chopping the fraction, popped
+ * (game_ftol); Borland's float-to-int conversion, which the game calls for
+ * every pixel of many of its loops. The flags are its own (rw_clobber). */
 int rw_ftol(void)
 {
-	uint16_t sp = rSP, bp = (uint16_t)(sp - 2), cw = fpu_cw();
-
-	wrs16(SSA(bp), rBP);     /* push bp */
-	wrs16(SSA(bp - 2), cw);  /* fstcw [bp-2], the high byte put back */
-	(void)alu_logic((uint8_t)(cw >> 8) | 0x0c, 1, 0x3f); /* or byte [bp-1], 0x0c */
-	fpu_store_i64_chop(LIN(sSS, (uint16_t)(bp - 10)));
-	rAX = rds16(SSA(bp - 10));
-	rDX = rds16(SSA(bp - 8));
-	cpu.icount += 16;
-	ret_far(sp);
+	uint32_t v = game_ftol(x87_pop());
+	rAX = (uint16_t)v;
+	rDX = (uint16_t)(v >> 16);
+	ret_far(rSP);
 	return 1;
 }
 
@@ -214,104 +196,35 @@ int rw_cos(void)
 	return trig(1);
 }
 
-/* The game's random numbers: a table of 250 words (DGROUP:ea12) filled by
- * rand() as a game starts, and the R250 generator over it, each new number the
- * XOR of the entries 147 apart. r250() at 2d09:0099 returns the next one;
- * random(n) at 2d09:048b returns it modulo n, or 0 for n = 0. */
-#define R250_TABLE 0xea12
-#define R250_INDEX 0xec06
-
-/* r250 with its stack pointer at sp (its return address there), BP as the caller's */
-static void r250(uint16_t sp)
-{
-	uint16_t i = rd16(DSA(R250_INDEX)), j, v;
-
-	wrs16(SSA(sp - 2), rBP); /* push bp */
-	j = (int16_t)i >= 0x93 ? (uint16_t)(i - 0x93) : (uint16_t)(i + 0x67);
-	cpu.icount += (int16_t)rd16(DSA(R250_INDEX)) >= 0x93 ? 9 : 8;
-	rDX = j;
-	v = (uint16_t)(rd16(DSA(R250_TABLE + 2 * rd16(DSA(R250_INDEX)))) ^ rd16(DSA(R250_TABLE + 2 * j)));
-	rCX = v;
-	rBX = (uint16_t)(2 * rd16(DSA(R250_INDEX)));
-	wr16(DSA(R250_TABLE + rBX), v);
-	i = rd16(DSA(R250_INDEX));
-	(void)alu_sub(i, 0xf9, 0, 2, 0x3f);
-	if ((int16_t)i >= 0xf9) {
-		wr16(DSA(R250_INDEX), 0);
-		cpu.icount += 15;
-	} else {
-		wr16(DSA(R250_INDEX), (uint16_t)alu_inc(rd16(DSA(R250_INDEX)), 2, 0x3e));
-		cpu.icount += 14;
-	}
-	rAX = v;
-	cpu.icount += 3;
-}
-
+/* The game's random numbers, r250() at 2d09:0099 and random(n) at
+ * 2d09:048b, and Borland's rand() (game_r250, game_random, game_rand in
+ * src/game_math.c): C functions returning an int in AX (rw_ret16). The
+ * stack check at their start ("stack overflow" exit) never fires in play;
+ * where it would, the original runs. */
 int rw_r250(void)
 {
-	uint16_t sp = rSP;
-	if (stack_low((uint16_t)(sp - 2)))
+	if (stack_low((uint16_t)(rSP - 2)))
 		return 0;
-	r250(sp);
-	ret_far(sp);
+	rAX = game_r250();
+	ret_far(rSP);
 	return 1;
 }
 
 int rw_random(void)
 {
-	uint16_t sp = rSP, bp = (uint16_t)(sp - 2), n = rds16(SSA(sp + 4));
+	uint16_t n = rds16(SSA(rSP + 4));
 
-	if (stack_low((uint16_t)(sp - 4)) || (n && stack_low((uint16_t)(sp - 10))))
+	if (stack_low((uint16_t)(rSP - 4)) || (n && stack_low((uint16_t)(rSP - 10))))
 		return 0;
-	wrs16(SSA(bp), rBP);      /* push bp */
-	wrs16(SSA(bp - 2), rSI);  /* push si */
-	cpu.icount += 8;
-	if (n) {
-		uint16_t save = rBP;
-		wrs16(SSA(sp - 6), 0x2d09); /* the call's return address */
-		wrs16(SSA(sp - 8), 0x04a9);
-		rBP = bp;
-		r250((uint16_t)(sp - 8));
-		rBP = save;
-		rDX = (uint16_t)(rAX % n);
-		rAX = rDX;
-		cpu.icount += 9;
-	} else {
-		rAX = 0;
-		cpu.icount += 6;
-	}
-	(void)alu_logic(0, 2, 0x3f); /* xor dx, dx or or si, si (0) */
-	ret_far(sp);
+	rAX = game_random(n);
+	ret_far(rSP);
 	return 1;
 }
 
-/* int rand(void), Borland's: a 32-bit state times 0x015A4E35 plus one,
- * returning bits 16 to 30. Registers, the stack below the return address
- * and the instruction count are left as the original leaves them: SI and
- * DI pushed, then the near call to the long multiply (N_LXMUL) and its SI. */
-#define RAND_LO 0xc2e6
-#define RAND_HI 0xc2e8
 int rw_rand(void)
 {
-	uint16_t sp = rSP;
-	uint32_t state;
-	uint16_t lo = rd16(DSA(RAND_LO)), hi = rd16(DSA(RAND_HI));
-
-	wrs16(SSA(sp - 2), rSI);
-	wrs16(SSA(sp - 4), rDI);
-	wrs16(SSA(sp - 6), 0x1fb8); /* the call's return address */
-	wrs16(SSA(sp - 8), rSI);    /* N_LXMUL's push si */
-	state = ((uint32_t)hi << 16 | lo) * 0x015A4E35u + 1;
-	wr16(DSA(RAND_LO), (uint16_t)state);
-	wr16(DSA(RAND_HI), (uint16_t)(state >> 16));
-	/* N_LXMUL leaves CX at the low word of 0x015A * lo when hi is not 0 */
-	rCX = hi ? (uint16_t)(0x015Au * lo) : 0;
-	rBX = lo;
-	rDX = (uint16_t)(state >> 16);
-	rAX = (uint16_t)((state >> 16) & 0x7fff);
-	(void)alu_logic(rAX, 2, 0x3f); /* the flags of "and ax, 0x7fff" */
-	cpu.icount += hi ? 31 : 28;
-	ret_far(sp);
+	rAX = game_rand();
+	ret_far(rSP);
 	return 1;
 }
 
@@ -549,6 +462,9 @@ static const uint8_t rw_calls_out[RW_COUNT] = {
 	[RW_title_0066] = 1, [RW_cfg_text_05c6] = 1, [RW_dlg_39b5] = 1,
 	[RW_round_2487] = 1, [RW_land_07c4] = 1, [RW_main_06aa] = 1, [RW_dlg3005_01f0] = 1,
 	[RW_dlg3005_024c] = 1, [RW_dlg3005_029a] = 1, [RW_dlg3005_067b] = 1, [RW_dlg3005_06d4] = 1,
+	[RW_crt_49f1] = 1, [RW_fmt_039d] = 1, [RW_fmt_0413] = 1,
+	[RW_kbd_012e] = 1, [RW_player_04bf] = 1, [RW_player_05a2] = 1, [RW_save_dlg_04ab] = 1,
+	[RW_timer_0000] = 1,
 };
 static int rw_inside, check_every;
 
@@ -593,7 +509,30 @@ static const uint8_t rw_argb[RW_COUNT] = {
 static const uint8_t rw_notin[RW_COUNT] = {
 #include "rw_notin.h"
 };
-static uint8_t rw_ret16[RW_COUNT] = { [RW_crt_5754] = 1, [RW_crt_577a] = 1 };
+/* AX (1) and DX (2) not compared on a return: 0110:15cd and the game's
+ * interrupt handlers put back the registers of the code they interrupted,
+ * which can be what an earlier routine of the host's C library or of
+ * src/game_math.c left there instead of the original's (DX, in the BIOS's
+ * keyboard wait) */
+static const uint8_t rw_notout[RW_COUNT] = { [RW_crt_15cd] = 2, [RW_timer_0000] = 3, [RW_kbd_012e] = 3 };
+/* the same on a start: the game's timer and keyboard interrupt handlers
+ * (3c69:0000, 22f6:012e, which the save session reaches) start with the
+ * interrupted code's registers and put them back */
+static const uint8_t rw_intr[RW_COUNT] = { [RW_timer_0000] = 3, [RW_kbd_012e] = 3 };
+/* C functions that return nothing (src/game_io.c): their AX on a return is
+ * a leftover, not compared */
+static const uint8_t rw_void[RW_COUNT] = { [RW_crt_17bd] = 1, [RW_crt_17d4] = 1 };
+static uint8_t rw_ret16[RW_COUNT] = { [RW_crt_5754] = 1, [RW_crt_577a] = 1, [RW_r250] = 1, [RW_random] = 1,
+	                              [RW_rand] = 1 };
+/* the runtime's helpers done as real C functions (src/game_math.c) that
+ * leave registers or flags other than their results as their own: the long
+ * multiply its CX (a partial product) and its flags, float to long its flags
+ * (bit 1 << register, RW_FLAGS for the flags); for them, as for a C
+ * function, the stack below the stack pointer is dead */
+#define RW_FLAGS 0x100
+static const uint16_t rw_clobber[RW_COUNT] = {
+	[RW_lxmul] = 1 << R_CX | RW_FLAGS, [RW_lxmul_near] = 1 << R_CX | RW_FLAGS, [RW_ftol] = RW_FLAGS,
+};
 static int trace_quiet = -1;
 static int rw_in_check; /* a rewrite running in rw_check: what it calls isn't checked again */
 
@@ -625,7 +564,8 @@ void rw_init(int on, int check, const char *trace_file)
 	int i, n = 0;
 	for (i = 0; i < RW_COUNT; i++) {
 		rw_ok[i] = (uint8_t)sig_ok(rw_tab[i].cs, rw_tab[i].ip, rw_tab[i].sig);
-		rw_cconv[i] = !strncmp(rw_tab[i].sig, "55 8b ec", 8) || !strncmp(rw_tab[i].sig, "c8 ", 3);
+		rw_cconv[i] = !strncmp(rw_tab[i].sig, "55 8b ec", 8) || !strncmp(rw_tab[i].sig, "c8 ", 3) ||
+		              i == RW_rand; /* Borland's rand(), a C function with no frame */
 		if (rw_ok[i])
 			n++;
 		else
@@ -740,7 +680,8 @@ static void win_addrs(Window *w, int id)
 	if (rw_hostlib[id]) /* the return address and its arguments, which the
 	                       * original may move along: put back, not compared */
 		win_add(w, sSS, rSP, 4 + 2 * rw_hostlib[id]);
-	else if (rw_cconv[id]) /* a C function's frame below the stack pointer is dead */
+	else if (rw_cconv[id] || rw_clobber[id]) /* a C function's frame below the stack pointer is
+	                                           * dead, and so is a real C helper's */
 		win_add(w, sSS, rSP, STACK_ABOVE);
 	else
 		win_add(w, sSS, (uint16_t)(rSP - STACK_BELOW), STACK_BELOW + STACK_ABOVE);
@@ -874,7 +815,8 @@ static int rw_check(int id, int full)
 	}
 	poll_state(&ns_c, &looks_c, 0);
 	for (r = 0; r < 8; r++)
-		if (cpu.r[r].w != cpu_b.r[r].w && (!c || (r != R_BX && r != R_CX)) && (!rw_ret16[id] || r != R_DX))
+		if (cpu.r[r].w != cpu_b.r[r].w && (!c || (r != R_BX && r != R_CX)) && (!rw_ret16[id] || r != R_DX) &&
+		    !(rw_clobber[id] & (1 << r)))
 			BAD("rewrite check %s: register %d is %04x, the rewrite left %04x", rw_tab[id].name, r, cpu.r[r].w,
 			    cpu_b.r[r].w);
 	for (r = 0; r < 6; r++)
@@ -883,7 +825,7 @@ static int rw_check(int id, int full)
 			    cpu_b.s[r]);
 	if (cpu.ip != cpu_b.ip)
 		BAD("rewrite check %s: returns to %04x, the rewrite to %04x", rw_tab[id].name, cpu.ip, cpu_b.ip);
-	if (!c && (flags_get() & 0x8d5) != (flags_of(&cpu_b) & 0x8d5))
+	if (!c && !(rw_clobber[id] & RW_FLAGS) && (flags_get() & 0x8d5) != (flags_of(&cpu_b) & 0x8d5))
 		BAD("rewrite check %s: the flags are %03x, the rewrite left %03x", rw_tab[id].name, flags_get() & 0x8d5,
 		    flags_of(&cpu_b) & 0x8d5);
 	if (looks_c != looks_b || ns_c != ns_b)
@@ -901,8 +843,8 @@ static int rw_check(int id, int full)
 			    mem[at], win_b.val[k]);
 	}
 	/* a C function's stack below where it was called is dead */
-	dead_lo = c ? LIN(cpu_a.s[S_SS], 0) : 0;
-	dead_hi = c ? LIN(cpu_a.s[S_SS], cpu_a.r[R_SP].w + (rw_hostlib[id] ? 4 + 2 * rw_hostlib[id] : 0)) : 0;
+	dead_lo = c || rw_clobber[id] ? LIN(cpu_a.s[S_SS], 0) : 0;
+	dead_hi = c || rw_clobber[id] ? LIN(cpu_a.s[S_SS], cpu_a.r[R_SP].w + (rw_hostlib[id] ? 4 + 2 * rw_hostlib[id] : 0)) : 0;
 	for (i = 0; i < n; i++)
 		if (mem[i] != mem_b[i] && (i < dead_lo || i >= dead_hi)) {
 			BAD("rewrite check %s: memory %05lx is %02x, the rewrite left %02x", rw_tab[id].name, (unsigned long)i,
@@ -1008,10 +950,10 @@ static void trace(int id, char what)
 	 * DX on its start are the same kind of leftovers, and so is its DX on
 	 * return where it returns an int (only a long or a far pointer has its
 	 * high half there, which the trace can't tell). */
-	ax = what == 'E' && (rw_notin[id] & 1) ? 0 : rAX;
-	dx = what == 'E' && (rw_notin[id] & 2) ? 0 : rDX;
+	ax = ((what == 'E' ? rw_notin[id] | rw_intr[id] : rw_notout[id]) & 1) ? 0 : rAX;
+	dx = ((what == 'E' ? rw_notin[id] | rw_intr[id] : rw_notout[id]) & 2) ? 0 : rDX;
 	trace_run = hash_mix(trace_run, ((uint64_t)sCS << 48) | ((uint64_t)cpu.ip << 32) |
-	                                        (!c ? ((uint64_t)ax << 16) | dx : what == 'X' ? (uint64_t)rAX << 16 : 0));
+	                                        (!c ? ((uint64_t)ax << 16) | dx : what == 'X' && !rw_void[id] ? (uint64_t)rAX << 16 : 0));
 	trace_run = hash_mix(trace_run, ((uint64_t)rSI << 48) | ((uint64_t)rDI << 32) | ((uint64_t)rBP << 16) | rSP);
 	trace_run = hash_mix(trace_run, ((uint64_t)sDS << 16) | sSS);
 	trace_run = hash_mix(trace_run, h);
@@ -1028,7 +970,7 @@ static void trace(int id, char what)
 	fprintf(trace_f, "%s %c %llu cs:ip %04x:%04x", rw_tab[id].name, what, (unsigned long long)n, sCS, cpu.ip);
 	if (!c)
 		fprintf(trace_f, " ax %04x dx %04x", ax, dx);
-	else if (what == 'X')
+	else if (what == 'X' && !rw_void[id])
 		fprintf(trace_f, " ax %04x", rAX);
 	fprintf(trace_f, " si %04x di %04x bp %04x sp %04x ds %04x ss %04x", rSI, rDI, rBP, rSP, sDS, sSS);
 	if (what == 'X')

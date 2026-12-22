@@ -25,6 +25,8 @@
 #include "gen.h"
 #include "mv.h"
 #include "libc_game.h"
+#include "game.h"
+#include "x87.h"
 
 
 #define SSA(o) LIN(sSS, (uint16_t)(o))

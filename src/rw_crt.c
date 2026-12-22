@@ -183,43 +183,17 @@ int rw_crt_1639(void)
 	return retf();
 }
 
-/* 0110:17bd: getdate (DOS 2Ah) */
+/* 0110:17bd void getdate(struct date far *d): game_getdate */
 int rw_crt_17bd(void)
 {
-	push16(rBP);
-	rBP = rSP;
-	push16(rSI);
-	push16(rDI);
-	rAH = (uint8_t)(0x2a);
-	IC(6);
-	compiled_int(0x21, 0x17c6);
-	les_bx(0x6);
-	wr16(LIN(sES, rBX), rCX);
-	SET_ESW(0x2, rDX);
-	rDI = pop16();
-	rSI = pop16();
-	rBP = pop16();
-	IC(7);
+	game_getdate(FP(rds16(SSA(rSP + 0x6)), rds16(SSA(rSP + 0x4))));
 	return retf();
 }
 
-/* 0110:17d4: gettime (DOS 2Ch) */
+/* 0110:17d4 void gettime(struct time far *t): game_gettime */
 int rw_crt_17d4(void)
 {
-	push16(rBP);
-	rBP = rSP;
-	push16(rSI);
-	push16(rDI);
-	rAH = (uint8_t)(0x2c);
-	IC(6);
-	compiled_int(0x21, 0x17dd);
-	les_bx(0x6);
-	wr16(LIN(sES, rBX), rCX);
-	SET_ESW(0x2, rDX);
-	rDI = pop16();
-	rSI = pop16();
-	rBP = pop16();
-	IC(7);
+	game_gettime(FP(rds16(SSA(rSP + 0x6)), rds16(SSA(rSP + 0x4))));
 	return retf();
 }
 
@@ -2312,13 +2286,13 @@ L_5bfc:;
 	SET_DGW(0xc8f2, 0x1);
 	SET_DGW(0xc8f0, 0x0);
 	SET_DGW(0xc8ee, 0x4650);
-	push16(sDS);
+	push16(a_[3] = sDS);
 	rAX = 0xc8f7;
-	push16(rAX);
-	push16(DGW(0xc8e8));
-	push16(DGW(0xc8e6));
+	push16(a_[2] = rAX);
+	push16(a_[1] = DGW(0xc8e8));
+	push16(a_[0] = DGW(0xc8e6));
 	IC(11);
-	CALL_OWN(0x584d, 0x5c20);
+	LIB_CALL_PUSHED(L_STRCPY, CALL_OWN(0x584d, 0x5c20), 0x5c20, lib_strcpy(FP(a_[1], a_[0]), FP(a_[3], a_[2])));
 	push16(a_[3] = sDS);
 	rAX = 0xc8fb;
 	push16(a_[2] = rAX);
@@ -2331,13 +2305,13 @@ L_5bfc:;
 	goto L_5d3c;
 L_5c38:;
 	rAX = 0x4;
-	push16(rAX);
+	push16(a_[3] = rAX);
 	rAX = (uint16_t)alu_logic((uint32_t)(rAX) ^ (uint32_t)(rAX), 2, 0x3f);
-	push16(rAX);
-	push16(DGW(0xc8ec));
-	push16(DGW(0xc8ea));
+	push16(a_[2] = rAX);
+	push16(a_[1] = DGW(0xc8ec));
+	push16(a_[0] = DGW(0xc8ea));
 	IC(9);
-	CALL_OWN(0x4d51, 0x5c4c);
+	LIB_CALL_PUSHED(L_MEMSET, CALL_OWN(0x4d51, 0x5c4c), 0x5c4c, lib_memset(FP(a_[1], a_[0]), a_[2], a_[3]));
 	rAX = 0x3;
 	push16(rAX);
 	push16(BPW(-0x4));

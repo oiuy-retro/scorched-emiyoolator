@@ -1332,6 +1332,7 @@ int rw_field_frame_draw(void)
  * d4ce); then the land (083f) and the wind indicator (017d). */
 int rw_round_field(void)
 {
+	uint16_t a_[5]; /* a C library call's arguments (LIB_CALL) */
 	static const uint16_t ret[14] = { 0x0572, 0x0584, 0x0594, 0x05a4, 0x05af, 0x05dd, 0x05f1,
 		                          0x0605, 0x0619, 0x0625, 0x065b, 0x066f, 0x0683, 0x0697 };
 	enter(0x16);
@@ -1399,10 +1400,10 @@ int rw_round_field(void)
 	rDX = (rAX & 0x8000) ? 0xffff : 0;
 	rAX = (uint16_t)alu_sub(rAX, rDX, 0, 2, 0x0);
 	rAX = (uint16_t)alu_shift(26, rAX, 1, 2, 0x3f);
-	push16(rAX);
+	a_[0] = rAX;
 	IC(7);
-	CALLF(0x2d09, 0x048b, 0x06a8);
-	rCX = pop16();
+	GAME_STACK(1, 0x06a8); rAX = game_random(a_[0]);
+	rCX = a_[0];
 	push16(rAX);
 	rAX = DGW(DG_CFG_MAX_WIND);
 	rBX = 4;
@@ -1411,10 +1412,10 @@ int rw_round_field(void)
 	rDX = pop16();
 	rDX = (uint16_t)alu_sub(rDX, rAX, 0, 2, 0x3f);
 	SET_DGW(DG_WIND, rDX);
-	push16(0x64);
+	a_[0] = 0x64;
 	IC(11);
-	CALLF(0x2d09, 0x048b, 0x06c1);
-	rCX = pop16();
+	GAME_STACK(1, 0x06c1); rAX = game_random(a_[0]);
+	rCX = a_[0];
 	(void)alu_sub(rAX, 0x14, 0, 2, 0x3e);
 	IC(3);
 	if (!cond(13)) {
@@ -1422,10 +1423,10 @@ int rw_round_field(void)
 		rAX = 2;
 		alu_mul1(1, DGW(DG_WIND), 2, 0x21);
 		SET_DGW(DG_WIND, rAX);
-		push16(0x64);
+		a_[0] = 0x64;
 		IC(5);
-		CALLF(0x2d09, 0x048b, 0x06d8);
-		rCX = pop16();
+		GAME_STACK(1, 0x06d8); rAX = game_random(a_[0]);
+		rCX = a_[0];
 		(void)alu_sub(rAX, 0x28, 0, 2, 0x30);
 		IC(3);
 		if (!cond(13)) {

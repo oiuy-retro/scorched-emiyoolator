@@ -12,8 +12,8 @@ BP it didn't set reads its caller's frame, not arguments).
 
 With --in: for the functions that aren't C functions, which of AX (1) and DX
 (2) aren't inputs: the code sets the register before anything reads it, in
-the straight run of code at its start (the trace compares them on a start
-otherwise).
+the run of code at its start, unconditional jumps followed (the trace
+compares them on a start otherwise).
 """
 import re, sys
 
@@ -59,6 +59,8 @@ for path in sys.argv[1:]:
             body.setdefault(name, []).append(line)
             continue
         ends = [int(x, 16) + 2 for x in BPW.findall(line)]
+        # an adapter's reads from the stack pointer (past the far return address)
+        ends += [int(x, 16) + 2 + 2 for x in re.findall(r"SSA\(rSP \+ 0x([0-9a-f]+)\)", line)]
         ends += [int(x, 16) + 4 for x in LES.findall(line)]
         ends += [int(x, 16) + size(line) for x in ADDR.findall(line)]
         for e in ends:
@@ -74,15 +76,29 @@ if IN:
         if not m:
             continue
         out = 0
+        code = m.group(1).split("\n")
         for reg, bit, alias in (("AX", 1, r"r(AX|AL|AH)\b"), ("DX", 2, r"r(DX|DL|DH)\b")):
-            for line in m.group(1).split("\n"):
-                if re.match(r"^L_\w+:|.*\b(goto|if|return|CALL\w*|hal_run)\b", line):
+            k, steps = 0, 0
+            while k < len(code) and steps < 400:
+                line, steps = code[k], steps + 1
+                g = re.match(r"^\t(?:IC\(\d+\);\s*)?goto (L_\w+);$", line)
+                if g:  # an unconditional jump at the top level: follow it
+                    try:
+                        k = code.index(g.group(1) + ":;") + 1
+                    except ValueError:
+                        break
+                    continue
+                if re.match(r"^L_\w+:;$", line):  # a label run into
+                    k += 1
+                    continue
+                if re.match(r".*\b(goto|if|return|CALL\w*|hal_run)\b", line):
                     break
                 if re.search(alias, line):
                     mm = re.match(r"^\t+r%s = (.*);$" % reg, line)
                     if mm and not re.search(alias, mm.group(1)):
                         out |= bit
                     break
+                k += 1
         if out:
             print("[RW_%s] = %d," % (n, out))
     sys.exit(0)

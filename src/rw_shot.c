@@ -267,7 +267,7 @@ shot:
 	shot_bx(0x3f);
 	x87_fld_m64(ESA(0x14));
 	IC(7);
-	CALLF(0x0110, 0x14df, 0x0ea6);
+	GAME_STACK_PUSHED(0x0ea6); { uint32_t v_ = game_ftol(x87_pop()); rAX = (uint16_t)v_; rDX = (uint16_t)(v_ >> 16); }
 	push16(rAX);
 	shot_bx(0x0);
 	push16(rd16(ESA(2)));
@@ -340,12 +340,12 @@ hit_check:
 		shot_bx(0x3f);
 		x87_fld_m64(ESA(0x1c));
 		IC(6);
-		CALLF(0x0110, 0x14df, 0x11a5);
+		GAME_STACK_PUSHED(0x11a5); { uint32_t v_ = game_ftol(x87_pop()); rAX = (uint16_t)v_; rDX = (uint16_t)(v_ >> 16); }
 		push16(rAX);
 		shot_bx(0x3f);
 		x87_fld_m64(ESA(0x14));
 		IC(7);
-		CALLF(0x0110, 0x14df, 0x11bb);
+		GAME_STACK_PUSHED(0x11bb); { uint32_t v_ = game_ftol(x87_pop()); rAX = (uint16_t)v_; rDX = (uint16_t)(v_ >> 16); }
 		push16(rAX);
 		IC(4);
 		CALL_OWN(0x1f5a, 0x11c1); /* shot_plot */
@@ -479,13 +479,13 @@ store_xy:
 	shot_bx(0x3f);
 	x87_fld_m64(ESA(0x14));
 	IC(6);
-	CALLF(0x0110, 0x14df, 0x11d9);
+	GAME_STACK_PUSHED(0x11d9); { uint32_t v_ = game_ftol(x87_pop()); rAX = (uint16_t)v_; rDX = (uint16_t)(v_ >> 16); }
 	shot_bx_dx();
 	wr16(ESA(0), rAX);
 	shot_bx(0x3f);
 	x87_fld_m64(ESA(0x1c));
 	IC(11);
-	CALLF(0x0110, 0x14df, 0x11fc);
+	GAME_STACK_PUSHED(0x11fc); { uint32_t v_ = game_ftol(x87_pop()); rAX = (uint16_t)v_; rDX = (uint16_t)(v_ >> 16); }
 	shot_bx_dx();
 	wr16(ESA(2), rAX);
 	rDX = DGW(0x1c82);

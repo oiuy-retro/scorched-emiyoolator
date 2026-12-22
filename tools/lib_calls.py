@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Stage 25: the rewrites' calls of the C library routines that src/rw_libc.c
-does on the host become direct C calls (LIB_CALL, src/libc_game.h).
+does on the host become direct C calls (LIB_CALL, src/libc_game.h); stage 26:
+so do their calls of the game's functions in src/game_math.c (random, rand,
+the long multiply, float to long: GAME_STACK, src/game.h), which need the
+flags after the call dead too.
 
 Each call site is a run of pushes, the far call into the runtime segment
 (CALLF(0x0110, ip, ret), or CALL_OWN(ip, ret) in the runtime's own code) and
@@ -31,7 +34,16 @@ LIB = {  # ip: (id, words, expr)
     0x21e2: ("L_TOUPPER", 1, "lib_toupper(a_[0])"),
     0x577a: ("L_SPRINTF", 5, "lib_vsprintf(%s, %s, a_[4])" % (P(0), P(2))),
 }
-CALL = re.compile(r"^(\t+)(CALLF\(0x0110, 0x([0-9a-f]{4}), (0x[0-9a-f]+)\)|CALL_OWN\(0x([0-9a-f]{4}), (0x[0-9a-f]+)\));$")
+# stage 26: the game's functions in src/game_math.c, by (segment, offset):
+# (words of arguments, the C statement); the result as the game's own leaves it
+GAME = {
+    (0x2d09, 0x048b): (1, "rAX = game_random(a_[0]);"),
+    (0x0110, 0x1fa5): (0, "rAX = game_rand();"),
+    (0x0110, 0x17a6): (0, "{ uint32_t p_ = game_lxmul((uint32_t)rDX << 16 | rAX, (uint32_t)rCX << 16 | rBX); "
+                          "rAX = (uint16_t)p_; rDX = (uint16_t)(p_ >> 16); }"),
+    (0x0110, 0x14df): (0, "{ uint32_t v_ = game_ftol(x87_pop()); rAX = (uint16_t)v_; rDX = (uint16_t)(v_ >> 16); }"),
+}
+CALL = re.compile(r"^(\t+)(CALLF\(0x(0110|2d09), 0x([0-9a-f]{4}), (0x[0-9a-f]+)\)|CALL_OWN\(0x([0-9a-f]{4}), (0x[0-9a-f]+)\));$")
 PUSH = re.compile(r"^(\t+)push16\((.*)\);$")
 IC = re.compile(r"^\t+IC\(\d+\);$")
 ADDSP = re.compile(r"^\t+rSP = \(uint16_t\)alu_add\(rSP, 0x([0-9a-f]+), 0, 2, (0x[0-9a-f]+|\w+)\);$")
@@ -40,14 +52,21 @@ FUNC = re.compile(r"^(static )?int \w+\(void\)$")
 BAD_BETWEEN = re.compile(r"(^L_\w+:)|goto |return|CALL|pop16|rSP|[{}]|cond\(|^\s*if ")
 
 
-def flags_dead(lines, i):
-    """the routine's flags are overwritten before anything reads them"""
+SIG = dict(re.findall(r'RW\((\w+), 0x\w+, 0x\w+, "([^"]*)"', open("src/rewrite_list.h").read()))
+
+
+def flags_dead(lines, i, cfun=False):
+    """the routine's flags are overwritten before anything reads them: by a
+    flag-setting operation, a call (the game's functions don't read the
+    flags they are called with) or, in a C function, its return"""
     for l in lines[i:]:
         if l is None:
             continue
         if "cond(" in l or "cpu." in l or "get_pf" in l or "flags" in l.lower():
             return False
-        if re.search(r"alu_(add|sub|logic)\(", l):
+        if re.search(r"alu_(add|sub|logic)\(", l) or re.search(r"\bCALL(F|_OWN)\(", l):
+            return True
+        if cfun and re.search(r"\breturn retf\(\);", l):
             return True
         if re.match(r"^L_\w+:", l) or re.search(r"goto |return|CALL|^\}", l):
             return False
@@ -56,17 +75,28 @@ def flags_dead(lines, i):
 
 def convert(path):
     lines = open(path).read().split("\n")
+    own = 0x0110 if "rw_crt" in path else None  # CALL_OWN's segment: the file's
     full = pushed = kept = 0
     funcs = set()
     i = 0
     while i < len(lines):
         m = lines[i] is not None and CALL.match(lines[i])
-        ip = m and int(m.group(3) or m.group(5), 16)
-        if not m or ip not in LIB:
+        key = m and ((int(m.group(3), 16), int(m.group(4), 16)) if m.group(3) else (own, int(m.group(6), 16)))
+        if not m or (key[0] != 0x0110 or key[1] not in LIB) and key not in GAME:
             i += 1
             continue
-        lid, n, expr = LIB[ip]
-        ind, call, ret = m.group(1), m.group(2), m.group(4) or m.group(6)
+        game = key in GAME
+        f = i
+        while lines[f] is None or not FUNC.match(lines[f]):
+            f -= 1
+        fname = re.match(r"^(?:static )?int rw_(\w+)\(void\)$", lines[f]).group(1)
+        sg = SIG.get(fname, "")
+        cfun = sg.startswith("55 8b ec") or sg.startswith("c8 ")
+        if game:
+            n, expr = GAME[key]
+        else:
+            lid, n, expr = LIB[key[1]]
+        ind, call, ret = m.group(1), m.group(2), m.group(5) or m.group(7)
         # the n pushes before it
         pushes, j = [], i - 1
         while j >= 0 and len(pushes) < n:
@@ -96,12 +126,14 @@ def convert(path):
                     pops.append(q)
                 q += 1
         tierA = (a and int(a.group(1), 16) == 2 * n) or len(pops) == n
-        if a and int(a.group(1), 16) == 2 * n:
+        if n == 0:
+            ok = flags_dead(lines, i + 1, cfun)
+        elif a and int(a.group(1), 16) == 2 * n:
             ok = True  # the add sets (or kills) the flags after the call
         elif len(pops) == n:
-            ok = flags_dead(lines, pops[-1] + 1)
+            ok = flags_dead(lines, pops[-1] + 1, cfun)
         else:
-            ok = flags_dead(lines, i + 1)
+            ok = flags_dead(lines, i + 1, cfun)
         if not ok:
             kept += 1
             i += 1
@@ -112,8 +144,14 @@ def convert(path):
                 lines[pj] = "%sa_[%d] = %s;" % (pm.group(1), idx, pm.group(2))
             else:
                 lines[pj] = "%spush16(a_[%d] = %s);" % (pm.group(1), idx, pm.group(2))
-        if tierA:
-            lines[i] = "%sLIB_CALL(%d, %s, %s, %s, %s);" % (ind, n, lid, call, ret, expr)
+        if game and n == 0:
+            lines[i] = "%sGAME_STACK_PUSHED(%s); %s" % (ind, ret, expr)
+            full += 1
+        elif tierA:
+            if game:
+                lines[i] = "%sGAME_STACK(%d, %s); %s" % (ind, n, ret, expr)
+            else:
+                lines[i] = "%sLIB_CALL(%d, %s, %s, %s, %s);" % (ind, n, lid, call, ret, expr)
             if a:
                 mask = a.group(2)
                 lines[k] = None if mask == "0x0" else \
@@ -124,16 +162,21 @@ def convert(path):
                     lines[q] = "%s%s = a_[%d];" % (pm.group(1), pm.group(2), idx)
             full += 1
         else:
-            lines[i] = "%sLIB_CALL_PUSHED(%s, %s, %s, %s);" % (ind, lid, call, ret, expr)
+            if game:
+                lines[i] = "%sGAME_STACK_PUSHED(%s); %s" % (ind, ret, expr)
+            else:
+                lines[i] = "%sLIB_CALL_PUSHED(%s, %s, %s, %s);" % (ind, lid, call, ret, expr)
             pushed += 1
         f = i
         while lines[f] is None or not FUNC.match(lines[f]):
             f -= 1
-        funcs.add(f)
+        if n:
+            funcs.add(f)
         i += 1
     for f in sorted(funcs, reverse=True):
         assert lines[f + 1] == "{"
-        lines.insert(f + 2, "\tuint16_t a_[5]; /* a C library call's arguments (LIB_CALL) */")
+        if not (lines[f + 2] or "").startswith("\tuint16_t a_[5];"):
+            lines.insert(f + 2, "\tuint16_t a_[5]; /* a C library call's arguments (LIB_CALL) */")
     if full or pushed:
         open(path, "w").write("\n".join(l for l in lines if l is not None))
     return full, pushed, kept

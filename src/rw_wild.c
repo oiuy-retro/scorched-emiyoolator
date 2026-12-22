@@ -254,7 +254,7 @@ L_25c9:;
 	x87_fst_m64(SSA(rBP - 0x18), 1);
 	x87_fld_m64(SSA(rBP - 0x18));
 	IC(5);
-	CALLF(0x0110, 0x14df, 0x26f4);
+	GAME_STACK_PUSHED(0x26f4); { uint32_t v_ = game_ftol(x87_pop()); rAX = (uint16_t)v_; rDX = (uint16_t)(v_ >> 16); }
 	SET_BPW(-0x2c, rAX);
 	rDX = BPW(0x8);
 	rAX = BPW(0x6);
@@ -289,23 +289,24 @@ L_273a:;
 /* 234a:07c4: a land routine (calls random) */
 int rw_land_07c4(void)
 {
+	uint16_t a_[5]; /* a C library call's arguments (LIB_CALL) */
 	push16(rBP);
 	rBP = rSP;
 	STACK_CHECK(4, 0x07d2);
-	push16(0x2);
+	a_[0] = 0x2;
 	IC(2);
-	CALLF(0x2d09, 0x048b, 0x07d9);
-	rCX = pop16();
+	GAME_STACK(1, 0x07d9); rAX = game_random(a_[0]);
+	rCX = a_[0];
 	SET_DGW(DG_CFG_FLATLAND, rAX);
-	push16(0x64);
+	a_[0] = 0x64;
 	IC(4);
-	CALLF(0x2d09, 0x048b, 0x07e4);
-	rCX = pop16();
+	GAME_STACK(1, 0x07e4); rAX = game_random(a_[0]);
+	rCX = a_[0];
 	SET_DGW(DG_CFG_LAND1, rAX);
-	push16(0x64);
+	a_[0] = 0x64;
 	IC(4);
-	CALLF(0x2d09, 0x048b, 0x07ef);
-	rCX = pop16();
+	GAME_STACK(1, 0x07ef); rAX = game_random(a_[0]);
+	rCX = a_[0];
 	SET_DGW(DG_CFG_LAND2, rAX);
 	rBP = pop16();
 	IC(4);
@@ -476,6 +477,7 @@ L_0296:;
 /* 3005:029a: a dlg3005 routine (calls mouse_0117, mouse_01c5, gfx_467b_0005, ftol, player_12e0, speaker_0007 and more; floating point; calls through a pointer) */
 int rw_dlg3005_029a(void)
 {
+	uint16_t a_[5]; /* a C library call's arguments (LIB_CALL) */
 	enter(0x10);
 	push16(rSI);
 	push16(rDI);
@@ -512,7 +514,7 @@ L_02be:;
 	x87_fild_m16(SSA(rBP - 0x10));
 	x87_op_m64(X87_MUL, SSA(rBP - 0xc));
 	IC(10);
-	CALLF(0x0110, 0x14df, 0x0302);
+	GAME_STACK_PUSHED(0x0302); { uint32_t v_ = game_ftol(x87_pop()); rAX = (uint16_t)v_; rDX = (uint16_t)(v_ >> 16); }
 	push16(rAX);
 	les_bx(0x6);
 	rAX = ESW(0x1e);
@@ -520,7 +522,7 @@ L_02be:;
 	x87_fild_m16(SSA(rBP - 0x10));
 	x87_op_m64(X87_MUL, SSA(rBP - 0xc));
 	IC(7);
-	CALLF(0x0110, 0x14df, 0x031a);
+	GAME_STACK_PUSHED(0x031a); { uint32_t v_ = game_ftol(x87_pop()); rAX = (uint16_t)v_; rDX = (uint16_t)(v_ >> 16); }
 	push16(rAX);
 	les_bx(0x6);
 	rAX = ESW(0x1c);
@@ -528,7 +530,7 @@ L_02be:;
 	x87_fild_m16(SSA(rBP - 0x10));
 	x87_op_m64(X87_MUL, SSA(rBP - 0xc));
 	IC(7);
-	CALLF(0x0110, 0x14df, 0x0332);
+	GAME_STACK_PUSHED(0x0332); { uint32_t v_ = game_ftol(x87_pop()); rAX = (uint16_t)v_; rDX = (uint16_t)(v_ >> 16); }
 	push16(rAX);
 	push16(0xc9);
 	IC(3);
@@ -673,10 +675,10 @@ L_0420:;
 	IC(6);
 	goto L_052c;
 L_0434:;
-	push16(0x3);
+	a_[0] = 0x3;
 	IC(2);
-	CALLF(0x2d09, 0x048b, 0x043b);
-	rCX = pop16();
+	GAME_STACK(1, 0x043b); rAX = game_random(a_[0]);
+	rCX = a_[0];
 	rAX = (uint16_t)alu_dec(rAX, 2, 0x0);
 	rDI = rAX;
 	{ uint32_t A = SSA(rBP - 0x4); uint32_t r = alu_add(rds16(A), rDI, 0, 2, 0x3f); wrs16(A, (uint16_t)(r)); }
