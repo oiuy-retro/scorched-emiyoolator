@@ -11,6 +11,8 @@
  * addresses. Hooks of the native routines and the bigger pieces (hal.c) stay
  * where the translated code has them.
  */
+#include <math.h>
+#include <string.h>
 #include "rewrite_impl.h"
 #include "dg_names.h"
 #include "hal.h"
@@ -32,158 +34,41 @@ int rw_coord_0003(void)
 	return retf();
 }
 
-/* 3edc:0019: a low level coordinates routine (calls crt_0500, ftol; floating point) */
+/* 3edc:0019 void set_aspect(double r): the round shapes' aspect
+ * (game_set_aspect, src/game_draw.c); it leaves fabs(r) in its argument */
 int rw_coord_0019(void)
 {
-	enter(0x2);
-	x87_fld_m64(SSA(rBP + 0x6));
-	x87_fst_m64(DSA(0x6e5a), 1);
-	SET_DGW(0xef34, 0x0);
-	SET_DGW(0xef36, 0x0);
-	x87_fld_m64(SSA(rBP + 0x6));
-	rSP = (uint16_t)alu_sub(rSP, 0x8, 0, 2, 0x3f);
-	x87_fst_m64(SSA(rBP - 0xa), 1);
-	IC(11);
-	CALLF(0x0110, 0x0500, 0x0046);
-	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x20);
-	x87_fst_m64(SSA(rBP + 0x6), 1);
-	x87_fld_m64(SSA(rBP + 0x6));
-	x87_reg(1, 0xe8);
-	x87_reg(6, 0xd9);
-	x87_fstsw_m(SSA(rBP - 0x2));
-	rAX = BPW(-0x2);
-	exec_sahf();
-	IC(10);
-	if (cond(4))
-		goto L_009d;
-	x87_fld_m64(SSA(rBP + 0x6));
-	x87_reg(1, 0xe8);
-	x87_reg(6, 0xd9);
-	x87_fstsw_m(SSA(rBP - 0x2));
-	rAX = BPW(-0x2);
-	exec_sahf();
-	IC(8);
-	if (cond(3))
-		goto L_008c;
-	x87_fld_m32(DSA(0x6b62));
-	x87_op_m64(X87_DIV, SSA(rBP + 0x6));
-	IC(3);
-	CALLF(0x0110, 0x14df, 0x0087);
-	SET_DGW(0xef36, rAX);
-	IC(2);
-	goto L_009d;
-L_008c:;
-	x87_fld_m32(DSA(0x6b62));
-	x87_op_m64(X87_MUL, SSA(rBP + 0x6));
-	IC(3);
-	CALLF(0x0110, 0x14df, 0x009a);
-	SET_DGW(0xef34, rAX);
-	IC(1);
-L_009d:;
-	leave();
-	IC(2);
+	uint16_t sp0 = rSP;
+	uint64_t b = 0;
+	double r, a;
+	int k;
+
+	for (k = 3; k >= 0; k--)
+		b = b << 16 | rds16(SSA((uint16_t)(sp0 + 4 + 2 * k)));
+	memcpy(&r, &b, 8);
+	a = fabs(r);
+	memcpy(&b, &a, 8);
+	for (k = 0; k < 4; k++, b >>= 16)
+		wrs16(SSA((uint16_t)(sp0 + 4 + 2 * k)), (uint16_t)b);
+	game_set_aspect(r);
 	return retf();
 }
 
-/* 3edc:00a1: a low level coordinates routine (calls coord_00ce) */
+/* 3edc:00a1 void aspect_point_at(int cx, int cy, int x, int y, int far *px,
+ * int far *py): the centre, then 00ce */
 int rw_coord_00a1(void)
 {
-	push16(rBP);
-	rBP = rSP;
-	rAX = BPW(0x6);
-	SET_DGW(0xee9c, rAX);
-	rAX = BPW(0x8);
-	SET_DGW(0xee9e, rAX);
-	push16(BPW(0x14));
-	push16(BPW(0x12));
-	push16(BPW(0x10));
-	push16(BPW(0xe));
-	push16(BPW(0xc));
-	push16(BPW(0xa));
-	IC(15);
-	CALL_OWN(0x00ce, 0x00c7);
-	rSP = (uint16_t)alu_add(rSP, 0xc, 0, 2, 0x3f);
-	rBP = pop16();
-	IC(3);
+	SET_DGW(0xee9c, rds16(SSA((uint16_t)(rSP + 4))));
+	SET_DGW(0xee9e, rds16(SSA((uint16_t)(rSP + 6))));
+	aspect_point_far(0xee9c, (uint16_t)(rSP + 4));
 	return retf();
 }
 
-/* 3edc:00ce: a low level coordinates routine (calls lxmul) */
+/* 3edc:00ce void aspect_point(int x, int y, int far *px, int far *py): the
+ * point (x, y) from the centre ee9c/ee9e with the aspect (game_aspect_point) */
 int rw_coord_00ce(void)
 {
-	push16(rBP);
-	rBP = rSP;
-	push16(rSI);
-	push16(rDI);
-	rSI = BPW(0x6);
-	rDI = BPW(0x8);
-	(void)alu_sub(DGW(0xef34), 0x0, 0, 2, 0x8);
-	IC(8);
-	if (cond(5))
-		goto L_012a;
-	(void)alu_sub(DGW(0xef36), 0x0, 0, 2, 0x8);
-	IC(2);
-	if (cond(5))
-		goto L_0101;
-	rAX = rSI;
-	rAX = (uint16_t)alu_add(rAX, DGW(0xee9c), 0, 2, 0x0);
-	les_bx(0xa);
-	wr16(LIN(sES, rBX), rAX);
-	rAX = rDI;
-	rAX = (uint16_t)alu_add(rAX, DGW(0xee9e), 0, 2, 0x3f);
-	les_bx(0xe);
-	wr16(LIN(sES, rBX), rAX);
-	IC(9);
-	goto L_0128;
-L_0101:;
-	rAX = rSI;
-	rAX = (uint16_t)alu_add(rAX, DGW(0xee9c), 0, 2, 0x0);
-	les_bx(0xa);
-	wr16(LIN(sES, rBX), rAX);
-	rAX = rDI;
-	rDX = (rAX & 0x8000) ? 0xFFFF : 0;
-	push16(rAX);
-	rAX = DGW(0xef36);
-	push16(rDX);
-	rDX = (uint16_t)alu_logic((uint32_t)(rDX) ^ (uint32_t)(rDX), 2, 0x3f);
-	rCX = pop16();
-	rBX = pop16();
-	IC(13);
-	GAME_STACK_PUSHED(0x011e); { uint32_t p_ = game_lxmul((uint32_t)rDX << 16 | rAX, (uint32_t)rCX << 16 | rBX); rAX = (uint16_t)p_; rDX = (uint16_t)(p_ >> 16); }
-	rDX = (uint16_t)alu_add(rDX, DGW(0xee9e), 0, 2, 0x3f);
-	les_bx(0xe);
-	wr16(LIN(sES, rBX), rDX);
-	IC(3);
-L_0128:;
-	IC(1);
-	goto L_0151;
-L_012a:;
-	rAX = rSI;
-	rDX = (rAX & 0x8000) ? 0xFFFF : 0;
-	push16(rAX);
-	rAX = DGW(0xef34);
-	push16(rDX);
-	rDX = (uint16_t)alu_logic((uint32_t)(rDX) ^ (uint32_t)(rDX), 2, 0x3f);
-	rCX = pop16();
-	rBX = pop16();
-	IC(9);
-	GAME_STACK_PUSHED(0x013b); { uint32_t p_ = game_lxmul((uint32_t)rDX << 16 | rAX, (uint32_t)rCX << 16 | rBX); rAX = (uint16_t)p_; rDX = (uint16_t)(p_ >> 16); }
-	rDX = (uint16_t)alu_add(rDX, DGW(0xee9c), 0, 2, 0x0);
-	les_bx(0xa);
-	wr16(LIN(sES, rBX), rDX);
-	rAX = rDI;
-	rAX = (uint16_t)alu_add(rAX, DGW(0xee9e), 0, 2, 0x3f);
-	les_bx(0xe);
-	wr16(LIN(sES, rBX), rAX);
-	IC(7);
-L_0151:;
-	IC(1);
-	goto L_0153;
-L_0153:;
-	rDI = pop16();
-	rSI = pop16();
-	rBP = pop16();
-	IC(4);
+	aspect_point_far(0xee9c, rSP);
 	return retf();
 }
 
@@ -1584,28 +1469,28 @@ L_02e0:;
 	rAX = BPW(-0x14);
 	rCL = (uint8_t)(rds8(SSA(rBP - 0x10)));
 	IC(6);
-	CALLF(0x0110, 0x18e5, 0x02f4);
+	GAME_STACK_PUSHED(0x02f4); { uint32_t v_ = game_lsar((uint32_t)rDX << 16 | rAX, rCL); rAX = (uint16_t)v_; rDX = (uint16_t)(v_ >> 16); }
 	{ uint32_t A = SSA(rBP - 0x1c); uint32_t r = alu_sub(rds16(A), rAX, 0, 2, 0x1); wrs16(A, (uint16_t)(r)); }
 	{ uint32_t A = SSA(rBP - 0x1a); uint32_t r = alu_sub(rds16(A), rDX, cpu.cf, 2, 0x3f); wrs16(A, (uint16_t)(r)); }
 	rDX = BPW(-0x16);
 	rAX = BPW(-0x18);
 	rCL = (uint8_t)(rds8(SSA(rBP - 0x10)));
 	IC(6);
-	CALLF(0x0110, 0x18e5, 0x0308);
+	GAME_STACK_PUSHED(0x0308); { uint32_t v_ = game_lsar((uint32_t)rDX << 16 | rAX, rCL); rAX = (uint16_t)v_; rDX = (uint16_t)(v_ >> 16); }
 	{ uint32_t A = SSA(rBP - 0x20); uint32_t r = alu_sub(rds16(A), rAX, 0, 2, 0x1); wrs16(A, (uint16_t)(r)); }
 	{ uint32_t A = SSA(rBP - 0x1e); uint32_t r = alu_sub(rds16(A), rDX, cpu.cf, 2, 0x3f); wrs16(A, (uint16_t)(r)); }
 	rDX = BPW(-0x1a);
 	rAX = BPW(-0x1c);
 	rCL = (uint8_t)(rds8(SSA(rBP - 0x10)));
 	IC(6);
-	CALLF(0x0110, 0x18e5, 0x031c);
+	GAME_STACK_PUSHED(0x031c); { uint32_t v_ = game_lsar((uint32_t)rDX << 16 | rAX, rCL); rAX = (uint16_t)v_; rDX = (uint16_t)(v_ >> 16); }
 	{ uint32_t A = SSA(rBP - 0x14); uint32_t r = alu_add(rds16(A), rAX, 0, 2, 0x1); wrs16(A, (uint16_t)(r)); }
 	{ uint32_t A = SSA(rBP - 0x12); uint32_t r = alu_add(rds16(A), rDX, cpu.cf, 2, 0x3f); wrs16(A, (uint16_t)(r)); }
 	rDX = BPW(-0x1e);
 	rAX = BPW(-0x20);
 	rCL = (uint8_t)(rds8(SSA(rBP - 0x10)));
 	IC(6);
-	CALLF(0x0110, 0x18e5, 0x0330);
+	GAME_STACK_PUSHED(0x0330); { uint32_t v_ = game_lsar((uint32_t)rDX << 16 | rAX, rCL); rAX = (uint16_t)v_; rDX = (uint16_t)(v_ >> 16); }
 	{ uint32_t A = SSA(rBP - 0x18); uint32_t r = alu_add(rds16(A), rAX, 0, 2, 0x1); wrs16(A, (uint16_t)(r)); }
 	{ uint32_t A = SSA(rBP - 0x16); uint32_t r = alu_add(rds16(A), rDX, cpu.cf, 2, 0x0); wrs16(A, (uint16_t)(r)); }
 	{ uint32_t A = SSA(rBP - 0x2); uint32_t r = alu_dec(rds16(A), 2, 0x0); wrs16(A, (uint16_t)(r)); }

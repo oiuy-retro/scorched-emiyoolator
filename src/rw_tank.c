@@ -13,6 +13,7 @@
  * note on each says what it does as far as its calls show.
  */
 #include "rewrite_impl.h"
+#include "tank.h"
 #include "dg_names.h"
 #include "hal.h"
 #include "x87.h"
@@ -550,7 +551,7 @@ int rw_tank_0465(void)
 L_0479:;
 	rBX = rSI;
 	rBX = (uint16_t)alu_imul(rBX, 0xca, 2, 0x0);
-	{ uint32_t A = LIN(sDS, (uint16_t)(rBX + 0xd580)); (void)alu_sub(rd16(A), 0x0, 0, 2, 0x8); }
+	{ (void)alu_sub(TANK_DS(rBX)->w_18, 0x0, 0, 2, 0x8); }
 	IC(4);
 	if (cond(4))
 		goto L_04a6;
@@ -600,13 +601,13 @@ int rw_tank_04b2(void)
 	if (cond(4))
 		goto L_04f5;
 	les_bx_ds(DG_CUR_TANK);
-	rAX = ESW(0xa0);
+	rAX = TANK_ES->w_a0;
 	rAX = (uint16_t)alu_add(rAX, rAX, 0, 2, 0x0);
 	les_bx(0x6);
 	rBX = (uint16_t)alu_add(rBX, rAX, 0, 2, 0x0);
 	{ uint32_t A = LIN(sES, (uint16_t)(rBX + 0x0052)); uint32_t r = alu_inc(rd16(A), 2, 0x0); wr16(A, (uint16_t)(r)); }
 	les_bx_ds(DG_CUR_TANK);
-	rAX = ESW(0xa0);
+	rAX = TANK_ES->w_a0;
 	rAX = (uint16_t)alu_add(rAX, rAX, 0, 2, 0x0);
 	les_bx(0x6);
 	rBX = (uint16_t)alu_add(rBX, rAX, 0, 2, 0x1);
@@ -1366,9 +1367,9 @@ int rw_tank_0ad4(void)
 	rBP = rSP;
 	STACK_CHECK(4, 0x0ae2);
 	les_bx_ds(DG_CUR_TANK);
-	rDX = ESW(TANK_ANGLE);
+	rDX = TANK_ES->angle;
 	les_bx_ds(DG_CUR_TANK);
-	{ uint32_t A = LIN(sES, (uint16_t)(rBX + 0x0094)); (void)alu_sub(rd16(A), 0xffff, 0, 2, 0x3f); }
+	{ (void)alu_sub(TANK_ES->w_94, 0xffff, 0, 2, 0x3f); }
 	IC(5);
 	if (cond(5))
 		goto L_0afe;

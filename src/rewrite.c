@@ -39,22 +39,6 @@ static void ret_near(uint16_t sp)
 	rSP = (uint16_t)(sp + 2);
 }
 
-/* 16-bit shifts by a count of 0 to 31, as the processor does them */
-static uint16_t shl16(uint16_t v, unsigned n)
-{
-	return n >= 16 ? 0 : (uint16_t)(v << n);
-}
-
-static uint16_t shr16(uint16_t v, unsigned n)
-{
-	return n >= 16 ? 0 : (uint16_t)(v >> n);
-}
-
-static uint16_t sar16(uint16_t v, unsigned n)
-{
-	return (uint16_t)((int16_t)v >> (n >= 16 ? 15 : n));
-}
-
 /* the stack check at the start of the game's own functions ("cmp [519a], sp;
  * ja ok"): 1 if it would call the "stack overflow" exit (then the original
  * runs) */
@@ -83,72 +67,71 @@ int rw_lxmul_near(void)
 	return 1;
 }
 
-/* long shifts, DX:AX by CL (LXLSH@, LXRSH@, LXURSH@); BX and CL are left as
- * the original's working values */
+/* long shifts, DX:AX by CL (LXLSH@, LXRSH@, LXURSH@: game_lshl, game_lsar,
+ * game_lshr); BX, CX and the flags are their own (rw_clobber) */
 int rw_lxlsh(void)
 {
-	uint8_t c = rCL;
-	if (c < 0x10) {
-		uint16_t b = rAX;
-		rAX = shl16(rAX, c & 0x1f);
-		rDX = shl16(rDX, c & 0x1f);
-		rCL = (uint8_t)(0x10 - c);
-		rBX = shr16(b, rCL & 0x1f);
-		rDX = (uint16_t)alu_logic(rDX | rBX, 2, 0x3f);
-		cpu.icount += 10;
-	} else {
-		unsigned n;
-		rCL = (uint8_t)(c - 0x10);
-		n = rCL & 0x1f;
-		rDX = rAX;
-		rAX = (uint16_t)alu_logic(0, 2, 0x3f);
-		if (n)
-			rDX = (uint16_t)alu_shift(23, rDX, n, 2, 0x3f);
-		cpu.icount += 7;
-	}
-	ret_far(rSP);
-	return 1;
-}
-
-static int rshift(int is_signed)
-{
-	uint8_t c = rCL;
-	if (c < 0x10) {
-		uint16_t b = rDX;
-		rAX = shr16(rAX, c & 0x1f);
-		rDX = is_signed ? sar16(rDX, c & 0x1f) : shr16(rDX, c & 0x1f);
-		rCL = (uint8_t)(0x10 - c);
-		rBX = shl16(b, rCL & 0x1f);
-		rAX = (uint16_t)alu_logic(rAX | rBX, 2, 0x3f);
-		cpu.icount += 10;
-	} else {
-		unsigned n;
-		if (is_signed)
-			rCL = (uint8_t)alu_sub(c, 0x10, 0, 1, 0x3f);
-		else
-			rCL = (uint8_t)(c - 0x10);
-		n = rCL & 0x1f;
-		rAX = rDX;
-		if (is_signed)
-			rDX = (rAX & 0x8000) ? 0xffff : 0;
-		else
-			rDX = (uint16_t)alu_logic(0, 2, 0x3f);
-		if (n)
-			rAX = (uint16_t)alu_shift(is_signed ? 26 : 24, rAX, n, 2, 0x3f);
-		cpu.icount += 7;
-	}
+	uint32_t v = game_lshl((uint32_t)rDX << 16 | rAX, rCL);
+	rAX = (uint16_t)v;
+	rDX = (uint16_t)(v >> 16);
 	ret_far(rSP);
 	return 1;
 }
 
 int rw_lxrsh(void)
 {
-	return rshift(1);
+	uint32_t v = game_lsar((uint32_t)rDX << 16 | rAX, rCL);
+	rAX = (uint16_t)v;
+	rDX = (uint16_t)(v >> 16);
+	ret_far(rSP);
+	return 1;
 }
 
 int rw_lxursh(void)
 {
-	return rshift(0);
+	uint32_t v = game_lshr((uint32_t)rDX << 16 | rAX, rCL);
+	rAX = (uint16_t)v;
+	rDX = (uint16_t)(v >> 16);
+	ret_far(rSP);
+	return 1;
+}
+
+/* long division, its arguments (the dividend, then the divisor) on the stack,
+ * which it takes off (LDIV@ 0110:1816, LUDIV@ 181d, LUMOD@ 182d: game_ldiv);
+ * BX, CX and the flags are its own (rw_clobber). By 0 the original runs, and
+ * its division faults; so does it on the poll clock with an interrupt due
+ * (lib_due), which it takes at its loop's backward jump. */
+static int long_div(int how)
+{
+	uint16_t sp0 = rSP;
+	uint32_t a = (uint32_t)rds16(SSA((uint16_t)(sp0 + 6))) << 16 | rds16(SSA((uint16_t)(sp0 + 4)));
+	uint32_t b = (uint32_t)rds16(SSA((uint16_t)(sp0 + 10))) << 16 | rds16(SSA((uint16_t)(sp0 + 8)));
+	uint32_t v;
+
+	if (!b || lib_due())
+		return 0;
+	game_ldiv_stack(sp0, how, a, b);
+	v = game_ldiv(a, b, how);
+	rAX = (uint16_t)v;
+	rDX = (uint16_t)(v >> 16);
+	ret_far(sp0);
+	rSP = (uint16_t)(rSP + 8);
+	return 1;
+}
+
+int rw_crt_1816(void)
+{
+	return long_div(0);
+}
+
+int rw_crt_181d(void)
+{
+	return long_div(GAME_LUNSIGNED);
+}
+
+int rw_crt_182d(void)
+{
+	return long_div(GAME_LUNSIGNED | GAME_LMOD);
 }
 
 /* long ftol(void): ST(0) to a whole number, chopping the fraction, popped
@@ -259,7 +242,7 @@ static const uint8_t rw_calls_out[RW_COUNT] = {
 	[RW_explode_dots4] = 1, [RW_explode_undot] = 1, [RW_explode_rays] = 1,
 	[RW_tank_death] = 1, [RW_death_drop] = 1, [RW_sky_new] = 1,
 	[RW_point] = 1, [RW_draw_point] = 1, [RW_key_check] = 1,
-	[RW_fx_002b] = 1, [RW_fx_0a4e] = 1, [RW_fx_015c] = 1, [RW_fx_01ed] = 1,
+	[RW_fx_002b] = 1, [RW_fx_015c] = 1, [RW_fx_01ed] = 1,
 	[RW_fx_026f] = 1, [RW_fx_034c] = 1, [RW_fx_054a] = 1, [RW_fx_0590] = 1,
 	[RW_fx_061b] = 1, [RW_fx_07b0] = 1, [RW_fx_07f6] = 1, [RW_fx_0886] = 1,
 	[RW_fx_0984] = 1, [RW_fx_09ca] = 1, [RW_snd_0021] = 1, [RW_snd_00ae] = 1,
@@ -291,9 +274,9 @@ static const uint8_t rw_calls_out[RW_COUNT] = {
 	[RW_menu_08d8] = 1, [RW_menu_08f8] = 1, [RW_menu_0ca5] = 1, [RW_menu_0cee] = 1,
 	[RW_menu_14cb] = 1, [RW_menu_19e5] = 1, [RW_menu_1a52] = 1, [RW_menu_1b47] = 1,
 	[RW_menu_1bb4] = 1, [RW_menu_1bc9] = 1,
-	[RW_crt_0500] = 1, [RW_crt_1421] = 1, [RW_crt_1577] = 1, [RW_crt_164f] = 1,
-	[RW_crt_17fe] = 1, [RW_crt_1816] = 1, [RW_crt_181d] = 1, [RW_crt_182d] = 1,
-	[RW_crt_1983] = 1, [RW_crt_19d5] = 1, [RW_crt_19ea] = 1, [RW_crt_1abc] = 1,
+	[RW_crt_1421] = 1, [RW_crt_1577] = 1, [RW_crt_164f] = 1,
+	[RW_crt_17fe] = 1,
+	[RW_crt_19d5] = 1, [RW_crt_19ea] = 1, [RW_crt_1abc] = 1,
 	[RW_crt_1c2c] = 1, [RW_crt_1e97] = 1, [RW_crt_1fce] = 1, [RW_crt_21b2] = 1,
 	[RW_crt_21e2] = 1, [RW_crt_24bf] = 1, [RW_crt_27c1] = 1,
 	[RW_crt_2d25] = 1, [RW_crt_2d82] = 1, [RW_crt_2d88] = 1, [RW_crt_2d8e] = 1,
@@ -350,8 +333,8 @@ static const uint8_t rw_calls_out[RW_COUNT] = {
 	[RW_main_08e7] = 1, [RW_main_0a43] = 1, [RW_main_0f25] = 1, [RW_main_0fe5] = 1,
 	[RW_main_0ff5] = 1, [RW_main_1061] = 1, [RW_main_1241] = 1, [RW_main_12de] = 1,
 	[RW_title_0090] = 1, [RW_title_014c] = 1, [RW_title_16ec] = 1, [RW_title_1870] = 1,
-	[RW_title_2058] = 1, [RW_coord_0003] = 1, [RW_coord_0019] = 1, [RW_coord_00a1] = 1,
-	[RW_coord_00ce] = 1, [RW_coord_036b] = 1, [RW_coord_06fc] = 1, [RW_coord_0798] = 1,
+	[RW_title_2058] = 1, [RW_coord_0003] = 1,
+	[RW_coord_036b] = 1, [RW_coord_06fc] = 1, [RW_coord_0798] = 1,
 	[RW_coord_07d3] = 1, [RW_fgx_000a] = 1, [RW_fgx_012c] = 1, [RW_fgx_0141] = 1,
 	[RW_fgx_022a] = 1, [RW_fgx_02c5] = 1, [RW_fgx_02cd] = 1, [RW_vga_0005] = 1,
 	[RW_vga_0128] = 1, [RW_vga_04a8] = 1, [RW_vga_04b1] = 1, [RW_vga_04de] = 1,
@@ -519,11 +502,12 @@ static const uint8_t rw_notout[RW_COUNT] = { [RW_crt_15cd] = 2, [RW_timer_0000] 
  * (3c69:0000, 22f6:012e, which the save session reaches) start with the
  * interrupted code's registers and put them back */
 static const uint8_t rw_intr[RW_COUNT] = { [RW_timer_0000] = 3, [RW_kbd_012e] = 3 };
-/* C functions that return nothing (src/game_io.c): their AX on a return is
- * a leftover, not compared */
-static const uint8_t rw_void[RW_COUNT] = { [RW_crt_17bd] = 1, [RW_crt_17d4] = 1 };
+/* C functions that return nothing (src/game_io.c, src/game_draw.c): their AX
+ * and DX on a return are leftovers, not compared */
+static const uint8_t rw_void[RW_COUNT] = { [RW_crt_17bd] = 1, [RW_crt_17d4] = 1, [RW_coord_0019] = 1 };
 static uint8_t rw_ret16[RW_COUNT] = { [RW_crt_5754] = 1, [RW_crt_577a] = 1, [RW_r250] = 1, [RW_random] = 1,
-	                              [RW_rand] = 1 };
+	                              [RW_rand] = 1, [RW_crt_4fb5] = 1, [RW_crt_4dea] = 1, [RW_crt_2212] = 1,
+	                              [RW_crt_55cf] = 1, [RW_crt_3fd3] = 1, [RW_crt_42fb] = 1, [RW_crt_4332] = 1 };
 /* the runtime's helpers done as real C functions (src/game_math.c) that
  * leave registers or flags other than their results as their own: the long
  * multiply its CX (a partial product) and its flags, float to long its flags
@@ -532,6 +516,9 @@ static uint8_t rw_ret16[RW_COUNT] = { [RW_crt_5754] = 1, [RW_crt_577a] = 1, [RW_
 #define RW_FLAGS 0x100
 static const uint16_t rw_clobber[RW_COUNT] = {
 	[RW_lxmul] = 1 << R_CX | RW_FLAGS, [RW_lxmul_near] = 1 << R_CX | RW_FLAGS, [RW_ftol] = RW_FLAGS,
+	[RW_lxlsh] = 1 << R_BX | 1 << R_CX | RW_FLAGS, [RW_lxrsh] = 1 << R_BX | 1 << R_CX | RW_FLAGS,
+	[RW_lxursh] = 1 << R_BX | 1 << R_CX | RW_FLAGS, [RW_crt_1816] = 1 << R_BX | 1 << R_CX | RW_FLAGS,
+	[RW_crt_181d] = 1 << R_BX | 1 << R_CX | RW_FLAGS, [RW_crt_182d] = 1 << R_BX | 1 << R_CX | RW_FLAGS,
 };
 static int trace_quiet = -1;
 static int rw_in_check; /* a rewrite running in rw_check: what it calls isn't checked again */
@@ -816,6 +803,7 @@ static int rw_check(int id, int full)
 	poll_state(&ns_c, &looks_c, 0);
 	for (r = 0; r < 8; r++)
 		if (cpu.r[r].w != cpu_b.r[r].w && (!c || (r != R_BX && r != R_CX)) && (!rw_ret16[id] || r != R_DX) &&
+		    (!rw_void[id] || (r != R_AX && r != R_DX)) &&
 		    !(rw_clobber[id] & (1 << r)))
 			BAD("rewrite check %s: register %d is %04x, the rewrite left %04x", rw_tab[id].name, r, cpu.r[r].w,
 			    cpu_b.r[r].w);

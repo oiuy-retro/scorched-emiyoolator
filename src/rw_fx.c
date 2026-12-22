@@ -18,6 +18,7 @@
  * calls others.
  */
 #include "rewrite_impl.h"
+#include "tank.h"
 #include "dg_names.h"
 #include "hal.h"
 #include "x87.h"
@@ -164,83 +165,14 @@ L_0158:;
 	return retf();
 }
 
-/* 3d80:0a4e: (x, y) offset from the centre ee86/ee88, scaled by ef34/ef36 where set (lxmul), into the two far pointers */
+/* 3d80:0a4e void aspect_point(int x, int y, int far *px, int far *py): the
+ * point (x, y) from the centre ee86/ee88 with the aspect (game_aspect_point);
+ * where its stack check would fire, the original runs */
 int rw_fx_0a4e(void)
 {
-	push16(rBP);
-	rBP = rSP;
-	push16(rSI);
-	push16(rDI);
-	rSI = BPW(0x6);
-	rDI = BPW(0x8);
-	STACK_CHECK(8, 0x0a64);
-	(void)alu_sub(DGW(0xef34), 0x0, 0, 2, 0x8);
-	IC(2);
-	if (cond(5))
-		goto L_0ab5;
-	(void)alu_sub(DGW(0xef36), 0x0, 0, 2, 0x8);
-	IC(2);
-	if (cond(5))
-		goto L_0a8c;
-	rAX = rSI;
-	rAX = (uint16_t)alu_add(rAX, DGW(0xee86), 0, 2, 0x0);
-	les_bx(0xa);
-	wr16(LIN(sES, rBX), rAX);
-	rAX = rDI;
-	rAX = (uint16_t)alu_add(rAX, DGW(0xee88), 0, 2, 0x3f);
-	les_bx(0xe);
-	wr16(LIN(sES, rBX), rAX);
-	IC(9);
-	goto L_0ab3;
-L_0a8c:;
-	rAX = rSI;
-	rAX = (uint16_t)alu_add(rAX, DGW(0xee86), 0, 2, 0x0);
-	les_bx(0xa);
-	wr16(LIN(sES, rBX), rAX);
-	rAX = rDI;
-	rDX = (rAX & 0x8000) ? 0xFFFF : 0;
-	push16(rAX);
-	rAX = DGW(0xef36);
-	push16(rDX);
-	rDX = (uint16_t)alu_logic((uint32_t)(rDX) ^ (uint32_t)(rDX), 2, 0x3f);
-	rCX = pop16();
-	rBX = pop16();
-	IC(13);
-	GAME_STACK_PUSHED(0x0aa9); { uint32_t p_ = game_lxmul((uint32_t)rDX << 16 | rAX, (uint32_t)rCX << 16 | rBX); rAX = (uint16_t)p_; rDX = (uint16_t)(p_ >> 16); }
-	rDX = (uint16_t)alu_add(rDX, DGW(0xee88), 0, 2, 0x3f);
-	les_bx(0xe);
-	wr16(LIN(sES, rBX), rDX);
-	IC(3);
-L_0ab3:;
-	IC(1);
-	goto L_0adc;
-L_0ab5:;
-	rAX = rSI;
-	rDX = (rAX & 0x8000) ? 0xFFFF : 0;
-	push16(rAX);
-	rAX = DGW(0xef34);
-	push16(rDX);
-	rDX = (uint16_t)alu_logic((uint32_t)(rDX) ^ (uint32_t)(rDX), 2, 0x3f);
-	rCX = pop16();
-	rBX = pop16();
-	IC(9);
-	GAME_STACK_PUSHED(0x0ac6); { uint32_t p_ = game_lxmul((uint32_t)rDX << 16 | rAX, (uint32_t)rCX << 16 | rBX); rAX = (uint16_t)p_; rDX = (uint16_t)(p_ >> 16); }
-	rDX = (uint16_t)alu_add(rDX, DGW(0xee86), 0, 2, 0x0);
-	les_bx(0xa);
-	wr16(LIN(sES, rBX), rDX);
-	rAX = rDI;
-	rAX = (uint16_t)alu_add(rAX, DGW(0xee88), 0, 2, 0x3f);
-	les_bx(0xe);
-	wr16(LIN(sES, rBX), rAX);
-	IC(7);
-L_0adc:;
-	IC(1);
-	goto L_0ade;
-L_0ade:;
-	rDI = pop16();
-	rSI = pop16();
-	rBP = pop16();
-	IC(4);
+	if (rd16(DSA(0x519a)) <= (uint16_t)(rSP - 6))
+		return 0;
+	aspect_point_far(0xee86, rSP);
 	return retf();
 }
 
@@ -1975,7 +1907,7 @@ L_02bf:;
 L_02d0:;
 	rBX = rSI;
 	rBX = (uint16_t)alu_imul(rBX, 0xca, 2, 0x0);
-	{ uint32_t A = LIN(sDS, (uint16_t)(rBX + 0xd580)); (void)alu_sub(rd16(A), 0x0, 0, 2, 0x1e); }
+	{ (void)alu_sub(TANK_DS(rBX)->w_18, 0x0, 0, 2, 0x1e); }
 	IC(4);
 	if (cond(5))
 		goto L_02e0;
@@ -1984,10 +1916,10 @@ L_02d0:;
 L_02e0:;
 	rBX = rSI;
 	rBX = (uint16_t)alu_imul(rBX, 0xca, 2, 0x0);
-	push16((uint16_t)(rd16(LIN(sDS, (uint16_t)(rBX + 0xd578)))));
+	push16((uint16_t)(TANK_DS(rBX)->w_10));
 	rBX = rSI;
 	rBX = (uint16_t)alu_imul(rBX, 0xca, 2, 0x21);
-	push16((uint16_t)(rd16(LIN(sDS, (uint16_t)(rBX + 0xd576)))));
+	push16((uint16_t)(TANK_DS(rBX)->w_0e));
 	push16(BPW(0x8));
 	push16(BPW(0x6));
 	IC(9);

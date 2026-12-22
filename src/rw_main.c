@@ -10,6 +10,7 @@
  * where the translated code has them.
  */
 #include "rewrite_impl.h"
+#include "tank.h"
 #include "dg_names.h"
 #include "hal.h"
 #include "x87.h"
@@ -1809,8 +1810,8 @@ L_0f8d:;
 	SET_DGW(0x5184, rDX);
 	SET_DGW(DG_CUR_TANK, rAX);
 	les_bx_ds(DG_CUR_TANK);
-	rDX = ESW(0xc8);
-	rAX = ESW(0xc6);
+	rDX = TANK_ES->w_c8;
+	rAX = TANK_ES->w_c6;
 	SET_DGW(0xe1e0, rDX);
 	SET_DGW(0xe1de, rAX);
 	IC(10);

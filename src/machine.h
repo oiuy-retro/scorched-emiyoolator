@@ -120,6 +120,13 @@ int32_t dos_file_read(uint16_t h, uint16_t seg, uint16_t off, uint16_t n);
 int32_t dos_file_write(uint16_t h, uint16_t seg, uint16_t off, uint16_t n);
 int64_t dos_file_seek(uint16_t h, int32_t offset, uint8_t how);
 int dos_file_close(uint16_t h);
+int32_t dos_file_open(const char *name, uint8_t mode);
+int32_t dos_file_create(const char *name, int only_new);
+int dos_file_delete(const char *name);
+int dos_file_rename(const char *from, const char *to);
+int32_t dos_file_attr(const char *name, int set, uint16_t attr);
+int dos_find_first(const char *pattern, uint8_t attr, uint16_t seg, uint16_t off);
+int dos_find_next(uint16_t seg, uint16_t off);
 void dos_shutdown(void);
 
 void pit_init(void);

@@ -26,14 +26,51 @@ uint32_t game_lxmul(uint32_t a, uint32_t b);
 /* Borland's float to long (0110:14df): v with the fraction chopped; the
  * 64-bit "integer indefinite" (low word 0) where it doesn't fit */
 uint32_t game_ftol(double v);
+/* Borland's long division (LDIV@, LUDIV@, LMOD@, LUMOD@ at 0110:1816, 181d,
+ * 1825, 182d): a by b, which isn't 0; how: GAME_LUNSIGNED and GAME_LMOD.
+ * As C does it: the quotient chopped towards 0, the remainder with a's sign,
+ * wrapping on 32 bits. game_ldiv_stack() writes the words the original
+ * leaves below the stack pointer sp0 it was called with (its pushes). */
+#define GAME_LUNSIGNED 1
+#define GAME_LMOD 2
+uint32_t game_ldiv(uint32_t a, uint32_t b, int how);
+void game_ldiv_stack(uint16_t sp0, int how, uint32_t a, uint32_t b);
+/* Borland's long shifts (LXLSH@, LXRSH@, LXURSH@ at 0110:18c4, 18e5, 1905):
+ * v by n bits as the 16-bit original does them, also for n of 32 and up
+ * (where C's shifts are undefined) */
+uint32_t game_lshl(uint32_t v, uint8_t n);
+uint32_t game_lsar(uint32_t v, uint8_t n);
+uint32_t game_lshr(uint32_t v, uint8_t n);
 
-/* Borland's low-level files and its date and time (src/game_io.c), on the
- * port's files and clock (src/dos.c); an error sets errno and gives -1 */
+/* the round shapes' aspect (3edc:0019, src/game_draw.c): r (or 1 / r)
+ * becomes the scale of x (or of y) offsets, none for 1 */
+void game_set_aspect(double r);
+/* a point at (x, y) from the centre (cx, cy), its x or y offset scaled by
+ * the aspect (3edc:00ce, 3d80:0a4e) */
+typedef struct {
+	int16_t x, y;
+} GamePoint;
+GamePoint game_aspect_point(int16_t cx, int16_t cy, int16_t x, int16_t y);
+/* the rewrites' adapter (src/game_draw.c): x, y and the two far pointers at
+ * sp + 4 on (as the game's call left them), the centre at c, c + 2; AX and
+ * DX as the original leaves them */
+void aspect_point_far(uint16_t c, uint16_t sp);
+
+/* Borland's low-level files, its search for files and its date and time
+ * (src/game_io.c), on the port's files and clock (src/dos.c); an error sets
+ * errno and gives -1 */
 int16_t game_ioerror(int16_t code);
 int16_t game_read(uint16_t fd, farptr buf, uint16_t n);
 int16_t game_write(uint16_t fd, farptr buf, uint16_t n);
 int32_t game_lseek(uint16_t fd, int32_t offset, uint16_t how);
 int16_t game_close(uint16_t fd);
+int16_t game_open(farptr path, uint16_t oflag);
+int16_t game_creat(farptr path, uint16_t attr);
+int16_t game_unlink(farptr path);
+int16_t game_rename(farptr from, farptr to);
+int16_t game_chmod(farptr path, uint16_t func, uint16_t attr);
+int16_t game_findfirst(farptr path, farptr ffblk, uint16_t attr);
+int16_t game_findnext(farptr ffblk);
 void game_getdate(farptr d);
 void game_gettime(farptr t);
 

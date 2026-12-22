@@ -415,6 +415,7 @@ L_0216:;
 /* 2b26:04bf: a player routine (calls 0110:49f1, crt_5902, 0bb8:039d) */
 int rw_player_04bf(void)
 {
+	uint16_t a_[5]; /* a C library call's arguments (LIB_CALL) */
 	enter(0x2);
 	STACK_CHECK(3, 0x04ce);
 	push16(BPW(0xc));
@@ -427,11 +428,11 @@ int rw_player_04bf(void)
 	CALLF(0x0110, 0x49f1, 0x04e4);
 	rSP = (uint16_t)alu_add(rSP, 0xc, 0, 2, 0x3f);
 	les_bx(0x6);
-	push16(ESW(0xb8));
-	push16(ESW(0xb6));
+	a_[1] = ESW(0xb8);
+	a_[0] = ESW(0xb6);
 	IC(5);
-	CALLF(0x0110, 0x5902, 0x04f9);
-	rSP = (uint16_t)alu_add(rSP, 0x4, 0, 2, 0x1);
+	LIB_CALL(2, L_STRLEN, CALLF(0x0110, 0x5902, 0x04f9), 0x04f9, lib_strlen(FP(a_[1], a_[0])));
+	(void)alu_add((uint16_t)(rSP - 0x4), 0x4, 0, 2, 0x1);
 	rAX = (uint16_t)alu_inc(rAX, 2, 0x3e);
 	SET_BPW(-0x2, rAX);
 	push16(BPW(0xc));

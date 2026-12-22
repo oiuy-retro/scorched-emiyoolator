@@ -1,6 +1,6 @@
 /*
- * Borland's low-level file routines and its date and time as real C
- * functions (src/game.h), on the port's own files and clock (src/dos.c)
+ * Borland's low-level file routines, its search for files and its date and
+ * time as real C functions (src/game.h), on the port's own files and clock (src/dos.c)
  * without the simulated INT 21h. What they leave in the game's data is
  * Borland's: the file's flags in _openfd[], errno and _doserrno on an error.
  */
@@ -78,6 +78,101 @@ int16_t game_close(uint16_t fd)
 	dos_file_close(fd);
 	SET_GV16(OPENFD + 2 * fd, 0);
 	return 0;
+}
+
+/* a file name in the game's memory (as INT 21h reads one) */
+static void name_at(farptr p, char *out, int max)
+{
+	int i;
+	for (i = 0; i < max - 1; i++) {
+		char c = (char)rd8(LIN(FP_SEG(p), (uint16_t)(FP_OFF(p) + i)));
+		if (!c)
+			break;
+		out[i] = c;
+	}
+	out[i] = 0;
+}
+
+/* _rtl_open (0110:4fb5): the DOS mode from O_WRONLY (2) or O_RDWR (4), else
+ * read only, and the sharing bits (0xf0); the handle's flags in _openfd[] */
+int16_t game_open(farptr path, uint16_t oflag)
+{
+	char name[256];
+	uint8_t mode = (uint8_t)((oflag & 2 ? 1 : oflag & 4 ? 2 : 0) | (oflag & 0xf0));
+	int32_t h;
+
+	name_at(path, name, sizeof(name));
+	h = dos_file_open(name, mode);
+	if (h < 0)
+		return game_ioerror((int16_t)-h);
+	SET_GV16(OPENFD + 2 * h, (oflag & 0xb8ff) | 0x8000);
+	return (int16_t)h;
+}
+
+/* the runtime's create (0110:4dea, called by _rtl_creat and creat): attr
+ * as INT 21h 3Ch takes it, which the port's files don't keep */
+int16_t game_creat(farptr path, uint16_t attr)
+{
+	char name[256];
+	int32_t h;
+
+	name_at(path, name, sizeof(name));
+	h = dos_file_create(name, 0);
+	return h < 0 ? game_ioerror((int16_t)-h) : (int16_t)h;
+}
+
+/* unlink (0110:2212) */
+int16_t game_unlink(farptr path)
+{
+	char name[256];
+	int r;
+
+	name_at(path, name, sizeof(name));
+	r = dos_file_delete(name);
+	return r < 0 ? game_ioerror((int16_t)-r) : 0;
+}
+
+/* rename (0110:55cf) */
+int16_t game_rename(farptr from, farptr to)
+{
+	char a[256], b[256];
+	int r;
+
+	name_at(from, a, sizeof(a));
+	name_at(to, b, sizeof(b));
+	r = dos_file_rename(a, b);
+	return r < 0 ? game_ioerror((int16_t)-r) : 0;
+}
+
+/* _rtl_chmod (0110:3fd3): func 0 gives the file's attributes, 1 sets attr
+ * (and gives it back) */
+int16_t game_chmod(farptr path, uint16_t func, uint16_t attr)
+{
+	char name[256];
+	int32_t r;
+
+	name_at(path, name, sizeof(name));
+	r = dos_file_attr(name, (func & 0xff) != 0, attr);
+	return r < 0 ? game_ioerror((int16_t)-r) : (int16_t)r;
+}
+
+/* findfirst (0110:42fb) and findnext (0110:4332): the match into the
+ * struct ffblk (the DTA's layout); the original sets the DTA to it for the
+ * search and back after, which leaves it as it was */
+int16_t game_findfirst(farptr path, farptr ffblk, uint16_t attr)
+{
+	char name[256];
+	int r;
+
+	name_at(path, name, sizeof(name));
+	r = dos_find_first(name, (uint8_t)attr, FP_SEG(ffblk), FP_OFF(ffblk));
+	return r < 0 ? game_ioerror((int16_t)-r) : 0;
+}
+
+int16_t game_findnext(farptr ffblk)
+{
+	int r = dos_find_next(FP_SEG(ffblk), FP_OFF(ffblk));
+	return r < 0 ? game_ioerror((int16_t)-r) : 0;
 }
 
 /* getdate (0110:17bd): struct date { int da_year; char da_day, da_mon; } */

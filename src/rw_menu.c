@@ -10,6 +10,7 @@
  * addresses; "probably" marks a guess at the C library routine it is.
  */
 #include "rewrite_impl.h"
+#include "tank.h"
 #include "dg_names.h"
 #include "hal.h"
 #include "x87.h"
@@ -468,7 +469,7 @@ int rw_menu_0330(void)
 	push16(sDS);
 	push16(0xe15e);
 	les_bx_ds(DG_CUR_TANK);
-	rAX = ESW(0xa0);
+	rAX = TANK_ES->w_a0;
 	rAX = (uint16_t)alu_inc(rAX, 2, 0x3e);
 	push16(rAX);
 	push16(DGW(0x21f6));
@@ -705,11 +706,11 @@ L_0541:;
 	CALLF(0x4699, 0x0684, 0x05c2);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x3f);
 	les_bx_ds(DG_CUR_TANK);
-	push16(ESW(TANK_BLUE));
+	push16(TANK_ES->blue);
 	les_bx_ds(DG_CUR_TANK);
-	push16(ESW(TANK_GREEN));
+	push16(TANK_ES->green);
 	les_bx_ds(DG_CUR_TANK);
-	push16(ESW(TANK_RED));
+	push16(TANK_ES->red);
 	push16(0xa4);
 	IC(9);
 	CALLF(0x467b, 0x0005, 0x05e5);
@@ -1663,29 +1664,29 @@ L_0eb2:;
 	rAX = ESW(0xe);
 	rAX = (uint16_t)alu_inc(rAX, 2, 0x0);
 	les_bx_ds(DG_CUR_TANK);
-	SET_ESW(0x22, rAX);
+	TANK_ES->w_22 = (uint16_t)(rAX);
 	les_bx_ds(DG_CUR_TANK);
-	{ uint32_t A = LIN(sES, (uint16_t)(rBX + 0x0022)); (void)alu_sub(rd16(A), 0x8, 0, 2, 0x3f); }
+	{ (void)alu_sub(TANK_ES->w_22, 0x8, 0, 2, 0x3f); }
 	IC(12);
 	if (cond(5))
 		goto L_0ef7;
 	les_bx_ds(DG_CUR_TANK);
-	SET_ESW(0x24, 0xfffe);
+	TANK_ES->w_24 = (uint16_t)(0xfffe);
 	push16(0x7);
 	IC(4);
 	CALLF(0x2d09, 0x048b, 0x0eeb);
 	rCX = pop16();
 	rAX = (uint16_t)alu_inc(rAX, 2, 0x0);
 	les_bx_ds(DG_CUR_TANK);
-	SET_ESW(0x22, rAX);
+	TANK_ES->w_22 = (uint16_t)(rAX);
 	IC(5);
 	goto L_0f08;
 L_0ef7:;
 	les_bx_ds(DG_CUR_TANK);
-	rAX = ESW(0x22);
+	rAX = TANK_ES->w_22;
 	rAX = (uint16_t)alu_dec(rAX, 2, 0x0);
 	les_bx_ds(DG_CUR_TANK);
-	SET_ESW(0x24, rAX);
+	TANK_ES->w_24 = (uint16_t)(rAX);
 	IC(5);
 L_0f08:;
 	rAX = DGW(0xd09e);
@@ -1720,8 +1721,8 @@ L_0f43:;
 	CALLF(0x2b26, 0x09bf, 0x0f50);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x0);
 	les_bx_ds(DG_CUR_TANK);
-	SET_ESW(0xb0, 0x0);
-	SET_ESW(0xae, 0x0);
+	TANK_ES->w_b0 = (uint16_t)(0x0);
+	TANK_ES->w_ae = (uint16_t)(0x0);
 	IC(4);
 L_0f65:;
 	(void)alu_sub(DGW(0xd0ac), 0x1, 0, 2, 0x8);
@@ -1741,7 +1742,7 @@ L_0f65:;
 	CALLF(0x2b26, 0x09bf, 0x0f91);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x0);
 	les_bx_ds(DG_CUR_TANK);
-	SET_ESW(0x22, 0x0);
+	TANK_ES->w_22 = (uint16_t)(0x0);
 	(void)alu_sub(DGW(DG_CFG_DIE_COMMENTS), 0x1, 0, 2, 0x8);
 	IC(5);
 	if (cond(5))
@@ -1759,7 +1760,7 @@ L_0fa9:;
 	{ uint32_t A = LIN(sES, (uint16_t)(rBX + 0x0020)); uint16_t o_ = rd16(A), s_ = rd16(A + 2); rBX = o_; sES = s_; }
 	rAL = (uint8_t)(rd8(LIN(sES, (uint16_t)(rBX + 0x000e))));
 	les_bx_ds(DG_CUR_TANK);
-	rBX = ESW(0xa0);
+	rBX = TANK_ES->w_a0;
 	rBX = (uint16_t)alu_imul(rBX, 0xc, 2, 0x0);
 	wr8(LIN(sDS, (uint16_t)(rBX + rSI + 0xe2c8)), (uint8_t)(rAL));
 	rSI = (uint16_t)alu_inc(rSI, 2, 0x0);
@@ -2253,12 +2254,12 @@ L_17f3:;
 	if (cond(4))
 		goto L_1887;
 	les_bx_ds(DG_CUR_TANK);
-	{ uint32_t A = LIN(sES, (uint16_t)(rBX + 0x0022)); (void)alu_sub(rd16(A), 0x0, 0, 2, 0x8); }
+	{ (void)alu_sub(TANK_ES->w_22, 0x0, 0, 2, 0x8); }
 	IC(3);
 	if (cond(4))
 		goto L_1871;
 	les_bx_ds(DG_CUR_TANK);
-	{ uint32_t A = LIN(sES, (uint16_t)(rBX + 0x0024)); (void)alu_sub(rd16(A), 0xfffe, 0, 2, 0x8); }
+	{ (void)alu_sub(TANK_ES->w_24, 0xfffe, 0, 2, 0x8); }
 	IC(3);
 	if (cond(5))
 		goto L_1853;
@@ -2272,7 +2273,7 @@ L_17f3:;
 	goto L_186f;
 L_1853:;
 	les_bx_ds(DG_CUR_TANK);
-	rAX = ESW(0x24);
+	rAX = TANK_ES->w_24;
 	rDX = DGW(0xd08c);
 	rDX = (uint16_t)alu_shift(23, rDX, 2, 2, 0x0);
 	les_bx(-0x4);
@@ -2313,8 +2314,8 @@ L_188a:;
 	push16(0x2124);
 	push16(0xe);
 	les_bx_ds(DG_CUR_TANK);
-	push16(ESW(0xb8));
-	push16(ESW(TANK_NAME));
+	push16(HI16(TANK_ES->name));
+	push16(LO16(TANK_ES->name));
 	IC(7);
 	goto L_18cd;
 L_18c1:;
@@ -2352,7 +2353,7 @@ L_18f7:;
 	push16(0x2124);
 	push16(0xc11);
 	les_bx_ds(DG_CUR_TANK);
-	rBX = ESW(0xa0);
+	rBX = TANK_ES->w_a0;
 	rBX = (uint16_t)alu_imul(rBX, 0xc, 2, 0x0);
 	rAL = (uint8_t)(rd8(LIN(sDS, (uint16_t)(rBX + rDI + 0xe2c8))));
 	rAX = (uint16_t)(int16_t)(int8_t)rAL;
@@ -2609,26 +2610,26 @@ L_1ad4:;
 	push16(0);
 	rBX = rDI;
 	rBX = (uint16_t)alu_imul(rBX, 0xca, 2, 0x0);
-	push16((uint16_t)(rd16(LIN(sDS, (uint16_t)(rBX + 0xd588)))));
+	push16((uint16_t)(TANK_DS(rBX)->blue));
 	rBX = rDI;
 	rBX = (uint16_t)alu_imul(rBX, 0xca, 2, 0x0);
-	push16((uint16_t)(rd16(LIN(sDS, (uint16_t)(rBX + 0xd586)))));
+	push16((uint16_t)(TANK_DS(rBX)->green));
 	rBX = rDI;
 	rBX = (uint16_t)alu_imul(rBX, 0xca, 2, 0x21);
-	push16((uint16_t)(rd16(LIN(sDS, (uint16_t)(rBX + 0xd584)))));
+	push16((uint16_t)(TANK_DS(rBX)->red));
 	push16(rSI);
 	IC(17);
 	CALLF(0x33d2, 0x0a26, 0x1b04);
 	rSP = (uint16_t)alu_add(rSP, 0xa, 0, 2, 0x1e);
 	rBX = rDI;
 	rBX = (uint16_t)alu_imul(rBX, 0xca, 2, 0x0);
-	push16((uint16_t)(rd16(LIN(sDS, (uint16_t)(rBX + 0xd588)))));
+	push16((uint16_t)(TANK_DS(rBX)->blue));
 	rBX = rDI;
 	rBX = (uint16_t)alu_imul(rBX, 0xca, 2, 0x0);
-	push16((uint16_t)(rd16(LIN(sDS, (uint16_t)(rBX + 0xd586)))));
+	push16((uint16_t)(TANK_DS(rBX)->green));
 	rBX = rDI;
 	rBX = (uint16_t)alu_imul(rBX, 0xca, 2, 0x21);
-	push16((uint16_t)(rd16(LIN(sDS, (uint16_t)(rBX + 0xd584)))));
+	push16((uint16_t)(TANK_DS(rBX)->red));
 	IC(10);
 L_1b25:;
 	push16(rSI);

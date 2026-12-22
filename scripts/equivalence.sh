@@ -26,7 +26,8 @@
 # match of four computer players with rules no other session uses: random walls, sky
 # and land, falling tanks, a hostile environment and more (tests/ai4_wild.cfg), and
 # one that saves the game from the shop, buys, restores the save and plays on
-# (tests/savegame.txt))
+# (tests/savegame.txt), and a match of four computer players with delays, talking
+# tanks, flat land and the sound settings changed (tests/ai4_delay.cfg))
 # must give the same trace, state record (--state-log) and sound log
 # (--sound-log) in the recompiled build and the interpreter, and the same
 # picture in every frame and the same sounds with the native heap and
@@ -58,7 +59,7 @@ cd "$ROOT" || exit 1
 OUT=build/eq
 mkdir -p "$OUT" build/shots
 
-ms() { case $1 in ai4|ai4_320|ai4_arms) echo 300000;; ai4_1024|ai4_mtn|ai4_team|ai4_rules) echo 120000;; screens) echo 62000;; items) echo 190000;; arsenal) echo 600000;; sysmenu) echo 80000;; ai4_wild) echo 300000;; savegame) echo 62000;; cover) echo 90000;; mouse) echo 7000;; big) echo 60000;; shop_big) echo 120000;; walkfire) echo 18500;; mod2) echo 21600;; rounds) echo 240000;; weapons) echo 150000;; esac; }
+ms() { case $1 in ai4|ai4_320|ai4_arms) echo 300000;; ai4_1024|ai4_mtn|ai4_team|ai4_rules) echo 120000;; screens) echo 62000;; items) echo 190000;; arsenal) echo 600000;; sysmenu) echo 80000;; ai4_wild|ai4_delay) echo 300000;; savegame) echo 62000;; cover) echo 90000;; mouse) echo 7000;; big) echo 60000;; shop_big) echo 120000;; walkfire) echo 18500;; mod2) echo 21600;; rounds) echo 240000;; weapons) echo 150000;; esac; }
 pad() { case $1 in cover|ai4*|screens|items|arsenal|sysmenu|savegame) echo "";; *) echo "--pad";; esac; }
 fresh() { # a clean game directory with the port's first-start settings
 	rm -rf "$1"; mkdir -p "$1"
@@ -98,7 +99,7 @@ poll() { # test mode: the poll clock runs
 	run scorch $1 px_$1 "$l --rewrite-check 100000 --rewrite-trace $OUT/px_$1.rwt --frame-log-all $OUT/px_$1.frames --sound-log $OUT/px_$1.snd --state-log $OUT/px_$1.state" $2 &
 	run scorch $1 pr_$1 "$l --no-rewrite --rewrite-trace $OUT/pr_$1.rwt --frame-log-all $OUT/pr_$1.frames --sound-log $OUT/pr_$1.snd --state-log $OUT/pr_$1.state" $2 &
 }
-POLL="ai4:640x480 ai4_320:320x240 ai4_1024:1024x768 ai4_arms:640x480 ai4_mtn:640x480 ai4_team:640x480 ai4_rules:640x480 screens:640x480 items:640x480 arsenal:640x480 sysmenu:640x480 ai4_wild:640x480 savegame:640x480"
+POLL="ai4:640x480 ai4_320:320x240 ai4_1024:1024x768 ai4_arms:640x480 ai4_mtn:640x480 ai4_team:640x480 ai4_rules:640x480 screens:640x480 items:640x480 arsenal:640x480 sysmenu:640x480 ai4_wild:640x480 savegame:640x480 ai4_delay:640x480"
 for tm in $POLL; do poll "${tm%%:*}" "${tm#*:}"; done
 wait
 fail=0
@@ -138,9 +139,10 @@ same() { # file file: identical and not empty
 	[ -s "$1" ] && cmp -s "$1" "$2"
 }
 # the settings session (tests/screens.txt) never leaves the main menu, which
-# makes no sound: its sound logs are empty, and must be the same (empty) too
+# makes no sound, and the match with SOUND=On in its settings (tests/ai4_delay.cfg)
+# plays without a sound: their sound logs are empty, and must be the same (empty) too
 same_snd() { # test file file
-	if [ "$1" = screens ]; then cmp -s "$2" "$3"; else same "$2" "$3"; fi
+	case $1 in screens|ai4_delay) cmp -s "$2" "$3";; *) same "$2" "$3";; esac
 }
 # native heap vs DOS heap: in the sessions with people in the shop
 # (tests/items.txt, tests/arsenal.txt) the two runs take different paths through

@@ -98,7 +98,7 @@ module 3cf7 misc3cf7 ? one long function
 module 3d3f land_dlg the landscape dialog ("Mountains: %s")
 module 3d80 effects ? effect drawing used by 14 parts
 module 3e2e sounds ? sounds with delays
-module 3e7e gfx_text ? low level: text output (BIOS)
+module 3e7e gfx_text ? the 360-wide unchained VGA mode (0x5A bytes to a row): setting it up, points, lines and boxes, called through a pointer
 module 3eab gfx_pal low level: the colour table
 module 3ebb gfx_util ? low level helpers used by 18 parts
 module 3edc gfx_coord ? low level coordinates (used by 14 parts)
