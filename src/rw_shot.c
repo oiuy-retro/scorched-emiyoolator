@@ -894,7 +894,7 @@ on_field:
 	push16(rDI);
 	push16(rSI);
 	IC(3);
-	CALLF_PTR(0xeef8, 0x152a); /* getpixel */
+	GETPIXEL_PTR(0x152a); /* getpixel */
 	rSP = (uint16_t)alu_add(rSP, 4, 0, 2, 0x0);
 	SET_BPW(-4, rAX);
 	(void)alu_sub(BPW(-4), 0x69, 0, 2, 0x30);
@@ -1431,7 +1431,7 @@ int rw_shot_plot(void)
 	push16(rDI);
 	push16(1);
 	IC(4);
-	CALLF_PTR(0xeef4, 0x2031);
+	POINT_PTR(0x2031);
 	rSP = (uint16_t)alu_add(rSP, 6, 0, 2, 0x1);
 	push16(DGW(0xef26));
 	push16(rDI);
@@ -1439,7 +1439,7 @@ int rw_shot_plot(void)
 	rAX = (uint16_t)alu_dec(rAX, 2, 0x3e);
 	push16(rAX);
 	IC(7);
-	CALLF_PTR(0xeef4, 0x2042);
+	POINT_PTR(0x2042);
 	rSP = (uint16_t)alu_add(rSP, 6, 0, 2, 0x0);
 	push16(DGW(0xef26));
 	rAX = DGW(0xef40);
@@ -1447,7 +1447,7 @@ int rw_shot_plot(void)
 	push16(rAX);
 	push16(BPW(-6));
 	IC(7);
-	CALLF_PTR(0xeef4, 0x2057);
+	POINT_PTR(0x2057);
 	rSP = (uint16_t)alu_add(rSP, 6, 0, 2, 0x0);
 	IC(2);
 	goto move;
@@ -1459,7 +1459,7 @@ redraw:
 		push16(rDI);
 		push16(1);
 		IC(4);
-		CALLF_PTR(0xeef4, 0x206c);
+		POINT_PTR(0x206c);
 		rSP = (uint16_t)alu_add(rSP, 6, 0, 2, 0x1);
 		push16(DGW(0xef26));
 		push16(rDI);
@@ -1467,13 +1467,13 @@ redraw:
 		rAX = (uint16_t)alu_dec(rAX, 2, 0x3e);
 		push16(rAX);
 		IC(7);
-		CALLF_PTR(0xeef4, 0x207d);
+		POINT_PTR(0x207d);
 		rSP = (uint16_t)alu_add(rSP, 6, 0, 2, 0x3f);
 		push16(DGW(0xef2c));
 		push16(BPW(-2));
 		push16(1);
 		IC(5);
-		CALLF_PTR(0xeef4, 0x208d);
+		POINT_PTR(0x208d);
 		rSP = (uint16_t)alu_add(rSP, 6, 0, 2, 0x1);
 		push16(DGW(0xef2c));
 		push16(BPW(-2));
@@ -1481,7 +1481,7 @@ redraw:
 		rAX = (uint16_t)alu_dec(rAX, 2, 0x3e);
 		push16(rAX);
 		IC(7);
-		CALLF_PTR(0xeef4, 0x20a0);
+		POINT_PTR(0x20a0);
 		rSP = (uint16_t)alu_add(rSP, 6, 0, 2, 0x0);
 		IC(1);
 	}
@@ -1495,7 +1495,7 @@ redraw:
 		push16(rAX);
 		push16(BPW(-6));
 		IC(6);
-		CALLF_PTR(0xeef4, 0x20bd);
+		POINT_PTR(0x20bd);
 		rSP = (uint16_t)alu_add(rSP, 6, 0, 2, 0x0);
 		push16(DGW(0xef2c));
 		rAX = DGW(0xef40);
@@ -1503,7 +1503,7 @@ redraw:
 		push16(rAX);
 		push16(BPW(-4));
 		IC(7);
-		CALLF_PTR(0xeef4, 0x20d2);
+		POINT_PTR(0x20d2);
 		rSP = (uint16_t)alu_add(rSP, 6, 0, 2, 0x0);
 		IC(1);
 	}

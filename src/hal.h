@@ -33,6 +33,20 @@ int hal_run(int id);
  * where the original reaches the routine's resume address */
 void hal_check_done(int id);
 
+/* stage 28: the native point and pixel read for the game's C functions
+ * (src/game_draw.c), with the picture state left as the routines above leave
+ * it: vesa 0 for Mode X, 1 for VESA, (x, y) already clipped; the colour is the
+ * one set (DGROUP 99c9). 0 / -1 where they can't (no native picture, the
+ * checking mode, the bigger pieces), and the original's code runs */
+/* what the routine leaves in dx, for code after it that reads it on (a leftover
+ * the checks compare) */
+extern uint16_t hal_c_dx;
+int hal_c_point(int vesa, uint16_t x, uint16_t y);
+int hal_c_can_point(int vesa); /* hal_c_point would draw */
+int hal_c_rect(int vesa, uint16_t x1, uint16_t x2, uint16_t y1, uint16_t y2);
+int hal_c_can_rect(int vesa);
+int hal_c_getpixel(int vesa, uint16_t x, uint16_t y);
+
 /* after the game is loaded: check the code at every listed address */
 void hal_init(int on);
 /* one bit per offset that some native routine starts at (in any segment):

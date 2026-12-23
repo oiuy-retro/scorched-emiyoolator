@@ -437,7 +437,7 @@ L_0456:;
 		goto L_0446;
 	}
 	les_bx(0x6);
-	TANK_ES->w_aa = (uint16_t)(0x0);
+	TANK_ES->fuel = (uint16_t)(0x0);
 	push16(0);
 	push16(0);
 	rAX = BPW(0x6);
@@ -955,7 +955,7 @@ L_0bc6:;
 	push16(DGW(0x518e));
 	push16(DGW(0xe9d6));
 	IC(11);
-	CALLF_PTR(0xef14, 0x0c12);
+	BOX_PTR(0x0c12);
 	rSP = (uint16_t)alu_add(rSP, 0xa, 0, 2, 0x3f);
 	push16(DGW(0xef22));
 	IC(3);
@@ -1293,7 +1293,7 @@ L_0eea:;
 	push16(rAX);
 	push16(DGW(0xe9d6));
 	IC(13);
-	CALLF_PTR(0xef14, 0x0f1b);
+	BOX_PTR(0x0f1b);
 	rSP = (uint16_t)alu_add(rSP, 0xa, 0, 2, 0x3f);
 	push16(DGW(0xef22));
 	IC(3);
@@ -1955,7 +1955,7 @@ L_1408:;
 	push16(DGW(0x518e));
 	push16(DGW(0xe9da));
 	IC(11);
-	CALLF_PTR(0xef14, 0x1445);
+	BOX_PTR(0x1445);
 	rSP = (uint16_t)alu_add(rSP, 0xa, 0, 2, 0x3f);
 	push16(DGW(0xef22));
 	IC(3);
@@ -1999,7 +1999,7 @@ L_1467:;
 	rAX = (uint16_t)alu_add(rAX, TANK_ES->w_06, 0, 2, 0x0);
 	push16(rAX);
 	les_bx_ds(DG_CUR_TANK);
-	rAX = TANK_ES->w_94;
+	rAX = TANK_ES->side;
 	les_bx_ds(DG_CUR_TANK);
 	alu_mul1(1, TANK_ES->w_04, 2, 0x0);
 	les_bx_ds(DG_CUR_TANK);
@@ -2093,83 +2093,23 @@ L_15fa:;
 	return retf();
 }
 
-/* 2b26:1606: a players routine (player.cpp) (no calls) */
+/* 2b26:1606 int next_tank(int far *i, Tank far * far *t): game_next_tank */
 int rw_player_1606(void)
 {
-	push16(rBP);
-	rBP = rSP;
-	STACK_CHECK(4, 0x1614);
-	les_bx(0x6);
-	rAX = (uint16_t)(rd16(LIN(sES, rBX)));
-	{ (void)alu_sub(rAX, DGW(DG_CFG_MAXPLAYERS), 0, 2, 0x30); }
-	IC(4);
-	if (cond(13))
-		goto L_1642;
-	les_bx(0x6);
-	rAX = (uint16_t)(rd16(LIN(sES, rBX)));
-	rAX = (uint16_t)alu_imul(rAX, 0xca, 2, 0x0);
-	rAX = (uint16_t)alu_add(rAX, DG_TANKS, 0, 2, 0x1);
-	les_bx(0xa);
-	SET_ESW(0x2, sDS);
-	wr16(LIN(sES, rBX), rAX);
-	les_bx(0x6);
-	{ uint32_t A = LIN(sES, rBX); uint32_t r = alu_inc(rd16(A), 2, 0x3e); wr16(A, (uint16_t)(r)); }
-	rAX = 0x1;
-	rBP = pop16();
-	IC(12);
-	return retf();
-L_1642:;
-	rAX = (uint16_t)alu_logic((uint32_t)(rAX) ^ (uint32_t)(rAX), 2, 0x3f);
-	rBP = pop16();
-	IC(3);
+	if (rd16(DSA(0x519a)) <= (uint16_t)(rSP - 2)) /* its stack check would fire: the original */
+		return 0;
+	rAX = (uint16_t)game_next_tank(FP(rds16(SSA((uint16_t)(rSP + 0x6))), rds16(SSA((uint16_t)(rSP + 0x4)))), FP(rds16(SSA((uint16_t)(rSP + 0xa))), rds16(SSA((uint16_t)(rSP + 0x8)))));
 	return retf();
 }
 
-/* 2b26:1648: a players routine (player.cpp) (no calls) */
+/* 2b26:1648 int next_tank_in_play(int far *i, Tank far * far *t): game_next_tank_in_play */
 int rw_player_1648(void)
 {
-	push16(rBP);
-	rBP = rSP;
-	STACK_CHECK(4, 0x1656);
-	IC(1);
-	goto L_1691;
-L_1658:;
-	les_bx(0x6);
-	rBX = (uint16_t)(rd16(LIN(sES, rBX)));
-	rBX = (uint16_t)alu_imul(rBX, 0xca, 2, 0x0);
-	{ (void)alu_sub(TANK_DS(rBX)->w_18, 0x0, 0, 2, 0x8); }
-	IC(5);
-	if (cond(4))
-		goto L_168b;
-	les_bx(0x6);
-	rAX = (uint16_t)(rd16(LIN(sES, rBX)));
-	rAX = (uint16_t)alu_imul(rAX, 0xca, 2, 0x0);
-	rAX = (uint16_t)alu_add(rAX, DG_TANKS, 0, 2, 0x1);
-	les_bx(0xa);
-	SET_ESW(0x2, sDS);
-	wr16(LIN(sES, rBX), rAX);
-	les_bx(0x6);
-	{ uint32_t A = LIN(sES, rBX); uint32_t r = alu_inc(rd16(A), 2, 0x3e); wr16(A, (uint16_t)(r)); }
-	rAX = 0x1;
-	rBP = pop16();
-	IC(12);
-	return retf();
-L_168b:;
-	les_bx(0x6);
-	{ uint32_t A = LIN(sES, rBX); uint32_t r = alu_inc(rd16(A), 2, 0x0); wr16(A, (uint16_t)(r)); }
-	IC(2);
-L_1691:;
-	les_bx(0x6);
-	rAX = (uint16_t)(rd16(LIN(sES, rBX)));
-	{ (void)alu_sub(rAX, DGW(DG_CFG_MAXPLAYERS), 0, 2, 0x30); }
-	IC(4);
-	if (cond(12)) {
-		LOOP(0x1658);
-		goto L_1658;
-	}
-	rAX = (uint16_t)alu_logic((uint32_t)(rAX) ^ (uint32_t)(rAX), 2, 0x3f);
-	rBP = pop16();
-	IC(3);
+	/* its stack check would fire, or (on the poll clock) an interrupt is due,
+	 * which the original's loop takes at its backward jump: the original */
+	if (rd16(DSA(0x519a)) <= (uint16_t)(rSP - 2) || lib_due())
+		return 0;
+	rAX = (uint16_t)game_next_tank_in_play(FP(rds16(SSA((uint16_t)(rSP + 0x6))), rds16(SSA((uint16_t)(rSP + 0x4)))), FP(rds16(SSA((uint16_t)(rSP + 0xa))), rds16(SSA((uint16_t)(rSP + 0x8)))));
 	return retf();
 }
 
@@ -2553,7 +2493,7 @@ int rw_player_1a20(void)
 	push16(BPW(0x8));
 	push16(BPW(0x6));
 	IC(3);
-	CALLF_PTR(0xeef8, 0x1a3a);
+	GETPIXEL_PTR(0x1a3a);
 	rSP = (uint16_t)alu_add(rSP, 0x4, 0, 2, 0x0);
 	rDI = rAX;
 	{ (void)alu_sub(rDI, 0x50, 0, 2, 0x3f); }
@@ -3118,7 +3058,7 @@ L_0cd2:;
 	push16(DGW(0x518e));
 	push16(0x5);
 	IC(5);
-	CALLF_PTR(0xef14, 0x0ce0);
+	BOX_PTR(0x0ce0);
 	rSP = (uint16_t)alu_add(rSP, 0xa, 0, 2, 0x3f);
 	push16(DGW(0xef22));
 	IC(3);
@@ -3526,7 +3466,7 @@ L_11c8:;
 	CALLF(0x2b26, 0x14e9, 0x11d9);
 	rSP = (uint16_t)alu_add(rSP, 0x6, 0, 2, 0x0);
 	les_bx_ds(DG_CUR_TANK);
-	{ (void)alu_sub(TANK_ES->w_94, 0x1, 0, 2, 0x3f); }
+	{ (void)alu_sub(TANK_ES->side, 0x1, 0, 2, 0x3f); }
 	IC(4);
 	if (cond(5))
 		goto L_11f3;
@@ -3633,7 +3573,7 @@ L_12b0:;
 	push16(DGW(0x518e));
 	push16(DGW(0xe9de));
 	IC(10);
-	CALLF_PTR(0xef14, 0x12ce);
+	BOX_PTR(0x12ce);
 	rSP = (uint16_t)alu_add(rSP, 0xa, 0, 2, 0x3f);
 	push16(DGW(0xef22));
 	IC(3);
@@ -3708,7 +3648,7 @@ L_135b:;
 	rAX = (uint16_t)alu_add(rAX, DGW(0xe9da), 0, 2, 0x3f);
 	push16(rAX);
 	IC(18);
-	CALLF_PTR(0xef14, 0x1392);
+	BOX_PTR(0x1392);
 	rSP = (uint16_t)alu_add(rSP, 0xa, 0, 2, 0x0);
 	les_bx_ds(DG_CUR_TANK);
 	push16(TANK_ES->w_1a);
@@ -4203,7 +4143,7 @@ L_039c:;
 	push16(rDI);
 	push16(rSI);
 	IC(3);
-	CALLF_PTR(0xeef8, 0x03a2);
+	GETPIXEL_PTR(0x03a2);
 	rSP = (uint16_t)alu_add(rSP, 0x4, 0, 2, 0x0);
 	SET_BPW(-0x2, rAX);
 	(void)alu_sub(BPW(-0x2), 0x50, 0, 2, 0x30);
@@ -4232,7 +4172,7 @@ L_03c1:;
 	push16(rDI);
 	push16(rSI);
 	IC(4);
-	CALLF_PTR(0xeef4, 0x03cb);
+	POINT_PTR(0x03cb);
 	rSP = (uint16_t)alu_add(rSP, 0x6, 0, 2, 0x3f);
 	IC(2);
 	goto L_03d0;
@@ -4529,7 +4469,7 @@ int rw_shield_068c(void)
 	push16(rSI);
 	push16(rDI);
 	IC(3);
-	CALLF_PTR(0xeef8, 0x06ae);
+	GETPIXEL_PTR(0x06ae);
 	rSP = (uint16_t)alu_add(rSP, 0x4, 0, 2, 0x0);
 	{ (void)alu_sub(rAX, DGW(0xec84), 0, 2, 0x3f); }
 	IC(3);
@@ -4539,7 +4479,7 @@ int rw_shield_068c(void)
 	push16(rSI);
 	push16(rDI);
 	IC(4);
-	CALLF_PTR(0xeef4, 0x06c1);
+	POINT_PTR(0x06c1);
 	rSP = (uint16_t)alu_add(rSP, 0x6, 0, 2, 0x3f);
 	IC(1);
 L_06c4:;
@@ -4660,7 +4600,7 @@ L_0039:;
 	push16(rDI);
 	push16(rSI);
 	IC(3);
-	CALLF_PTR(0xeef8, 0x003f);
+	GETPIXEL_PTR(0x003f);
 	rSP = (uint16_t)alu_add(rSP, 0x4, 0, 2, 0x0);
 	{ (void)alu_sub(rAX, 0x69, 0, 2, 0x1); }
 	IC(3);
@@ -4796,7 +4736,7 @@ L_0171:;
 		goto L_01a6;
 	rBX = rSI;
 	rBX = (uint16_t)alu_imul(rBX, 0xca, 2, 0x0);
-	{ (void)alu_sub(TANK_DS(rBX)->w_18, 0x0, 0, 2, 0x8); }
+	{ (void)alu_sub(TANK_DS(rBX)->in_play, 0x0, 0, 2, 0x8); }
 	IC(4);
 	if (cond(4))
 		goto L_01a6;
@@ -4888,7 +4828,7 @@ int rw_tankui_01e7(void)
 L_020a:;
 	rBX = rSI;
 	rBX = (uint16_t)alu_imul(rBX, 0xca, 2, 0x0);
-	{ (void)alu_sub(TANK_DS(rBX)->w_18, 0x0, 0, 2, 0x8); }
+	{ (void)alu_sub(TANK_DS(rBX)->in_play, 0x0, 0, 2, 0x8); }
 	IC(4);
 	if (cond(4))
 		goto L_0245;
@@ -5167,7 +5107,7 @@ L_00f3:;
 	{ uint32_t a_ = LIN(sDS, (uint16_t)(rBX + 0x26a)); uint16_t to_ = rd16(a_), ts_ = rd16(a_ + 2); CALLF(ts_, to_, 0x010a); }
 	rSP = (uint16_t)alu_add(rSP, 0x4, 0, 2, 0x0);
 	les_bx_ds(DG_CUR_TANK);
-	{ (void)alu_sub(TANK_ES->w_18, 0x0, 0, 2, 0x3f); }
+	{ (void)alu_sub(TANK_ES->in_play, 0x0, 0, 2, 0x3f); }
 	IC(4);
 	if (cond(5))
 		goto L_011b;
@@ -5594,7 +5534,7 @@ L_0471:;
 	IC(1);
 	CALLF(0x29c5, 0x1102, 0x047b);
 	les_bx_ds(DG_CUR_TANK);
-	{ (void)alu_sub(TANK_ES->w_18, 0x0, 0, 2, 0x3f); }
+	{ (void)alu_sub(TANK_ES->in_play, 0x0, 0, 2, 0x3f); }
 	IC(3);
 	if (cond(5))
 		goto L_0488;
@@ -6381,7 +6321,7 @@ int rw_aicom_0b3b(void)
 	CALLF(0x1386, 0x014e, 0x0b61);
 	rSP = (uint16_t)alu_add(rSP, 0xc, 0, 2, 0x0);
 	les_bx_ds(DG_CUR_TANK);
-	{ (void)alu_sub(TANK_ES->w_94, 0x1, 0, 2, 0x8); }
+	{ (void)alu_sub(TANK_ES->side, 0x1, 0, 2, 0x8); }
 	IC(4);
 	if (cond(5))
 		goto L_0b76;
@@ -6391,7 +6331,7 @@ int rw_aicom_0b3b(void)
 		goto L_0b88;
 L_0b76:;
 	les_bx_ds(DG_CUR_TANK);
-	{ (void)alu_sub(TANK_ES->w_94, 0xffff, 0, 2, 0x3f); }
+	{ (void)alu_sub(TANK_ES->side, 0xffff, 0, 2, 0x3f); }
 	IC(3);
 	if (cond(5))
 		goto L_0ba7;
@@ -6979,7 +6919,7 @@ int rw_comment_042c(void)
 	rAX = (uint16_t)((uint16_t)(rSI + 0x0001));
 	push16(rAX);
 	IC(13);
-	CALLF_PTR(0xef14, 0x04b4);
+	BOX_PTR(0x04b4);
 	rSP = (uint16_t)alu_add(rSP, 0xa, 0, 2, 0x3f);
 	IC(2);
 	goto L_04b9;

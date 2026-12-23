@@ -73,7 +73,7 @@ static int mtn_column(const struct col_ips *ip)
 		rAX = (uint16_t)alu_add(rAX, BPW(-6), 0, 2, 0x3f);
 		push16(rAX);
 		IC(15);
-		CALLF_PTR(0xeef4, ip->px1);
+		POINT_PTR(ip->px1);
 		rSP = (uint16_t)alu_add(rSP, 6, 0, 2, 0x0);
 		rAX = (uint16_t)(rDI + 1);
 		(void)alu_sub(rAX, BPW(-8), 0, 2, 0x30);
@@ -96,7 +96,7 @@ static int mtn_column(const struct col_ips *ip)
 		rAX = (uint16_t)alu_add(rAX, BPW(-6), 0, 2, 0x3f);
 		push16(rAX);
 		IC(17);
-		CALLF_PTR(0xeef4, ip->px2);
+		POINT_PTR(ip->px2);
 		rSP = (uint16_t)alu_add(rSP, 6, 0, 2, 0x0);
 		IC(1);
 	next:

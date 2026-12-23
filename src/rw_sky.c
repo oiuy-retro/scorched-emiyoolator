@@ -384,7 +384,7 @@ int rw_sky_point(void)
 			push16(rSI);
 			push16(rDI);
 			IC(4);
-			CALLF_PTR(0xeef4, 0x1594);
+			POINT_PTR(0x1594);
 			rSP = (uint16_t)alu_add(rSP, 6, 0, 2, 0x3f);
 			IC(2);
 		} else {
@@ -429,7 +429,7 @@ int rw_sky_point(void)
 			push16(rSI);
 			push16(rDI);
 			IC(3);
-			CALLF_PTR(0xeef4, 0x15e6);
+			POINT_PTR(0x15e6);
 			rSP = (uint16_t)alu_add(rSP, 6, 0, 2, 0x3f);
 			IC(1);
 		}
@@ -443,7 +443,7 @@ int rw_sky_point(void)
 			push16(rSI);
 			push16(rDI);
 			IC(8);
-			CALLF_PTR(0xeef4, 0x1640);
+			POINT_PTR(0x1640);
 			rSP = (uint16_t)alu_add(rSP, 6, 0, 2, 0x3f);
 			IC(2);
 			goto out;
@@ -480,7 +480,7 @@ int rw_sky_point(void)
 		push16(rSI);
 		push16(rDI);
 		IC(3);
-		CALLF_PTR(0xeef4, 0x16c0);
+		POINT_PTR(0x16c0);
 		rSP = (uint16_t)alu_add(rSP, 6, 0, 2, 0x3f);
 		IC(2);
 		goto out_1;
@@ -497,7 +497,7 @@ put:
 	push16(rSI);
 	push16(rDI);
 	IC(3);
-	CALLF_PTR(0xeef4, 0x16da);
+	POINT_PTR(0x16da);
 	rSP = (uint16_t)alu_add(rSP, 6, 0, 2, 0x3f);
 	IC(2);
 out_1:

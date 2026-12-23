@@ -1497,7 +1497,7 @@ int rw_score_0001(void)
 L_0033:;
 	rBX = rSI;
 	rBX = (uint16_t)alu_imul(rBX, 0xca, 2, 0x0);
-	{ (void)alu_sub(TANK_DS(rBX)->w_18, 0x0, 0, 2, 0x8); }
+	{ (void)alu_sub(TANK_DS(rBX)->in_play, 0x0, 0, 2, 0x8); }
 	IC(4);
 	if (cond(4))
 		goto L_0089;
@@ -1552,7 +1552,7 @@ L_00b0:;
 L_00b4:;
 	rBX = rSI;
 	rBX = (uint16_t)alu_imul(rBX, 0xca, 2, 0x0);
-	{ (void)alu_sub(TANK_DS(rBX)->w_18, 0x0, 0, 2, 0x3f); }
+	{ (void)alu_sub(TANK_DS(rBX)->in_play, 0x0, 0, 2, 0x3f); }
 	IC(4);
 	if (cond(4))
 		goto L_00e9;

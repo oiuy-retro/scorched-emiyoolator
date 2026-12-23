@@ -272,7 +272,7 @@ test:
 		rAX = (uint16_t)alu_add(DGW(rBX + 0xd576), rDI, 0, 2, 0x3f);
 		push16(rAX);
 		IC(11);
-		CALLF_PTR(0xeef8, 0x0392); /* getpixel(x + di, y + 1) */
+		GETPIXEL_PTR(0x0392); /* getpixel(x + di, y + 1) */
 		rSP = (uint16_t)alu_add(rSP, 4, 0, 2, 0x0);
 		SET_BPW(-8, rAX);
 		(void)alu_sub(BPW(-8), 0x69, 0, 2, 0x30);
@@ -417,7 +417,7 @@ int rw_tank_fall_damage(void)
 			rAX = (uint16_t)alu_add(rDI, rSI, 0, 2, 0x3f);
 			push16(rAX);
 			IC(7);
-			CALLF_PTR(0xeef8, 0x01fd); /* getpixel(x + si, y + 1) */
+			GETPIXEL_PTR(0x01fd); /* getpixel(x + si, y + 1) */
 			rSP = (uint16_t)alu_add(rSP, 4, 0, 2, 0x0);
 			SET_BPW(-12, rAX);
 			(void)alu_sub(BPW(-12), 0x69, 0, 2, 0x30);
@@ -649,7 +649,7 @@ body: /* 04ab: [bp-122+2n] = 0 (not falling) */
 		rAX = (uint16_t)alu_add(rAX, rSI, 0, 2, 0x3f);
 		push16(rAX);
 		IC(9);
-		CALLF_PTR(0xeef8, 0x0557); /* getpixel */
+		GETPIXEL_PTR(0x0557); /* getpixel */
 		rSP = (uint16_t)alu_add(rSP, 4, 0, 2, 0x0);
 		SET_BPW(-18, rAX);
 		(void)alu_sub(BPW(-18), 0x69, 0, 2, 0x30);
@@ -992,7 +992,7 @@ moves: /* 07c9: one pixel down, [bp-8] sideways */
 	les_bx(-4);
 	push16(ESW(0x10));
 	IC(13);
-	CALLF_PTR(0xeef8, 0x0866);
+	GETPIXEL_PTR(0x0866);
 	rSP = (uint16_t)alu_add(rSP, 4, 0, 2, 0x0);
 	(void)alu_sub(rAX, 0x69, 0, 2, 0x1);
 	IC(3);
@@ -1013,7 +1013,7 @@ moves: /* 07c9: one pixel down, [bp-8] sideways */
 	rAX = (uint16_t)alu_dec(rAX, 2, 0x3e);
 	push16(rAX);
 	IC(15);
-	CALLF_PTR(0xeef8, 0x0892);
+	GETPIXEL_PTR(0x0892);
 	rSP = (uint16_t)alu_add(rSP, 4, 0, 2, 0x0);
 	(void)alu_sub(rAX, 0x69, 0, 2, 0x1);
 	IC(3);

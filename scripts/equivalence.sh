@@ -27,7 +27,8 @@
 # and land, falling tanks, a hostile environment and more (tests/ai4_wild.cfg), and
 # one that saves the game from the shop, buys, restores the save and plays on
 # (tests/savegame.txt), and a match of four computer players with delays, talking
-# tanks, flat land and the sound settings changed (tests/ai4_delay.cfg))
+# tanks, flat land and the flying shots' sound (tests/ai4_delay.cfg), and the title
+# and main menu in the game's own default mode, 360x480 (tests/menu_360.txt))
 # must give the same trace, state record (--state-log) and sound log
 # (--sound-log) in the recompiled build and the interpreter, and the same
 # picture in every frame and the same sounds with the native heap and
@@ -59,13 +60,20 @@ cd "$ROOT" || exit 1
 OUT=build/eq
 mkdir -p "$OUT" build/shots
 
-ms() { case $1 in ai4|ai4_320|ai4_arms) echo 300000;; ai4_1024|ai4_mtn|ai4_team|ai4_rules) echo 120000;; screens) echo 62000;; items) echo 190000;; arsenal) echo 600000;; sysmenu) echo 80000;; ai4_wild|ai4_delay) echo 300000;; savegame) echo 62000;; cover) echo 90000;; mouse) echo 7000;; big) echo 60000;; shop_big) echo 120000;; walkfire) echo 18500;; mod2) echo 21600;; rounds) echo 240000;; weapons) echo 150000;; esac; }
-pad() { case $1 in cover|ai4*|screens|items|arsenal|sysmenu|savegame) echo "";; *) echo "--pad";; esac; }
+ms() { case $1 in ai4|ai4_320|ai4_arms) echo 300000;; ai4_1024|ai4_mtn|ai4_team|ai4_rules) echo 120000;; screens) echo 62000;; items) echo 190000;; arsenal) echo 600000;; sysmenu) echo 80000;; ai4_wild|ai4_calm|ai4_delay) echo 300000;; savegame) echo 62000;; menu_360) echo 30000;; cover) echo 90000;; mouse) echo 7000;; big) echo 60000;; shop_big) echo 120000;; walkfire) echo 18500;; mod2) echo 21600;; rounds) echo 240000;; weapons) echo 150000;; esac; }
+pad() { case $1 in cover|ai4*|screens|items|arsenal|sysmenu|savegame|menu_360) echo "";; *) echo "--pad";; esac; }
 fresh() { # a clean game directory with the port's first-start settings
 	rm -rf "$1"; mkdir -p "$1"
 	for f in Original_EXE/*; do [ -f "$f" ] && cp "$f" "$1"/; done
-	printf 'GRAPHICS_MODE=%s\n' "${2:-320x240}" > "$1/SCORCH.CFG"
-	if [ -n "${3:-}" ] && [ -f "tests/$3.cfg" ]; then cat "tests/$3.cfg" >> "$1/SCORCH.CFG"; fi
+	# the game reads its settings in its own order, and skips one written after
+	# a setting it reads later (tools/cfg_order.py): GRAPHICS_MODE comes after
+	# FLY_SOUND, so where a session sets that, its settings from before
+	# GRAPHICS_MODE in the game's order go before it
+	c=/dev/null; [ -n "${3:-}" ] && [ -f "tests/$3.cfg" ] && c="tests/$3.cfg"
+	e='^(MAXPLAYERS|MAXROUNDS|SOUND|FLY_SOUND)='; grep -q '^FLY_SOUND=' "$c" || e='^$'
+	{ grep -E "$e" "$c"
+	  printf 'GRAPHICS_MODE=%s\n' "${2:-320x240}"
+	  grep -vE "$e" "$c"; } > "$1/SCORCH.CFG"
 	# the mountain files, only for the sessions made for them (*mtn*)
 	case "${3:-}" in *mtn*) cp Original_EXE/mtn/*.MTN "$1"/;; esac
 }
@@ -76,6 +84,8 @@ run() { # binary test name extra-args [graphics mode]
 }
 
 make host interp >/dev/null || exit 1
+# the sessions' settings files must be in the game's order, or it skips some
+python3 tools/cfg_order.py || exit 1
 for t in cover mouse walkfire mod2 rounds weapons; do
 	run scorch $t c_$t "--no-rewrite" &
 	run scorch-interp $t i_$t "--entries-out $OUT/i_$t.ent" &
@@ -99,7 +109,7 @@ poll() { # test mode: the poll clock runs
 	run scorch $1 px_$1 "$l --rewrite-check 100000 --rewrite-trace $OUT/px_$1.rwt --frame-log-all $OUT/px_$1.frames --sound-log $OUT/px_$1.snd --state-log $OUT/px_$1.state" $2 &
 	run scorch $1 pr_$1 "$l --no-rewrite --rewrite-trace $OUT/pr_$1.rwt --frame-log-all $OUT/pr_$1.frames --sound-log $OUT/pr_$1.snd --state-log $OUT/pr_$1.state" $2 &
 }
-POLL="ai4:640x480 ai4_320:320x240 ai4_1024:1024x768 ai4_arms:640x480 ai4_mtn:640x480 ai4_team:640x480 ai4_rules:640x480 screens:640x480 items:640x480 arsenal:640x480 sysmenu:640x480 ai4_wild:640x480 savegame:640x480 ai4_delay:640x480"
+POLL="ai4:640x480 ai4_320:320x240 ai4_1024:1024x768 ai4_arms:640x480 ai4_mtn:640x480 ai4_team:640x480 ai4_rules:640x480 screens:640x480 items:640x480 arsenal:640x480 sysmenu:640x480 ai4_wild:640x480 ai4_calm:640x480 savegame:640x480 ai4_delay:640x480 menu_360:360x480"
 for tm in $POLL; do poll "${tm%%:*}" "${tm#*:}"; done
 wait
 fail=0
@@ -138,11 +148,11 @@ grep -h "^exit" "$OUT/n_shop.log"
 same() { # file file: identical and not empty
 	[ -s "$1" ] && cmp -s "$1" "$2"
 }
-# the settings session (tests/screens.txt) never leaves the main menu, which
-# makes no sound, and the match with SOUND=On in its settings (tests/ai4_delay.cfg)
-# plays without a sound: their sound logs are empty, and must be the same (empty) too
+# the settings session (tests/screens.txt) and the 360x480 one (tests/menu_360.txt)
+# never leave the main menu, which makes no sound: their sound logs are empty, and
+# must be the same (empty) too
 same_snd() { # test file file
-	case $1 in screens|ai4_delay) cmp -s "$2" "$3";; *) same "$2" "$3";; esac
+	case $1 in screens|menu_360) cmp -s "$2" "$3";; *) same "$2" "$3";; esac
 }
 # native heap vs DOS heap: in the sessions with people in the shop
 # (tests/items.txt, tests/arsenal.txt) the two runs take different paths through
@@ -150,13 +160,16 @@ same_snd() { # test file file
 # being redrawn at a different moment (one row of it); the pictures meet again
 # after it. There the sounds and the last frame must be the same (every frame is
 # still compared with the interpreter's and with the translated code's below).
-# In the match with unusual rules (tests/ai4_wild.txt) the computer players aim
+# In the matches with unusual rules (tests/ai4_wild.txt, ai4_calm.txt) the computer players aim
 # differently with the two heaps from their first turns (fast computers and air
 # viscosity each do it, with the translated code alone too), so the two runs play
 # different matches: there the heaps are not compared, and every frame, sound and
-# state is still compared with the interpreter's and the translated code's below
+# state is still compared with the interpreter's and the translated code's below.
+# So does tests/ai4_rules.txt since the game reads all of its settings (stage 28):
+# with both its starting cash and its Greedy scoring the matches part about 24 s in,
+# with the translated code alone too, and without either of the two they don't
 heap_same() { # test
-	if [ "$1" = ai4_wild ]; then
+	if [ "$1" = ai4_wild ] || [ "$1" = ai4_calm ] || [ "$1" = ai4_rules ]; then
 		return 0
 	elif [ "$1" = items ] || [ "$1" = arsenal ]; then
 		same_snd "$1" "$OUT/p_$1.snd" "$OUT/pd_$1.snd" &&
@@ -180,7 +193,7 @@ for tm in $POLL; do
 		r=DIFFERENT; fail=1
 	fi
 	if [ "$t" = items ] || [ "$t" = arsenal ]; then w="the sounds and the last frame"; else w="every frame and sound"; fi
-	if [ "$t" = ai4_wild ]; then w="not compared"; r="(the two heaps play different matches)"; fi
+	if [ "$t" = ai4_wild ] || [ "$t" = ai4_calm ] || [ "$t" = ai4_rules ]; then w="not compared"; r="(the two heaps play different matches)"; fi
 	echo "$t (poll clock): $w, native heap vs DOS heap: $r ($(wc -l < "$OUT/p_$t.frames") frames)"
 	if same "$OUT/p_$t.frames" "$OUT/pr_$t.frames" && same_snd $t "$OUT/p_$t.snd" "$OUT/pr_$t.snd" &&
 		same "$OUT/p_$t.state" "$OUT/pr_$t.state"; then

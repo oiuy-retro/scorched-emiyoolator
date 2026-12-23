@@ -747,6 +747,96 @@ static int hal_getpixel_v(void)
 	return DONE(getpixel_v);
 }
 
+/* the C functions' point and pixel read (hal.h): the same work as the four
+ * routines above, on arguments, in the game's data segment, without the
+ * registers those leave to the code after them */
+#define DG16(a) rd16(LIN(LOAD_SEG + 0x4F38, (a)))
+#define DG8(a) rd8(LIN(LOAD_SEG + 0x4F38, (a)))
+static int pk, tk_k; /* the pieces' scales, below */
+uint16_t hal_c_dx;
+static int c_plain(void)
+{
+	return hal_on && !hal_checking && pk == 1 && tk_k <= 1 && DG16(0x9a48) == 0xA000;
+}
+
+static int c_vesa_bank(uint16_t ptr, uint16_t x, uint16_t y, uint16_t *o)
+{
+	uint32_t p = (uint32_t)y * DG16(FG_PITCH);
+	uint16_t pos;
+	uint8_t bank;
+	if (!(bank_fn_ok && DG16(ptr) == 0x10be && DG16(ptr + 2) == 0x4b31 && DG16(0xbc68) == 0x0180 &&
+	      DG16(0xbc6a) == 0xF000))
+		return 0;
+	*o = (uint16_t)(x + p);
+	bank = (uint8_t)((p >> 16) + DG8(FG_BANK0) + ((uint32_t)(uint16_t)p + x > 0xFFFF));
+	pos = (uint16_t)((DG16(0xbc6c) & 0xFF) * bank);
+	hal_c_dx = pos; /* what the bank switch leaves in dx */
+	wr8(LIN(LOAD_SEG + 0x4F38, 0x9ff3), bank);
+	wr8(LIN(LOAD_SEG + 0x4F38, 0x9ff4), bank);
+	vga_native_set_bank(pos);
+	return 1;
+}
+
+int hal_c_can_point(int vesa)
+{
+	uint32_t bank;
+	if (!c_plain())
+		return 0;
+	if (!vesa)
+		return hal_ok[HAL_point_x] && vga_native_modex();
+	return hal_ok[HAL_point_v] && vga_native_vesa(&bank) && bank_fn_ok && DG16(FG_WBANK) == 0x10be &&
+	       DG16(FG_WBANK + 2) == 0x4b31 && DG16(0xbc68) == 0x0180 && DG16(0xbc6a) == 0xF000;
+}
+
+int hal_c_point(int vesa, uint16_t x, uint16_t y)
+{
+	uint32_t bank;
+	uint8_t *v;
+	uint16_t o;
+	if (!c_plain())
+		return 0;
+	if (!vesa) {
+		if (!hal_ok[HAL_point_x] || !(v = vga_native_modex()))
+			return 0;
+		o = (uint16_t)(y * DG16(FG_PITCH) + (x >> 2));
+		vga_native_seq(2, (uint8_t)(1 << (x & 3)));
+		PLANE(v, o, x & 3) = DG8(FG_COLOR);
+		vga_native_drawn(1);
+		hal_runs[HAL_point_x]++;
+		hal_c_dx = 0x3C4;
+		return 1;
+	}
+	if (!hal_ok[HAL_point_v] || !(v = vga_native_vesa(&bank)) || !c_vesa_bank(FG_WBANK, x, y, &o))
+		return 0;
+	v[vesa_addr(o)] = DG8(FG_COLOR);
+	vga_native_drawn(1);
+	hal_runs[HAL_point_v]++;
+	return 1; /* hal_c_dx: c_vesa_bank's */
+}
+
+int hal_c_getpixel(int vesa, uint16_t x, uint16_t y)
+{
+	uint32_t bank;
+	uint8_t *v;
+	uint16_t o;
+	if (!c_plain())
+		return -1;
+	if (!vesa) {
+		if (!hal_ok[HAL_getpixel_x] || !(v = vga_native_modex()))
+			return -1;
+		o = (uint16_t)(y * DG16(FG_PITCH) + (x >> 2));
+		vga_native_gc(4, x & 3);
+		vga_native_latch(o);
+		hal_runs[HAL_getpixel_x]++;
+		hal_c_dx = 0x3CE;
+		return PLANE(v, o, x & 3);
+	}
+	if (!hal_ok[HAL_getpixel_v] || !(v = vga_native_vesa(&bank)) || !c_vesa_bank(FG_RBANK, x, y, &o))
+		return -1;
+	hal_runs[HAL_getpixel_v]++;
+	return v[vesa_addr(o)];
+}
+
 /* rect(x1, x2, y1, y2), corners included, already clipped: di = x1, si = y1 */
 static int hal_rect_x(void)
 {
@@ -845,6 +935,94 @@ static int hal_rect_v(void)
 	rDX = width;
 	cpu.icount += 25 + (uint64_t)rows * 13;
 	return DONE(rect_v);
+}
+
+/* the C functions' filled box (hal.h): the work of rect_x and rect_v above on
+ * arguments, (x1, y1) to (x2, y2) with the corners, already clipped */
+static void c_bank(uint8_t bank)
+{
+	wr8(LIN(LOAD_SEG + 0x4F38, 0x9ff3), bank);
+	wr8(LIN(LOAD_SEG + 0x4F38, 0x9ff4), bank);
+	vga_native_set_bank((uint16_t)((DG16(0xbc6c) & 0xFF) * bank));
+}
+
+int hal_c_can_rect(int vesa)
+{
+	uint32_t bank;
+	if (!c_plain())
+		return 0;
+	if (!vesa)
+		return hal_ok[HAL_rect_x] && vga_native_modex();
+	return hal_ok[HAL_rect_v] && vga_native_vesa(&bank) && bank_fn_ok && DG16(FG_WBANK) == 0x10be &&
+	       DG16(FG_WBANK + 2) == 0x4b31 && DG16(0xbc68) == 0x0180 && DG16(0xbc6a) == 0xF000;
+}
+
+int hal_c_rect(int vesa, uint16_t x1, uint16_t x2, uint16_t y1, uint16_t y2)
+{
+	uint16_t pitch = DG16(FG_PITCH), o, rows, r;
+	uint32_t bank32;
+	uint8_t *v;
+	if (!hal_c_can_rect(vesa) || (int16_t)x2 < (int16_t)x1 || (int16_t)y2 < (int16_t)y1)
+		return 0;
+	rows = (uint16_t)(y2 - y1 + 1);
+	if (!vesa) {
+		uint16_t cols;
+		uint8_t c = DG8(FG_COLOR), lm, rm;
+		v = vga_native_modex();
+		o = (uint16_t)(y1 * pitch + (x1 >> 2));
+		lm = DG8((uint16_t)(0x9b6e + (x1 & 3)));
+		rm = DG8((uint16_t)(0x9b72 + (x2 & 3)));
+		cols = (uint16_t)(x2 - (x1 & 0xFFFC)) >> 2;
+		if (!cols)
+			lm &= rm;
+		for (r = 0; r < rows; r++, o = (uint16_t)(o + pitch)) {
+			uint16_t k;
+			int p;
+			for (p = 0; p < 4; p++)
+				if (lm & (1 << p))
+					PLANE(v, o, p) = c;
+			if (!cols)
+				continue;
+			for (k = 1; k < cols; k++) {
+				uint8_t *d = &PLANE(v, o + k, 0);
+				d[0] = d[1] = d[2] = d[3] = c;
+			}
+			for (p = 0; p < 4; p++)
+				if (rm & (1 << p))
+					PLANE(v, o + cols, p) = c;
+		}
+		vga_native_seq(2, cols ? rm : lm);
+		vga_native_drawn((uint32_t)rows * (cols + 1u));
+		hal_runs[HAL_rect_x]++;
+		hal_c_dx = 0x3C5;
+		return 1;
+	} else {
+		uint16_t w = DG16(FG_COLORW), width = (uint16_t)(x2 + 1 - x1), skip = (uint16_t)(pitch - width);
+		uint32_t p = (uint32_t)y1 * pitch;
+		uint8_t bank;
+		v = vga_native_vesa(&bank32);
+		o = (uint16_t)(x1 + p);
+		bank = (uint8_t)((p >> 16) + DG8(FG_BANK0) + ((uint32_t)(uint16_t)p + x1 > 0xFFFF));
+		c_bank(bank);
+		for (r = 0; r < rows; r++) {
+			if ((uint32_t)o + width > 0xFFFF) {
+				uint16_t first = (uint16_t)(0x10000u - o);
+				vesa_run(v, o, first, w);
+				c_bank(++bank);
+				vesa_run(v, 0, (uint16_t)(width - first), w);
+				o = (uint16_t)(width - first + skip);
+			} else {
+				vesa_run(v, o, width, w);
+				if ((uint32_t)o + width + skip > 0xFFFF)
+					c_bank(++bank);
+				o = (uint16_t)(o + width + skip);
+			}
+		}
+		vga_native_drawn((uint32_t)rows * width);
+		hal_runs[HAL_rect_v]++;
+		hal_c_dx = width;
+		return 1;
+	}
 }
 
 /* Fastgraph's line: the two ends are sorted so the line runs downwards, from
