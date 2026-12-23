@@ -160,9 +160,9 @@ The long division and shifts, the round shapes' aspect and points (`src/game_dra
 and opening, creating, deleting, renaming and finding files are real C functions too, and
 the rewritten code reads and writes the tanks' records as a C struct (`src/tank.h`).
 So are going through the tanks, a tank's fuel and its shown angle (`src/game_player.c`),
-and the colour, points, pixel reads and filled boxes, which draw on the port's native
-picture (`src/game_draw.c`); the rewritten code's calls through the game's drawing switch
-go straight to them. `tools/cfg_order.py` checks that the game reads every line of the
+and the colour, points, pixel reads, filled boxes, lines and saved pictures, which draw
+on the port's native picture (`src/game_draw.c`) and leave the stack as the original's
+code does; the rewritten code's calls through the game's drawing switch go straight to them. `tools/cfg_order.py` checks that the game reads every line of the
 sessions' settings files: it reads them in a fixed order and skips a line written out of it.
 
 On GitHub Actions the `replays` job downloads the shareware game from the original port's

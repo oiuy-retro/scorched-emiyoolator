@@ -1032,18 +1032,20 @@ int hal_c_rect(int vesa, uint16_t x1, uint16_t x2, uint16_t y1, uint16_t y2)
 #define FG_X0 0x99fe
 #define FG_PLANES 0xbb20 /* Mode X: map mask for each set of planes */
 
-static int hal_line_x(void)
+/* stage 29: the line routines with their inputs as arguments (x1 the end's x,
+ * ax the start's row, si the rows down, bp what the line's own code finds in
+ * bp), for the C functions too (regs 0: no registers left) */
+static int line_x(uint16_t x1_, uint16_t ax_, uint16_t si_, uint16_t bp_, int regs)
 {
-	uint8_t *v = modex();
-	uint16_t pitch = DS16(FG_PITCH), x0 = DS16(FG_X0), x1, bx, cx, si = rSI, di, bp = rBP;
+	uint8_t *v = regs ? modex() : vga_native_modex();
+	uint16_t pitch = DS16(FG_PITCH), x0 = DS16(FG_X0), x1, bx, cx, si = si_, di, bp = bp_;
 	uint8_t color = DS8(FG_COLORW), ah, al, mask = 0;
 	uint32_t writes = 0;
 	uint64_t steps = 0;
 	int left;
-	RUN(line_x);
 	if (!v)
-		return DECLINE(line_x);
-	x1 = BP16(6);
+		return 0;
+	x1 = x1_;
 	/* out 3c5 with the map mask for planes m, then stosb with the colour */
 #define LX_MASK(m) (mask = DS8((uint16_t)(FG_PLANES + ((m) & 0xF))))
 #define LX_PUT()                                                \
@@ -1054,7 +1056,7 @@ static int hal_line_x(void)
 		writes++;                                       \
 	} while (0)
 #define LX_WRITE(m) do { LX_MASK(m); LX_PUT(); } while (0)
-	di = (uint16_t)((x0 >> 2) + (uint16_t)(rAX * pitch));
+	di = (uint16_t)((x0 >> 2) + (uint16_t)(ax_ * pitch));
 	ah = (uint8_t)(0x88 >> (x0 & 3));
 	bx = (uint16_t)(x1 - x0);
 	left = (int16_t)bx < 0;
@@ -1130,6 +1132,8 @@ static int hal_line_x(void)
 #undef LX_STEP
 	vga_native_seq(2, mask);
 	vga_native_drawn(writes);
+	if (!regs)
+		return 1;
 	rAH = ah;
 	rAL = al;
 	rBX = bx;
@@ -1139,23 +1143,31 @@ static int hal_line_x(void)
 	rDI = di;
 	rBP = bp;
 	cpu.icount += 20 + steps * 14;
+	return 1;
+}
+
+static int hal_line_x(void)
+{
+	RUN(line_x);
+	if (!line_x(BP16(6), rAX, rSI, rBP, 1))
+		return DECLINE(line_x);
 	return DONE(line_x);
 }
 
 #define FG_LBANK 0xbb31 /* VESA: the line's current bank */
 
-static int hal_line_v(void)
+static int line_v(uint16_t x1_, uint16_t ax_, uint16_t si_, uint16_t bp_, int regs)
 {
-	uint8_t *v = vesa();
-	uint16_t pitch = DS16(FG_PITCH), x0 = DS16(FG_X0), bx, cx, si = rSI, di, bp = rBP;
+	uint32_t vb_;
+	uint8_t *v = regs ? vesa() : vga_native_vesa(&vb_);
+	uint16_t pitch = DS16(FG_PITCH), x0 = DS16(FG_X0), bx, cx, si = si_, di, bp = bp_;
 	uint8_t color = DS8(FG_COLORW), ah;
 	uint32_t p, writes = 0, lb = LIN(sDS, FG_LBANK);
 	uint64_t steps = 0;
 	int c;
-	RUN(line_v);
 	if (!v || !bank_fn(FG_WBANK))
-		return DECLINE(line_v);
-	p = (uint32_t)rAX * pitch;
+		return 0;
+	p = (uint32_t)ax_ * pitch;
 	di = (uint16_t)((uint16_t)p + x0);
 	c = (uint32_t)(uint16_t)p + x0 > 0xFFFF;
 	wr8(lb, (uint8_t)((p >> 16) + DS8(FG_BANK0) + c));
@@ -1166,7 +1178,7 @@ static int hal_line_v(void)
 #define LV_NEXT() (wr8(lb, (uint8_t)(rd8(lb) + 1)), vesa_bank(rd8(lb)))
 #define LV_PREV() (wr8(lb, (uint8_t)(rd8(lb) - 1)), vesa_bank(rd8(lb)))
 #define ADD_DI(n) (c = (uint32_t)di + (n) > 0xFFFF, di = (uint16_t)(di + (n)), c)
-	bx = (uint16_t)(BP16(6) - x0);
+	bx = (uint16_t)(x1_ - x0);
 	if ((int16_t)bx >= 0) {
 		if (bx >= si) {
 			/* down and right, mostly across */
@@ -1284,6 +1296,8 @@ static int hal_line_v(void)
 #undef LV_PREV
 #undef ADD_DI
 	vga_native_drawn(writes);
+	if (!regs)
+		return 1;
 	rAH = ah;
 	rAL = color;
 	rBX = bx;
@@ -1293,7 +1307,46 @@ static int hal_line_v(void)
 	rDI = di;
 	rBP = bp;
 	cpu.icount += 22 + steps * 9;
+	return 1;
+}
+
+static int hal_line_v(void)
+{
+	RUN(line_v);
+	if (!line_v(BP16(6), rAX, rSI, rBP, 1))
+		return DECLINE(line_v);
 	return DONE(line_v);
+}
+
+/* the C functions' line (hal.h): from (ds:99fe, ax) down si rows to x1,
+ * already clipped, the start the upper end */
+int hal_c_can_line(int vesa)
+{
+	uint32_t bank;
+	if (!c_plain())
+		return 0;
+	if (!vesa)
+		return hal_ok[HAL_line_x] && vga_native_modex();
+	return hal_ok[HAL_line_v] && vga_native_vesa(&bank) && bank_fn_ok && DG16(FG_WBANK) == 0x10be &&
+	       DG16(FG_WBANK + 2) == 0x4b31 && DG16(0xbc68) == 0x0180 && DG16(0xbc6a) == 0xF000;
+}
+
+int hal_c_line(int vesa, uint16_t x1, uint16_t ax, uint16_t si)
+{
+	if (!hal_c_can_line(vesa))
+		return 0;
+	if (!vesa) {
+		if (!line_x(x1, ax, si, 0, 0))
+			return 0;
+		hal_runs[HAL_line_x]++;
+		hal_c_dx = 0x3C5;
+	} else {
+		if (!line_v(x1, ax, si, 0, 0))
+			return 0;
+		hal_runs[HAL_line_v]++;
+		hal_c_dx = DG16(FG_PITCH);
+	}
+	return 1;
 }
 
 /* getimage and putimage: the picture segment is DS:[9a48]; the buffer is
@@ -1313,22 +1366,27 @@ static int image_args(uint16_t *w, uint16_t *h, uint16_t *off, uint16_t *seg)
 	return *w && *h && *seg < 0xA000 && DS16(FG_VSEG) == 0xA000;
 }
 
-static int hal_getimage_x(void)
+/* stage 29: the picture copies with their inputs as arguments (x, y the
+ * corner, bo:bs the buffer, w by h), for the C functions too (regs 0: no
+ * registers or frame left) */
+static int getimage_x(uint16_t x, uint16_t y, uint16_t bo, uint16_t bs, uint16_t w, uint16_t h, int regs)
 {
 	uint8_t *v = vga_native_modex();
-	uint16_t w, h, bo, bs, pitch = DS16(FG_PITCH), si0, di0, si = 0, di = 0, r;
+	uint16_t pitch = DS16(FG_PITCH), si0, di0, si = 0, di = 0, r;
 	uint8_t plane, ah;
 	uint32_t c, n = 0;
-	RUN(getimage_x);
-	if (!v || !image_args(&w, &h, &bo, &bs))
-		return DECLINE(getimage_x);
-	BP_W(-0x24, 0);
-	BP_W(-0x10, pitch + 1);
-	ah = (uint8_t)((uint16_t)(rAX * pitch) >> 8);
-	si0 = (uint16_t)(((int16_t)rBX >> 2) + (uint16_t)(rAX * pitch));
-	plane = rCX & 3;
+	if (!v)
+		return 0;
+	if (regs) {
+		BP_W(-0x24, 0);
+		BP_W(-0x10, pitch + 1);
+	}
+	ah = (uint8_t)((uint16_t)(y * pitch) >> 8);
+	si0 = (uint16_t)(((int16_t)x >> 2) + (uint16_t)(y * pitch));
+	plane = x & 3;
 	di0 = bo;
-	BP_W(10, w - 1);
+	if (regs)
+		BP_W(10, w - 1);
 	for (c = 0; c < w; c++) {
 		vga_native_gc(4, plane);
 		si = si0;
@@ -1349,6 +1407,11 @@ static int hal_getimage_x(void)
 	}
 	/* the last byte read is in the latches */
 	vga_native_latch((uint16_t)(si + pitch));
+	hal_c_img_si0 = si0;
+	hal_c_img_di0 = di0;
+	hal_c_img_plane = plane;
+	if (!regs)
+		return 1;
 	BP_W(-0x18, si0);
 	BP_B(-0x20, plane);
 	BP_W(-0x1c, di0);
@@ -1360,6 +1423,15 @@ static int hal_getimage_x(void)
 	rSI = si;
 	rDI = di;
 	cpu.icount += 25 + (uint64_t)w * 16 + (uint64_t)n * 4;
+	return 1;
+}
+
+static int hal_getimage_x(void)
+{
+	uint16_t w, h, bo, bs;
+	RUN(getimage_x);
+	if (!image_args(&w, &h, &bo, &bs) || !getimage_x(rBX, rAX, bo, bs, w, h, 1))
+		return DECLINE(getimage_x);
 	return DONE(getimage_x);
 }
 
@@ -1380,46 +1452,114 @@ static void vesa_copy(uint8_t *v, int to_picture, uint16_t *wo, uint16_t bs, uin
 
 /* the VESA loops, the same for both directions: wo is the window offset
  * (si for getimage, di for putimage), bank in [bp+bankvar] */
+static uint8_t c_image_bank; /* the bank a C function's copy starts in */
+/* for the C functions (hal_c_image): what the original's VESA copy leaves on
+ * the stack below its frame, its pushes and the bank switch's calls (their
+ * return addresses, 4b31:10be's bx, its two calls of the BIOS window
+ * function at F000:0180, which pushes nothing), written as it would; and the
+ * copies' last values that the original keeps in its frame */
+static int c_img_stack;         /* 1 while a C function's VESA copy runs */
+static uint16_t c_img_s;        /* the stack pointer after its push of ds */
+static int c_img_put;           /* putimage's pushes, else getimage's */
+static uint16_t c_img_bufseg;   /* what putimage's ds holds in its loop */
+uint16_t hal_c_img_si0, hal_c_img_di0, hal_c_img_bank;
+uint8_t hal_c_img_plane;
+
+static void c_stk(uint16_t at, uint16_t v)
+{
+	wr16(LIN(sSS, at), v);
+}
+
+/* the bank switch called with the stack pointer at c, from ip */
+static void c_img_bank_call(uint16_t c, uint16_t ip, uint16_t bx, uint8_t bank)
+{
+	c_stk((uint16_t)(c - 2), c_img_put ? 0x4a0b : 0x48bd);
+	c_stk((uint16_t)(c - 4), ip);
+	(void)bank; /* its ax (the window's position) at c - 8 goes under the second call */
+	c_stk((uint16_t)(c - 6), bx);
+	c_stk((uint16_t)(c - 12), 0x10d5); /* the first call, with ax pushed */
+	c_stk((uint16_t)(c - 8), 0x4b31);  /* the second, after its pop */
+	c_stk((uint16_t)(c - 10), 0x10dd);
+}
+
 static void vesa_image(uint8_t *v, int to_picture, uint16_t *wo, uint16_t bs, uint16_t *bo, uint16_t w,
 		       uint16_t h, uint16_t step, int bankvar)
 {
+	static uint8_t own; /* the C functions' bank (bankvar 0): no frame */
 	uint32_t bl = LIN(sSS, (uint16_t)(rBP + bankvar));
 	uint16_t rows = h;
+#define BL_RD() (bankvar ? rd8(bl) : own)
+#define BL_WR(b) (bankvar ? wr8(bl, (b)) : (void)(own = (b)))
+	if (!bankvar)
+		own = c_image_bank;
 	do {
 		if ((uint32_t)*wo + w > 0xFFFF) {
 			uint16_t rem = (uint16_t)(*wo + w), first = (uint16_t)(w - rem);
 			vesa_copy(v, to_picture, wo, bs, bo, first);
-			wr8(bl, (uint8_t)(rd8(bl) + 1));
-			vesa_bank(rd8(bl));
+			BL_WR((uint8_t)(BL_RD() + 1));
+			if (c_img_stack) {
+				uint16_t t = c_img_s;
+				if (c_img_put) {
+					c_stk((uint16_t)(t - 2), step);
+					c_stk((uint16_t)(t - 4), rows);
+					c_stk((uint16_t)(t - 6), rem);
+					c_stk((uint16_t)(t - 8), c_img_bufseg);
+				} else {
+					c_stk((uint16_t)(t - 2), rem);
+					c_stk((uint16_t)(t - 4), step);
+					c_stk((uint16_t)(t - 6), rows);
+					c_stk((uint16_t)(t - 8), 0xA000);
+				}
+				c_img_bank_call((uint16_t)(t - 8), c_img_put ? 0x0516 : 0x039f, w, BL_RD());
+			}
+			vesa_bank(BL_RD());
 			vesa_copy(v, to_picture, wo, bs, bo, rem);
 			cpu.icount += 20;
 		} else {
 			vesa_copy(v, to_picture, wo, bs, bo, w);
 		}
 		if (*wo < step) {
-			wr8(bl, (uint8_t)(rd8(bl) - 1));
-			vesa_bank(rd8(bl));
+			BL_WR((uint8_t)(BL_RD() - 1));
+			if (c_img_stack) {
+				uint16_t t = c_img_s;
+				c_stk((uint16_t)(t - 2), step);
+				c_stk((uint16_t)(t - 4), rows);
+				c_stk((uint16_t)(t - 6), c_img_put ? c_img_bufseg : 0xA000);
+				c_img_bank_call((uint16_t)(t - 6), c_img_put ? 0x0534 : 0x03bd, w, BL_RD());
+			}
+			vesa_bank(BL_RD());
 		}
 		*wo = (uint16_t)(*wo - step);
 	} while (--rows);
+	hal_c_img_bank = BL_RD();
+#undef BL_RD
+#undef BL_WR
 }
 
-static int hal_getimage_v(void)
+static int getimage_v(uint16_t x, uint16_t y, uint16_t bo, uint16_t bs, uint16_t w, uint16_t h, int regs)
 {
 	uint8_t *v = vga_native_vesa(&(uint32_t){0});
-	uint16_t w, h, bo, bs, pitch = DS16(FG_PITCH), si;
+	uint16_t pitch = DS16(FG_PITCH), si;
 	uint32_t p;
 	uint8_t bank;
-	RUN(getimage_v);
-	if (!v || !bank_fn(FG_RBANK) || !image_args(&w, &h, &bo, &bs))
-		return DECLINE(getimage_v);
-	p = (uint32_t)rAX * pitch;
-	si = (uint16_t)(rBX + (uint16_t)p);
-	bank = (uint8_t)((p >> 16) + DS8(FG_BANK0) + ((uint32_t)(uint16_t)p + rBX > 0xFFFF));
-	BP_B(-0x0c, bank);
+	if (!v || !bank_fn(FG_RBANK))
+		return 0;
+	p = (uint32_t)y * pitch;
+	si = (uint16_t)(x + (uint16_t)p);
+	bank = (uint8_t)((p >> 16) + DS8(FG_BANK0) + ((uint32_t)(uint16_t)p + x > 0xFFFF));
+	if (regs)
+		BP_B(-0x0c, bank);
+	c_image_bank = bank;
 	vesa_bank(bank);
-	BP_W(-0x08, sDS);
-	vesa_image(v, 0, &si, bs, &bo, w, h, (uint16_t)(w + pitch), -0x0c);
+	if (c_img_stack) {
+		c_img_bank_call((uint16_t)(c_img_s + 2), 0x0352, si, bank);
+		c_stk(c_img_s, sDS); /* push ds */
+	}
+	if (regs)
+		BP_W(-0x08, sDS);
+	vesa_image(v, 0, &si, bs, &bo, w, h, (uint16_t)(w + pitch), regs ? -0x0c : 0);
+	if (!regs)
+		return 1;
 	sES = bs;
 	rAX = (uint16_t)(w + pitch);
 	rBX = w;
@@ -1428,25 +1568,36 @@ static int hal_getimage_v(void)
 	rSI = si;
 	rDI = bo;
 	cpu.icount += 30 + (uint64_t)h * (12 + w / 2);
+	return 1;
+}
+
+static int hal_getimage_v(void)
+{
+	uint16_t w, h, bo, bs;
+	RUN(getimage_v);
+	if (!image_args(&w, &h, &bo, &bs) || !getimage_v(rBX, rAX, bo, bs, w, h, 1))
+		return DECLINE(getimage_v);
 	return DONE(getimage_v);
 }
 
-static int hal_putimage_x(void)
+static int putimage_x(uint16_t x, uint16_t y, uint16_t bo, uint16_t bs, uint16_t w, uint16_t h, int regs)
 {
-	uint8_t *v = modex();
-	uint16_t w, h, bo, bs, pitch = DS16(FG_PITCH), si0, di0, si = 0, di = 0, r;
+	uint8_t *v = regs ? modex() : vga_native_modex();
+	uint16_t pitch = DS16(FG_PITCH), si0, di0, si = 0, di = 0, r;
 	uint8_t plane, ah;
 	uint32_t c, n = 0;
-	RUN(putimage_x);
-	if (!v || !image_args(&w, &h, &bo, &bs))
-		return DECLINE(putimage_x);
-	BP_W(-0x1e, 0);
-	BP_W(-0x0a, pitch);
-	ah = (uint8_t)((uint16_t)(rAX * pitch) >> 8);
-	di0 = (uint16_t)(((int16_t)rBX >> 2) + (uint16_t)(rAX * pitch));
-	plane = rCX & 3;
+	if (!v)
+		return 0;
+	if (regs) {
+		BP_W(-0x1e, 0);
+		BP_W(-0x0a, pitch);
+	}
+	ah = (uint8_t)((uint16_t)(y * pitch) >> 8);
+	di0 = (uint16_t)(((int16_t)x >> 2) + (uint16_t)(y * pitch));
+	plane = x & 3;
 	si0 = bo;
-	BP_W(10, w - 1);
+	if (regs)
+		BP_W(10, w - 1);
 	for (c = 0; c < w; c++) {
 		si = si0;
 		di = di0;
@@ -1466,6 +1617,11 @@ static int hal_putimage_x(void)
 	}
 	vga_native_seq(2, (uint8_t)(1 << plane));
 	vga_native_drawn(n);
+	hal_c_img_si0 = si0;
+	hal_c_img_di0 = di0;
+	hal_c_img_plane = plane;
+	if (!regs)
+		return 1;
 	BP_W(-0x12, di0);
 	BP_B(-0x1a, plane);
 	BP_B(-0x18, 1 << plane);
@@ -1477,26 +1633,44 @@ static int hal_putimage_x(void)
 	rSI = si;
 	rDI = di;
 	cpu.icount += 25 + (uint64_t)w * 18 + (uint64_t)n * 5;
+	return 1;
+}
+
+static int hal_putimage_x(void)
+{
+	uint16_t w, h, bo, bs;
+	RUN(putimage_x);
+	if (!image_args(&w, &h, &bo, &bs) || !putimage_x(rBX, rAX, bo, bs, w, h, 1))
+		return DECLINE(putimage_x);
 	return DONE(putimage_x);
 }
 
-static int hal_putimage_v(void)
+static int putimage_v(uint16_t x, uint16_t y, uint16_t bo, uint16_t bs, uint16_t w, uint16_t h, int regs)
 {
-	uint8_t *v = vesa();
-	uint16_t w, h, bo, bs, pitch = DS16(FG_PITCH), di;
+	uint32_t vb_;
+	uint8_t *v = regs ? vesa() : vga_native_vesa(&vb_);
+	uint16_t pitch = DS16(FG_PITCH), di;
 	uint32_t p;
 	uint8_t bank;
-	RUN(putimage_v);
-	if (!v || !bank_fn(FG_WBANK) || !image_args(&w, &h, &bo, &bs))
-		return DECLINE(putimage_v);
-	p = (uint32_t)rAX * pitch;
-	di = (uint16_t)(rBX + (uint16_t)p);
-	bank = (uint8_t)((p >> 16) + DS8(FG_BANK0) + ((uint32_t)(uint16_t)p + rBX > 0xFFFF));
-	BP_B(-0x0e, bank);
+	if (!v || !bank_fn(FG_WBANK))
+		return 0;
+	p = (uint32_t)y * pitch;
+	di = (uint16_t)(x + (uint16_t)p);
+	bank = (uint8_t)((p >> 16) + DS8(FG_BANK0) + ((uint32_t)(uint16_t)p + x > 0xFFFF));
+	if (regs)
+		BP_B(-0x0e, bank);
+	c_image_bank = bank;
 	vesa_bank(bank);
-	BP_W(-0x04, sDS);
-	vesa_image(v, 1, &di, bs, &bo, w, h, (uint16_t)(w + pitch), -0x0e);
+	if (c_img_stack) {
+		c_img_bank_call((uint16_t)(c_img_s + 2), 0x04cb, di, bank);
+		c_stk(c_img_s, sDS); /* push ds */
+	}
+	if (regs)
+		BP_W(-0x04, sDS);
+	vesa_image(v, 1, &di, bs, &bo, w, h, (uint16_t)(w + pitch), regs ? -0x0e : 0);
 	vga_native_drawn((uint32_t)w * h);
+	if (!regs)
+		return 1;
 	rAX = (uint16_t)(w + pitch);
 	rBX = w;
 	rCX = 0;
@@ -1504,7 +1678,62 @@ static int hal_putimage_v(void)
 	rSI = bo;
 	rDI = di;
 	cpu.icount += 30 + (uint64_t)h * (12 + w / 2);
+	return 1;
+}
+
+static int hal_putimage_v(void)
+{
+	uint16_t w, h, bo, bs;
+	RUN(putimage_v);
+	if (!image_args(&w, &h, &bo, &bs) || !putimage_v(rBX, rAX, bo, bs, w, h, 1))
+		return DECLINE(putimage_v);
 	return DONE(putimage_v);
+}
+
+/* the C functions' picture copies (hal.h): w by h from the corner (x, y)
+ * upwards, to or from the buffer bs:bo */
+int hal_c_can_image(int vesa, int put)
+{
+	uint32_t bank;
+	if (!c_plain())
+		return 0;
+	if (!vesa)
+		return hal_ok[put ? HAL_putimage_x : HAL_getimage_x] && vga_native_modex();
+	return hal_ok[put ? HAL_putimage_v : HAL_getimage_v] && vga_native_vesa(&bank) && bank_fn_ok &&
+	       DG16(put ? FG_WBANK : FG_RBANK) == 0x10be && DG16((put ? FG_WBANK : FG_RBANK) + 2) == 0x4b31 &&
+	       DG16(0xbc68) == 0x0180 && DG16(0xbc6a) == 0xF000;
+}
+
+/* a buffer the copies may use: in the game's memory below the picture's, or
+ * a block of the native heap (whose segments may be any number; the
+ * routines above leave those to the original's code, which reaches them the
+ * same way, byte by byte) */
+int hal_c_buffer_ok(uint16_t seg)
+{
+	return seg < 0xA000 || nheap_owns(seg);
+}
+
+int hal_c_image(int vesa, int put, uint16_t x, uint16_t y, uint16_t bo, uint16_t bs, uint16_t w, uint16_t h,
+                uint16_t frame)
+{
+	int id = vesa ? (put ? HAL_putimage_v : HAL_getimage_v) : (put ? HAL_putimage_x : HAL_getimage_x);
+	uint16_t pitch = DG16(FG_PITCH);
+	if (!hal_c_can_image(vesa, put) || !w || !h || !hal_c_buffer_ok(bs))
+		return 0;
+	/* frame: the original's bp; its stack pointer after its pushes of di and
+	 * si is frame - 0x28 (getimage) or frame - 0x22 (putimage), then ds */
+	c_img_stack = vesa;
+	c_img_put = put;
+	c_img_bufseg = bs;
+	c_img_s = (uint16_t)(frame - (put ? 0x22 : 0x28) - 2);
+	if (!(vesa ? (put ? putimage_v : getimage_v) : (put ? putimage_x : getimage_x))(x, y, bo, bs, w, h, 0)) {
+		c_img_stack = 0;
+		return 0;
+	}
+	c_img_stack = 0;
+	hal_runs[id]++;
+	hal_c_dx = vesa ? 0 : put ? pitch : (uint16_t)(pitch + 1);
+	return 1;
 }
 
 /* ---- screen modes above 1024x768 (desktop builds) ------------------------------------------- */

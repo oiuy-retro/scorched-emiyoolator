@@ -746,6 +746,37 @@ debug output and dialog routines reached through pointers that no recording has
 found a way to.
 Checks: as before, with the two new sessions and the settings order check.
 
+*Stage 29: the rest of the drawing as C.* The library's current position and lines
+are C functions (`src/game_draw.c`): moveto (2777:07c1), lineto (4770:0007, with the
+library's clipping of the line to the clip box, its signed multiply and divide and the
+end it leaves as the new position; a line whose division would fault goes to the
+original), and the game's lines across and down in a colour (3f8e:00c7, 3f8e:00f2). So
+are the saved pictures: the library's getimage and putimage (48bd:000b, 4a0b:0001) and
+the game's save and put (3f8e:0168, 3f8e:01dc), which keep the box's width and height
+in the buffer's first two words. They draw on the port's native picture through the
+same work as the native routines (`line_x`, `line_v`, `getimage_x`, `getimage_v`,
+`putimage_x`, `putimage_v` in `src/hal.c`, which now take their inputs as arguments),
+and the rewrites' 91 calls through the drawing switch (ds:ef0c, ef10, ef18, ef1c) go
+straight to them (`HLINE_PTR`, `VLINE_PTR`, `SAVE_PICTURE_PTR`, `PUT_PICTURE_PTR`).
+The pictures' native routines had always left buffers in the native heap to the
+original's code (their segments are any number, which the routines took for the
+picture's own); the C functions take those buffers, byte by byte as the original
+does, so the pictures are C in every recording.
+
+These functions leave the stack below the stack pointer as the original's code does:
+their frames, the words they push, the locals they keep their loops' last values in,
+the arguments they count down, and in VESA modes the bank switch's calls (4b31:10be and
+its two calls of the BIOS window function). It matters because the computer shopper
+(2d09:0165) reads a list on the stack that it never fills (the shop bug kept since
+stage 26), so what earlier calls left there decides what it buys: with the lines'
+leftovers missing, three matches went differently. A temporary check compared every
+byte each line and picture call left below the stack with the original's in nine
+sessions (over 80,000 calls, the 320x240, 640x480 and 1024x768 modes): all identical.
+The colour, point, pixel read and box of stage 28 leave fewer words than the original
+does; no recording shows a difference from that.
+Checks: as before; the bank switch is now checked by running it twice, like the other
+drawing functions, rather than traced.
+
 ### 11. No simulated processor left
 
 When the coverage report shows no translated function runs in any recording, the

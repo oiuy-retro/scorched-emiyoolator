@@ -356,7 +356,7 @@ int rw_sliders_0436(void)
 	rAX = (uint16_t)alu_add(rAX, 0x5, 0, 2, 0x3f);
 	push16(rAX);
 	IC(20);
-	CALLF_PTR(0xef0c, 0x0481);
+	HLINE_PTR(0x0481);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x0);
 	push16(DGW(0xef30));
 	les_bx(0x6);
@@ -378,7 +378,7 @@ int rw_sliders_0436(void)
 	rAX = (uint16_t)alu_add(rAX, 0x5, 0, 2, 0x3f);
 	push16(rAX);
 	IC(21);
-	CALLF_PTR(0xef0c, 0x04c0);
+	HLINE_PTR(0x04c0);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x0);
 	rSI = (uint16_t)alu_logic((uint32_t)(rSI) ^ (uint32_t)(rSI), 2, 0x0);
 	IC(3);
@@ -772,7 +772,7 @@ int rw_save_dlg_000f(void)
 	rAX = (uint16_t)alu_add(rAX, 0x5, 0, 2, 0x3f);
 	push16(rAX);
 	IC(17);
-	CALLF_PTR(0xef0c, 0x0050);
+	HLINE_PTR(0x0050);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x0);
 	push16(DGW(0xef30));
 	les_bx(0x6);
@@ -791,7 +791,7 @@ int rw_save_dlg_000f(void)
 	rAX = (uint16_t)alu_add(rAX, 0x5, 0, 2, 0x3f);
 	push16(rAX);
 	IC(18);
-	CALLF_PTR(0xef0c, 0x0086);
+	HLINE_PTR(0x0086);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x3f);
 	rBP = pop16();
 	IC(3);
