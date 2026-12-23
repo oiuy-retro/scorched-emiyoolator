@@ -162,7 +162,7 @@ the rewritten code reads and writes the tanks' records as a C struct (`src/tank.
 So are going through the tanks, a tank's fuel and its shown angle (`src/game_player.c`),
 and the colour, points, pixel reads, filled boxes, lines and saved pictures, which draw
 on the port's native picture (`src/game_draw.c`) and leave the stack as the original's
-code does; the rewritten code's calls through the game's drawing switch go straight to them. `tools/cfg_order.py` checks that the game reads every line of the
+code does (`scripts/stack-check.sh`, run by `scripts/equivalence.sh` for every session, compares what each call leaves there with the original's, byte by byte); the rewritten code's calls through the game's drawing switch go straight to them. `tools/cfg_order.py` checks that the game reads every line of the
 sessions' settings files: it reads them in a fixed order and skips a line written out of it.
 
 On GitHub Actions the `replays` job downloads the shareware game from the original port's

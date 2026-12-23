@@ -2891,6 +2891,7 @@ int rw_draw_box(void)
 	                  (int16_t)rds16(SSA((uint16_t)(rSP + 8))), (int16_t)rds16(SSA((uint16_t)(rSP + 10))),
 	                  rds16(SSA((uint16_t)(rSP + 12)))) == 0) {
 		rAX = 0;
+		game_draw_box_stack((uint16_t)(rSP + 4));
 		GAME_DX();
 		return retf();
 	}
@@ -3046,6 +3047,7 @@ int rw_fg_rect(void)
 	if (game_fg_rect((int16_t)rds16(SSA((uint16_t)(rSP + 4))), (int16_t)rds16(SSA((uint16_t)(rSP + 6))),
 	                 (int16_t)rds16(SSA((uint16_t)(rSP + 8))), (int16_t)rds16(SSA((uint16_t)(rSP + 10)))) == 0) {
 		rAX = 0;
+		game_fg_rect_stack((uint16_t)(rSP + 4));
 		GAME_DX();
 		return retf();
 	}

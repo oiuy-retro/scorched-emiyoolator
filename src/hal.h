@@ -45,6 +45,8 @@ int hal_c_point(int vesa, uint16_t x, uint16_t y);
 int hal_c_can_point(int vesa); /* hal_c_point would draw */
 int hal_c_rect(int vesa, uint16_t x1, uint16_t x2, uint16_t y1, uint16_t y2);
 int hal_c_can_rect(int vesa);
+/* the local rect_x keeps (its pitch less the box's bytes) or rect_v's bank */
+extern uint16_t hal_c_rect_local;
 int hal_c_line(int vesa, uint16_t x1, uint16_t ax, uint16_t si);
 int hal_c_can_line(int vesa);
 /* frame: the bp the original's code would have (it writes the stack below it

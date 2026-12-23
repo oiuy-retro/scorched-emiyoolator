@@ -772,10 +772,33 @@ stage 26), so what earlier calls left there decides what it buys: with the lines
 leftovers missing, three matches went differently. A temporary check compared every
 byte each line and picture call left below the stack with the original's in nine
 sessions (over 80,000 calls, the 320x240, 640x480 and 1024x768 modes): all identical.
-The colour, point, pixel read and box of stage 28 leave fewer words than the original
-does; no recording shows a difference from that.
+The colour, point, pixel read and box of stage 28 left fewer words than the original
+did (stage 30 closes that).
 Checks: as before; the bank switch is now checked by running it twice, like the other
 drawing functions, rather than traced.
+
+*Stage 30: the stack exactly as the original leaves it, for all the drawing.* The
+colour, point, pixel read and box of stage 28 now leave below the stack pointer what
+the original's code leaves: set_colour, point and getpixel their frame's bp; the
+game's point (3f8e:0217) its frame and its calls of set_colour and point, their words
+and return addresses; the library's filled box (4a7d:0006) its frame, si, di and the
+local its mode's loop keeps (the pitch less the box's bytes in Mode X, the bank in
+VESA modes); and the game's box (3f8e:011d) its frame, the words its swaps of the
+corners go through, si, di and its call of the filled box with the corners in order.
+Both ways in leave them: the rewrites' adapters and the calls through the drawing
+switch (`POINT_PTR`, `GETPIXEL_PTR`, `BOX_PTR`). With these, every drawing function
+done as C leaves the stack as the original does.
+
+The test is now a lasting check (`scripts/stack-check.sh`, run by the full check for
+every recording): the port's `--stack-check` traces the game's point, box, lines,
+saved pictures and pixel read, has the rewrites call them through their addresses
+only, and logs on each return which of the 128 bytes below the stack pointer the call
+changed and all 128; the run with the rewrites and the run of the originals are
+compared call by call as they run (`tools/stack_cmp.py`, through pipes, so no file
+grows), and every byte either call changed must be the same. The functions only these
+call (set_colour, point, lineto, moveto, the filled box, getimage, putimage) are
+covered through them. Leaving out the point's leftovers makes it fail at once.
+Checks: as before, and the stack check on all 16 recordings.
 
 ### 11. No simulated processor left
 

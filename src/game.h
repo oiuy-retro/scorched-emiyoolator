@@ -79,6 +79,10 @@ int game_put_picture(int16_t x, int16_t y, farptr buf, uint16_t sp);
 void game_moveto_stack(uint16_t sp);
 void game_lineto_stack(uint16_t sp);
 void game_line_stack(uint16_t sp, int vline);
+void game_frame_stack(uint16_t sp);
+void game_draw_point_stack(uint16_t sp);
+void game_fg_rect_stack(uint16_t sp);
+void game_draw_box_stack(uint16_t sp);
 
 /* the players' routines (src/game_player.c) on the tanks' records (tank.h) */
 struct Tank;

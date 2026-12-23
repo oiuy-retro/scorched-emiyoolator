@@ -254,6 +254,11 @@ for f in "$OUT"/*.log; do
 done
 if [ $mv = 0 ] && [ $mvn -gt 0 ]; then r=identical; else r=DIFFERENT; fail=1; fi
 echo "data segment out of the DOS memory: moved in all $mvn runs with the rewrites: $r"
+# what the drawing done as C leaves on the stack below the stack pointer must be
+# what the original's code leaves (scripts/stack-check.sh): every session
+for p in $POLL; do echo "${p%%:*} ${p#*:}"; done |
+	OUT=$OUT xargs -P "$(nproc)" -n 2 scripts/stack-check.sh > "$OUT/stack.txt" || fail=1
+sort "$OUT/stack.txt"
 sh scripts/coverage.sh "$OUT"/*.ent > "$OUT/coverage.txt"
 head -3 "$OUT/coverage.txt"
 

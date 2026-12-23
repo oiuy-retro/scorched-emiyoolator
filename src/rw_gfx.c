@@ -33,6 +33,7 @@ int rw_getpixel(void)
 	if ((c = game_getpixel((int16_t)rds16(SSA((uint16_t)(rSP + 4))), (int16_t)rds16(SSA((uint16_t)(rSP + 6))))) >= 0) {
 		rAX = (uint16_t)c;
 		GAME_DX();
+		game_frame_stack((uint16_t)(rSP + 4));
 		return retf();
 	}
 	push16(rBP);
@@ -95,6 +96,7 @@ int rw_point(void)
 	uint16_t t;
 	if (game_point((int16_t)rds16(SSA((uint16_t)(rSP + 4))), (int16_t)rds16(SSA((uint16_t)(rSP + 6)))) == 0) {
 		rAX = 0;
+		game_frame_stack((uint16_t)(rSP + 4));
 		GAME_DX();
 		return retf();
 	}
@@ -186,6 +188,7 @@ int rw_set_colour_fg(void)
 	uint16_t t;
 	if (game_set_colour(rds16(SSA((uint16_t)(rSP + 4)))) == 0) {
 		rAX = 0;
+		game_frame_stack((uint16_t)(rSP + 4));
 		return retf();
 	}
 	push16(rBP);
@@ -217,6 +220,7 @@ int rw_draw_point(void)
 	if (game_draw_point((int16_t)rds16(SSA((uint16_t)(rSP + 4))), (int16_t)rds16(SSA((uint16_t)(rSP + 6))),
 	                    rds16(SSA((uint16_t)(rSP + 8)))) == 0) {
 		rAX = 0;
+		game_draw_point_stack((uint16_t)(rSP + 4));
 		GAME_DX();
 		return retf();
 	}

@@ -946,6 +946,8 @@ static void c_bank(uint8_t bank)
 	vga_native_set_bank((uint16_t)((DG16(0xbc6c) & 0xFF) * bank));
 }
 
+uint16_t hal_c_rect_local;
+
 int hal_c_can_rect(int vesa)
 {
 	uint32_t bank;
@@ -995,6 +997,7 @@ int hal_c_rect(int vesa, uint16_t x1, uint16_t x2, uint16_t y1, uint16_t y2)
 		vga_native_drawn((uint32_t)rows * (cols + 1u));
 		hal_runs[HAL_rect_x]++;
 		hal_c_dx = 0x3C5;
+		hal_c_rect_local = (uint16_t)(pitch - cols - 1);
 		return 1;
 	} else {
 		uint16_t w = DG16(FG_COLORW), width = (uint16_t)(x2 + 1 - x1), skip = (uint16_t)(pitch - width);
@@ -1021,6 +1024,7 @@ int hal_c_rect(int vesa, uint16_t x1, uint16_t x2, uint16_t y1, uint16_t y2)
 		vga_native_drawn((uint32_t)rows * width);
 		hal_runs[HAL_rect_v]++;
 		hal_c_dx = width;
+		hal_c_rect_local = bank;
 		return 1;
 	}
 }
