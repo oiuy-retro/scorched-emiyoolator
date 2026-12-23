@@ -33,6 +33,9 @@
  *     --rewrite-trace FILE  test runs: the machine's state as each rewritten function
  *                      that calls others starts and returns; with --no-rewrite the
  *                      same for the originals, and the two files must be the same
+ *     --stack-check NAMES  test runs: what the functions
+ *                      named leave on the stack below the stack pointer, logged
+ *     --stack-log FILE  where (scripts/stack-check.sh compares two runs' logs)
  *     --host-printf    sprintf and vsprintf by the host's C library (src/rw_libc.c)
  *                      in play too, not only where --rewrite-check compares them
  *                      with the game's own: the game reads what its printf leaves
@@ -544,6 +547,7 @@ int main(int argc, char **argv)
 	int i, dir_set = 0, mips_set = 0, pace_set = 0, native_opt = -1, native_heap = 1, poll_clock = 0;
 	int rewrite = 1, rewrite_check = 0;
 	const char *rewrite_trace = NULL;
+	const char *stack_check = NULL, *stack_log = NULL;
 	const char *settings_file = NULL, *display_opts[32][2];
 	int n_display_opts = 0, unpacked = 0;
 	static char auto_dir[1024];
@@ -573,6 +577,10 @@ int main(int argc, char **argv)
 			rewrite = 0;
 		} else if (!strcmp(a, "--rewrite-trace") && i + 1 < argc) {
 			rewrite_trace = argv[++i];
+		} else if (!strcmp(a, "--stack-check") && i + 1 < argc) {
+			stack_check = argv[++i];
+		} else if (!strcmp(a, "--stack-log") && i + 1 < argc) {
+			stack_log = argv[++i];
 		} else if (!strcmp(a, "--rewrite-check") && i + 1 < argc) {
 			rewrite_check = atoi(argv[++i]);
 		} else if (!strcmp(a, "--host-printf")) {
@@ -764,6 +772,8 @@ int main(int argc, char **argv)
 		rewrite = atoi(getenv("SCORCH_REWRITE")) != 0;
 	if (getenv("SCORCH_REWRITE_CHECK"))
 		rewrite_check = atoi(getenv("SCORCH_REWRITE_CHECK"));
+	if (stack_check)
+		rw_stack_check(stack_check, stack_log);
 	rw_init(rewrite, rewrite_check, rewrite_trace);
 	if (poll_clock) {
 		if (mcfg.realtime)

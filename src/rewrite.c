@@ -228,7 +228,7 @@ static uint8_t rw_ok[RW_COUNT];
 static uint64_t rw_calls[RW_COUNT], rw_checked[RW_COUNT], rw_bad[RW_COUNT], rw_back[RW_COUNT], rw_full[RW_COUNT];
 
 /* the functions that call others (not run twice by the check, traced instead) */
-static const uint8_t rw_calls_out[RW_COUNT] = {
+static uint8_t rw_calls_out[RW_COUNT] = { /* not const: --stack-check adds to it */
 	[RW_wind_point] = 1, [RW_restore_point] = 1, [RW_wind_text_point] = 1, [RW_wind_change] = 1,
 	[RW_wind_draw] = 1, [RW_field_frame_inset] = 1, [RW_field_frame_draw] = 1, [RW_pick_sky_colour] = 1,
 	[RW_round_field] = 1, [RW_sky_palette] = 1, [RW_land_new] = 1, [RW_land_make] = 1,
@@ -522,6 +522,70 @@ static const uint16_t rw_clobber[RW_COUNT] = {
 	[RW_crt_181d] = 1 << R_BX | 1 << R_CX | RW_FLAGS, [RW_crt_182d] = 1 << R_BX | 1 << R_CX | RW_FLAGS,
 };
 static int trace_quiet = -1;
+int rw_direct_off;
+static const char *stack_names;
+static FILE *stack_f;
+static uint8_t stack_on[RW_COUNT];
+#define STACK_SEEN 0x80
+static uint8_t stack_before[RW_COUNT][STACK_SEEN + 1];
+
+void rw_stack_check(const char *names, const char *log_file)
+{
+	stack_names = names;
+	if (log_file && !(stack_f = fopen(log_file, "w")))
+		fprintf(stderr, "can't write %s\n", log_file);
+	rw_direct_off = 1;
+}
+
+static int name_listed(const char *list, const char *name)
+{
+	size_t n = strlen(name);
+	const char *p = list;
+	while ((p = strstr(p, name))) {
+		if ((p == list || p[-1] == ',') && (p[n] == ',' || !p[n]))
+			return 1;
+		p += n;
+	}
+	return 0;
+}
+
+/* --stack-check: the stack below the stack pointer as a listed function
+ * starts (what is there before its call) and as it returns */
+static uint64_t stack_n[RW_COUNT];
+
+static void stack_seen(int id, char what)
+{
+	uint16_t sp;
+	int k;
+	if (!stack_f || !stack_on[id])
+		return;
+	if (what == 'E') {
+		sp = (uint16_t)(rSP + 4); /* the caller's stack pointer, with its words */
+		for (k = 1; k <= STACK_SEEN; k++)
+			stack_before[id][k] = rd8(LIN(sSS, (uint16_t)(sp - k)));
+		return;
+	}
+	{
+		static const char hex[] = "0123456789abcdef";
+		char line[STACK_SEEN * 5 + 8], *p = line;
+		uint8_t now[STACK_SEEN + 1];
+		for (k = 1; k <= STACK_SEEN; k++)
+			now[k] = rd8(LIN(sSS, (uint16_t)(rSP - k)));
+		fprintf(stack_f, "%s %llu", rw_tab[id].name, (unsigned long long)++stack_n[id]);
+		for (k = 1; k <= STACK_SEEN; k++)
+			if (now[k] != stack_before[id][k]) {
+				*p++ = ' ';
+				if (k > 15)
+					*p++ = hex[k >> 4];
+				*p++ = hex[k & 15];
+			}
+		*p++ = ' ', *p++ = '|';
+		for (k = 1; k <= STACK_SEEN; k++)
+			*p++ = hex[now[k] >> 4], *p++ = hex[now[k] & 15];
+		*p++ = '\n';
+		fwrite(line, 1, (size_t)(p - line), stack_f);
+	}
+}
 static int rw_in_check; /* a rewrite running in rw_check: what it calls isn't checked again */
 
 int rw_checking(void)
@@ -550,6 +614,9 @@ static int sig_ok(uint16_t cs, uint16_t ip, const char *sig)
 void rw_init(int on, int check, const char *trace_file)
 {
 	int i, n = 0;
+	for (i = 0; stack_names && i < RW_COUNT; i++)
+		if (name_listed(stack_names, rw_tab[i].name))
+			rw_calls_out[i] = stack_on[i] = 1;
 	for (i = 0; i < RW_COUNT; i++) {
 		rw_ok[i] = (uint8_t)sig_ok(rw_tab[i].cs, rw_tab[i].ip, rw_tab[i].sig);
 		rw_cconv[i] = !strncmp(rw_tab[i].sig, "55 8b ec", 8) || !strncmp(rw_tab[i].sig, "c8 ", 3) ||
@@ -564,7 +631,7 @@ void rw_init(int on, int check, const char *trace_file)
 	if (trace_file && !(trace_f = fopen(trace_file, "w")))
 		LOG("rewrite: can't write %s", trace_file);
 	rw_rewrite = on;
-	rw_on = (on || trace_f) && n > 0;
+	rw_on = (on || trace_f || stack_f) && n > 0;
 	LOG("rewritten functions: %s (%d of %d usable)%s%s", on && n ? "on" : "off", n, RW_COUNT,
 	    on && n && check_every ? ", checked against the original" : "", trace_f ? ", traced" : "");
 }
@@ -583,6 +650,10 @@ void rw_stats(void)
 			    "(%llu of them over all memory), %llu different",
 			    rw_tab[i].name, (unsigned long long)rw_calls[i], (unsigned long long)rw_back[i],
 			    (unsigned long long)rw_checked[i], (unsigned long long)rw_full[i], (unsigned long long)rw_bad[i]);
+	if (stack_f) {
+		fclose(stack_f);
+		stack_f = NULL;
+	}
 	if (trace_f) {
 		fprintf(trace_f, "end run %016llx\n", (unsigned long long)trace_run);
 		fclose(trace_f);
@@ -911,6 +982,7 @@ static void trace(int id, char what)
 	int all, c = rw_cconv[id];
 	uint16_t ax, dx;
 	uint64_t n;
+	stack_seen(id, what);
 	if (!trace_f)
 		return;
 	if (trace_quiet >= 0)

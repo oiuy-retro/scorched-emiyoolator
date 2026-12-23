@@ -33,6 +33,15 @@ enum {
 int rw_run(int id);
 /* after the game is loaded: check each function's bytes; on: use them */
 void rw_init(int on, int check, const char *trace_file);
+/* test runs (--stack-check NAMES with --stack-log FILE, before rw_init): the
+ * functions named (a comma-separated list) are traced, the rewrites call
+ * them through their addresses only (rw_direct_off), and on each return what
+ * they left on the stack below the stack pointer goes to the log: which of
+ * the 128 bytes there the call changed, and all 128; scripts/stack-check.sh
+ * compares the log of a run with the rewrites with one of the originals as
+ * both run (tools/stack_cmp.py) */
+void rw_stack_check(const char *names, const char *log_file);
+extern int rw_direct_off;
 void rw_stats(void);
 
 #endif

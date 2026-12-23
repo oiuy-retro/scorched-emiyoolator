@@ -564,3 +564,75 @@ void game_line_stack(uint16_t sp, int vline)
 	put(sp, 24, end_x);
 	put(sp, 26, end_y);
 }
+
+/*
+ * Stage 30: what the stage 28 functions leave below the stack pointer, as
+ * the original's code does (above): with the port drawing natively, none of
+ * their routines pushes more than these, and the bank switch is native.
+ */
+
+/* set_colour, point and getpixel: their bp */
+void game_frame_stack(uint16_t sp)
+{
+	put(sp, 6, rBP);
+}
+
+/* draw_point: bp, then its calls of set_colour and point (their words,
+ * return addresses in 3f8e and frames) */
+void game_draw_point_stack(uint16_t sp)
+{
+	put(sp, 6, rBP);
+	put(sp, 8, rds16(SSA((uint16_t)(sp + 2))));
+	put(sp, 10, rds16(SSA(sp)));
+	put(sp, 12, 0x3f8e);
+	put(sp, 14, 0x022e);
+	put(sp, 16, (uint16_t)(sp - 6));
+}
+
+/* fg_rect, its frame b (its bp): bp, di, si, and the local its mode's loop
+ * keeps; bp, si and di what its code finds in them */
+static void fg_rect_frame(uint16_t b, uint16_t bp, uint16_t si, uint16_t di)
+{
+	stk(b, bp);
+	stk((uint16_t)(b - 8), di);
+	stk((uint16_t)(b - 10), si);
+	if (rect_vesa())
+		stk8((uint16_t)(b - 6), (uint8_t)hal_c_rect_local);
+	else
+		stk((uint16_t)(b - 4), hal_c_rect_local);
+}
+
+void game_fg_rect_stack(uint16_t sp)
+{
+	fg_rect_frame((uint16_t)(sp - 6), rBP, rSI, rDI);
+}
+
+/* draw_box: bp, its local and argument words its swaps go through, si, di,
+ * and its call of fg_rect (the box's corners in order) */
+void game_draw_box_stack(uint16_t sp)
+{
+	int16_t x1 = (int16_t)rds16(SSA(sp)), y1 = (int16_t)rds16(SSA((uint16_t)(sp + 2)));
+	int16_t x2 = (int16_t)rds16(SSA((uint16_t)(sp + 4))), y2 = (int16_t)rds16(SSA((uint16_t)(sp + 6)));
+	int16_t t;
+	put(sp, 6, rBP);
+	put(sp, 10, rSI);
+	put(sp, 12, rDI);
+	/* set_colour's words and frame go under fg_rect's call */
+	if (x1 > x2) {
+		put(sp, 8, (uint16_t)x2);
+		put(sp, -4, (uint16_t)x1);
+		t = x1, x1 = x2, x2 = t;
+	}
+	if (y1 > y2) {
+		put(sp, 8, (uint16_t)y2);
+		put(sp, -6, (uint16_t)y1);
+		t = y1, y1 = y2, y2 = t;
+	}
+	put(sp, 14, (uint16_t)y2);
+	put(sp, 16, (uint16_t)y1);
+	put(sp, 18, (uint16_t)x2);
+	put(sp, 20, (uint16_t)x1);
+	put(sp, 22, 0x3f8e);
+	put(sp, 24, 0x0161);
+	fg_rect_frame((uint16_t)(sp - 26), (uint16_t)(sp - 6), (uint16_t)x1, (uint16_t)y1);
+}
