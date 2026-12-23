@@ -6875,7 +6875,7 @@ int rw_comment_042c(void)
 	push16(rAX);
 	push16(rSI);
 	IC(8);
-	CALLF_PTR(0xef10, 0x0454);
+	VLINE_PTR(0x0454);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x1);
 	push16(DGW(0xef2c));
 	rAX = BPW(0xc);
@@ -6885,7 +6885,7 @@ int rw_comment_042c(void)
 	push16(rAX);
 	push16(BPW(0xa));
 	IC(9);
-	CALLF_PTR(0xef10, 0x046b);
+	VLINE_PTR(0x046b);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x1);
 	push16(DGW(0xef2c));
 	push16(rDI);
@@ -6895,7 +6895,7 @@ int rw_comment_042c(void)
 	rAX = (uint16_t)((uint16_t)(rSI + 0x0001));
 	push16(rAX);
 	IC(9);
-	CALLF_PTR(0xef0c, 0x0480);
+	HLINE_PTR(0x0480);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x1);
 	push16(DGW(0xef2c));
 	push16(BPW(0xc));
@@ -6905,7 +6905,7 @@ int rw_comment_042c(void)
 	rAX = (uint16_t)((uint16_t)(rSI + 0x0001));
 	push16(rAX);
 	IC(9);
-	CALLF_PTR(0xef0c, 0x0497);
+	HLINE_PTR(0x0497);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x1);
 	push16(DGW(0xef26));
 	rAX = BPW(0xc);

@@ -198,3 +198,369 @@ int game_draw_box(int16_t x1, int16_t y1, int16_t x2, int16_t y2, uint16_t c)
 	dx_is(hal_c_dx);
 	return 0;
 }
+
+/*
+ * Stage 29: lines and saved pictures. The library keeps a current position
+ * (ds:99fe, 9a00): moveto sets it, lineto draws from it, clipped to the clip
+ * box, and leaves it at the line's end; the pictures are copied with their
+ * lower left corner there.
+ */
+#define FG_POS_X 0x99fe
+#define FG_POS_Y 0x9a00
+
+/* 2777:07c1 moveto(x, y) */
+int game_moveto(int16_t x, int16_t y)
+{
+	game_dx_set = 0;
+	SET_GV16(FG_POS_X, (uint16_t)x);
+	SET_GV16(FG_POS_Y, (uint16_t)y);
+	return 0;
+}
+
+static int line_vesa(void)
+{
+	uint16_t t = fg_code(0x4770, 0x149f);
+	return t == 0x0d7e ? 0 : t == 0x0f38 ? 1 : -1;
+}
+
+/* the clip box's outcode of a point, as 4770:0007 builds it: the sign of
+ * each 16-bit difference (bottom, right, top, left from bit 3 down) */
+static unsigned outcode(uint16_t x, uint16_t y)
+{
+	return ((int16_t)(uint16_t)(GV16(FG_CLIP + 6) - y) < 0) << 3 | ((int16_t)(uint16_t)(GV16(FG_CLIP + 2) - x) < 0) << 2 |
+	       ((int16_t)(uint16_t)(y - GV16(FG_CLIP + 4)) < 0) << 1 | ((int16_t)(uint16_t)(x - GV16(FG_CLIP)) < 0);
+}
+
+/* imul then idiv of 4770:0007's clipping: 0 where the idiv would fault */
+static int muldiv(uint16_t a, uint16_t b, uint16_t c, uint16_t *q)
+{
+	int32_t n = (int32_t)(int16_t)a * (int16_t)b, r;
+	if (!c || (n == INT32_MIN && (int16_t)c == -1))
+		return 0;
+	r = n / (int16_t)c;
+	if (r < -32768 || r > 32767)
+		return 0;
+	*q = (uint16_t)r;
+	return 1;
+}
+
+/* the line from (x0, y0) to (x1, y1) clipped as 4770:0007 clips it:
+ * *draw 0 where nothing is left of it; 0 where its division would fault */
+typedef struct {
+	int draw;
+	uint16_t x0, y0, x1, y1; /* what is left, as the code holds it */
+} LinePlan;
+
+static int line_plan(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1, LinePlan *p)
+{
+	int n;
+	for (n = 0; n < 64; n++) {
+		unsigned c1 = outcode(x1, y1), c0 = outcode(x0, y0);
+		uint16_t q, t;
+		if (!(c0 | c1)) {
+			p->draw = 1;
+			break;
+		}
+		if (c0 & c1) {
+			p->draw = 0;
+			break;
+		}
+		if (!c0) { /* the end outside: the two swap */
+			t = x0, x0 = x1, x1 = t;
+			t = y0, y0 = y1, y1 = t;
+			c0 = c1;
+		}
+		if (c0 & 1) {
+			if (!muldiv((uint16_t)(y1 - y0), (uint16_t)(GV16(FG_CLIP) - x0), (uint16_t)(x1 - x0), &q))
+				return 0;
+			y0 = (uint16_t)(y0 + q);
+			x0 = GV16(FG_CLIP);
+		} else if (c0 & 2) {
+			if (!muldiv((uint16_t)(x1 - x0), (uint16_t)(GV16(FG_CLIP + 4) - y0), (uint16_t)(y1 - y0), &q))
+				return 0;
+			x0 = (uint16_t)(x0 + q);
+			y0 = GV16(FG_CLIP + 4);
+		} else if (c0 & 4) {
+			if (!muldiv((uint16_t)(y1 - y0), (uint16_t)(GV16(FG_CLIP + 2) - x0), (uint16_t)(x1 - x0), &q))
+				return 0;
+			y0 = (uint16_t)(y0 + q);
+			x0 = GV16(FG_CLIP + 2);
+		} else {
+			if (!muldiv((uint16_t)(x1 - x0), (uint16_t)(GV16(FG_CLIP + 6) - y0), (uint16_t)(y1 - y0), &q))
+				return 0;
+			x0 = (uint16_t)(x0 + q);
+			y0 = GV16(FG_CLIP + 6);
+		}
+	}
+	if (n == 64)
+		return 0;
+	p->x0 = x0, p->y0 = y0, p->x1 = x1, p->y1 = y1;
+	return 1;
+}
+
+/* lineto's own arguments as its clipping leaves them (it swaps the ends
+ * there), and the end it was given */
+static uint16_t arg_x, arg_y, end_x, end_y;
+
+/* the line of a plan, and the position left at (x, y) */
+static void line_do(int k, const LinePlan *p, uint16_t x, uint16_t y)
+{
+	arg_x = p->x1;
+	arg_y = p->y1;
+	end_x = x;
+	end_y = y;
+	if (p->draw) {
+		uint16_t si = (uint16_t)(p->y1 - p->y0);
+		if ((int16_t)si < 0)
+			arg_x = p->x0;
+		if ((int16_t)si >= 0) {
+			SET_GV16(FG_POS_X, p->x0);
+			hal_c_line(k, p->x1, p->y0, si);
+		} else {
+			SET_GV16(FG_POS_X, p->x1);
+			hal_c_line(k, p->x0, p->y1, (uint16_t)-si);
+		}
+		dx_is(hal_c_dx);
+	} else {
+		dx_is(p->y0);
+	}
+	SET_GV16(FG_POS_X, x);
+	SET_GV16(FG_POS_Y, y);
+}
+
+static int line_ready(LinePlan *p, uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1)
+{
+	int k = line_vesa();
+	if (k < 0 || !hal_c_can_line(k) || !line_plan(x0, y0, x1, y1, p))
+		return -1;
+	return k;
+}
+
+/* 4770:0007 lineto(x, y) */
+int game_lineto(int16_t x, int16_t y)
+{
+	LinePlan p;
+	int k;
+	game_dx_set = 0;
+	if ((k = line_ready(&p, GV16(FG_POS_X), GV16(FG_POS_Y), (uint16_t)x, (uint16_t)y)) < 0)
+		return -1;
+	line_do(k, &p, (uint16_t)x, (uint16_t)y);
+	return 0;
+}
+
+/* 3f8e:00c7 draw_hline(x1, x2, y, c) and 3f8e:00f2 draw_vline(x, y1, y2, c):
+ * the colour, moveto and lineto */
+static int draw_line(int16_t x0, int16_t y0, int16_t x1, int16_t y1, uint16_t c)
+{
+	LinePlan p;
+	int k;
+	game_dx_set = 0;
+	if (fg_code(0x4acb, 0xd9) != 0x00c8 ||
+	    (k = line_ready(&p, (uint16_t)x0, (uint16_t)y0, (uint16_t)x1, (uint16_t)y1)) < 0)
+		return -1;
+	game_set_colour(c);
+	line_do(k, &p, (uint16_t)x1, (uint16_t)y1);
+	return 0;
+}
+
+int game_draw_hline(int16_t x1, int16_t x2, int16_t y, uint16_t c)
+{
+	return draw_line(x1, y, x2, y, c);
+}
+
+int game_draw_vline(int16_t x, int16_t y1, int16_t y2, uint16_t c)
+{
+	return draw_line(x, y1, x, y2, c);
+}
+
+/* 48bd:000b getimage(buf, w, h) and 4a0b:0001 putimage(buf, w, h): w by h
+ * bytes between the buffer and the picture, its lower left corner at the
+ * current position */
+static int image_vesa(int put)
+{
+	uint16_t t = put ? fg_code(0x4a0b, 0x6ea) : fg_code(0x48bd, 0x598);
+	if (t == (put ? 0x043b : 0x02cb))
+		return 0;
+	return t == (put ? 0x04b6 : 0x033d) ? 1 : -1;
+}
+
+static void stk(uint16_t at, uint16_t v)
+{
+	wrs16(SSA(at), v);
+}
+
+static void stk8(uint16_t at, uint8_t v)
+{
+	wr8(SSA(at), v);
+}
+
+/* the copy, and what the original leaves on the stack around its frame
+ * (b its bp; bp, si and di what its code finds in them): its pushes, the
+ * locals it keeps its loops' last values in, the width argument it counts
+ * down, and (hal.c) its VESA bank switches */
+static int image(int put, farptr buf, uint16_t w, uint16_t h, uint16_t b, uint16_t bp, uint16_t si, uint16_t di)
+{
+	int k = image_vesa(put);
+	uint16_t pitch = GV16(0xb964);
+	game_dx_set = 0;
+	if (k < 0 ||
+	    !hal_c_image(k, put, GV16(FG_POS_X), GV16(FG_POS_Y), FP_OFF(buf), FP_SEG(buf), w, h, b))
+		return -1;
+	dx_is(hal_c_dx);
+	stk(b, bp);
+	stk((uint16_t)(b - (put ? 0x20 : 0x26)), di);
+	stk((uint16_t)(b - (put ? 0x22 : 0x28)), si);
+	if (!k && !put) {
+		stk((uint16_t)(b - 0x24), 0);
+		stk((uint16_t)(b - 0x10), (uint16_t)(pitch + 1));
+		stk((uint16_t)(b - 0x18), hal_c_img_si0);
+		stk8((uint16_t)(b - 0x20), hal_c_img_plane);
+		stk((uint16_t)(b - 0x1c), hal_c_img_di0);
+		stk((uint16_t)(b - 0x2a), sDS);
+		stk((uint16_t)(b + 10), (uint16_t)(w - 1));
+	} else if (!k) {
+		stk((uint16_t)(b - 0x1e), 0);
+		stk((uint16_t)(b - 0x0a), pitch);
+		stk((uint16_t)(b - 0x12), hal_c_img_di0);
+		stk8((uint16_t)(b - 0x1a), hal_c_img_plane);
+		stk8((uint16_t)(b - 0x18), (uint8_t)(1 << hal_c_img_plane));
+		stk((uint16_t)(b - 0x16), hal_c_img_si0);
+		stk((uint16_t)(b - 0x24), sDS);
+		stk((uint16_t)(b + 10), (uint16_t)(w - 1));
+	} else if (!put) {
+		stk8((uint16_t)(b - 0x0c), (uint8_t)hal_c_img_bank);
+		stk((uint16_t)(b - 0x08), sDS);
+	} else {
+		stk8((uint16_t)(b - 0x0e), (uint8_t)hal_c_img_bank);
+		stk((uint16_t)(b - 0x04), sDS);
+	}
+	return 0;
+}
+
+/* sp: where the caller's words start */
+int game_getimage(farptr buf, uint16_t w, uint16_t h, uint16_t sp)
+{
+	return image(0, buf, w, h, (uint16_t)(sp - 6), rBP, rSI, rDI);
+}
+
+int game_putimage(farptr buf, uint16_t w, uint16_t h, uint16_t sp)
+{
+	return image(1, buf, w, h, (uint16_t)(sp - 6), rBP, rSI, rDI);
+}
+
+/* 3f8e:0168 save_picture(x1, y1, x2, y2, buf): the box's width and height in
+ * the buffer's first two words, the picture after them; sp as above */
+int game_save_picture(int16_t x1, int16_t y1, int16_t x2, int16_t y2, farptr buf, uint16_t sp)
+{
+	int k = image_vesa(0);
+	int16_t t, xs = 0, ys = 0;
+	uint16_t w, h, bp0 = (uint16_t)(sp - 6);
+	uint32_t b = LIN(FP_SEG(buf), FP_OFF(buf));
+
+	game_dx_set = 0;
+	if (x1 > x2)
+		xs = 1;
+	if (y1 > y2)
+		ys = 1;
+	w = (uint16_t)((xs ? x1 : x2) - (xs ? x2 : x1) + 1);
+	h = (uint16_t)((ys ? y1 : y2) - (ys ? y2 : y1) + 1);
+	if (k < 0 || !hal_c_can_image(k, 0) || !w || !h || !hal_c_buffer_ok(FP_SEG(buf)))
+		return -1;
+	/* its swaps, through its local and its argument words */
+	if (xs) {
+		stk((uint16_t)(sp - 8), (uint16_t)x2);
+		stk((uint16_t)(sp + 4), (uint16_t)x1);
+		t = x1, x1 = x2, x2 = t;
+	}
+	if (ys) {
+		stk((uint16_t)(sp - 8), (uint16_t)y2);
+		stk((uint16_t)(sp + 2), (uint16_t)y2);
+		t = y1, y1 = y2, y2 = t;
+	}
+	game_moveto(x1, y2);
+	wr16(b, w);
+	wr16(LIN(FP_SEG(buf), (uint16_t)(FP_OFF(buf) + 2)), h);
+	stk((uint16_t)(sp - 6), rBP);
+	stk((uint16_t)(sp - 10), rSI);
+	stk((uint16_t)(sp - 12), rDI);
+	stk((uint16_t)(sp - 14), h);
+	stk((uint16_t)(sp - 16), w);
+	stk((uint16_t)(sp - 18), FP_SEG(buf));
+	stk((uint16_t)(sp - 20), (uint16_t)(FP_OFF(buf) + 4));
+	stk((uint16_t)(sp - 22), 0x3f8e);
+	stk((uint16_t)(sp - 24), 0x01d5);
+	/* getimage's bp, and its si and di: the box's left and bottom */
+	return image(0, FP(FP_SEG(buf), (uint16_t)(FP_OFF(buf) + 4)), w, h, (uint16_t)(sp - 26), bp0,
+	             (uint16_t)x1, (uint16_t)y2);
+}
+
+/* 3f8e:01dc put_picture(x, y, buf): a picture saved as above, its upper left
+ * corner at (x, y) */
+int game_put_picture(int16_t x, int16_t y, farptr buf, uint16_t sp)
+{
+	int k = image_vesa(1);
+	uint16_t w = rd16(LIN(FP_SEG(buf), FP_OFF(buf))), h = rd16(LIN(FP_SEG(buf), (uint16_t)(FP_OFF(buf) + 2)));
+
+	game_dx_set = 0;
+	if (k < 0 || !hal_c_can_image(k, 1) || !w || !h || !hal_c_buffer_ok(FP_SEG(buf)))
+		return -1;
+	game_moveto(x, (int16_t)(h + y - 1));
+	stk((uint16_t)(sp - 6), rBP);
+	stk((uint16_t)(sp - 8), h);
+	stk((uint16_t)(sp - 10), w);
+	stk((uint16_t)(sp - 12), FP_SEG(buf));
+	stk((uint16_t)(sp - 14), (uint16_t)(FP_OFF(buf) + 4));
+	stk((uint16_t)(sp - 16), 0x3f8e);
+	stk((uint16_t)(sp - 18), 0x0212);
+	return image(1, FP(FP_SEG(buf), (uint16_t)(FP_OFF(buf) + 4)), w, h, (uint16_t)(sp - 20),
+	             (uint16_t)(sp - 6), rSI, rDI);
+}
+
+/*
+ * What the original's code leaves on the stack below the stack pointer: its
+ * frames and the words it pushes. The game's computer shopper (2d09:0165)
+ * reads a list on the stack that it never fills, so the leftovers there
+ * decide what it buys, and a C function has to leave them as the original
+ * did. sp is where the caller's words start (its first argument).
+ */
+static void put(uint16_t sp, int below, uint16_t v)
+{
+	wrs16(SSA((uint16_t)(sp - below)), v);
+}
+
+/* moveto: its bp */
+void game_moveto_stack(uint16_t sp)
+{
+	put(sp, 6, rBP);
+}
+
+/* lineto: bp, di, si and the end it was given, and its two arguments as its
+ * clipping left them */
+void game_lineto_stack(uint16_t sp)
+{
+	put(sp, 6, rBP);
+	put(sp, 8, rDI);
+	put(sp, 10, rSI);
+	put(sp, 12, end_x);
+	put(sp, 14, end_y);
+	put(sp, 0, arg_x);
+	put(sp, -2, arg_y);
+}
+
+/* draw_hline and draw_vline: bp and si, then lineto's call from them (its
+ * words, its return address in 3f8e and its frame), which covers what the
+ * calls of the colour and moveto left before it */
+void game_line_stack(uint16_t sp, int vline)
+{
+	put(sp, 6, rBP);
+	put(sp, 8, rSI);
+	put(sp, 10, arg_y);
+	put(sp, 12, arg_x);
+	put(sp, 14, 0x3f8e);
+	put(sp, 16, vline ? 0x0117 : 0x00ec);
+	put(sp, 18, (uint16_t)(sp - 6));
+	put(sp, 20, rDI);
+	put(sp, 22, rds16(SSA((uint16_t)(sp + (vline ? 0 : 4))))); /* its si: x, or y */
+	put(sp, 24, end_x);
+	put(sp, 26, end_y);
+}

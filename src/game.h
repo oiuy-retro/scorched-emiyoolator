@@ -67,6 +67,18 @@ int game_getpixel(int16_t x, int16_t y);
 int game_draw_point(int16_t x, int16_t y, uint16_t c);
 int game_fg_rect(int16_t x1, int16_t x2, int16_t y1, int16_t y2);
 int game_draw_box(int16_t x1, int16_t y1, int16_t x2, int16_t y2, uint16_t c);
+int game_moveto(int16_t x, int16_t y);
+int game_lineto(int16_t x, int16_t y);
+int game_draw_hline(int16_t x1, int16_t x2, int16_t y, uint16_t c);
+int game_draw_vline(int16_t x, int16_t y1, int16_t y2, uint16_t c);
+int game_getimage(farptr buf, uint16_t w, uint16_t h, uint16_t sp);
+int game_putimage(farptr buf, uint16_t w, uint16_t h, uint16_t sp);
+int game_save_picture(int16_t x1, int16_t y1, int16_t x2, int16_t y2, farptr buf, uint16_t sp);
+int game_put_picture(int16_t x, int16_t y, farptr buf, uint16_t sp);
+/* what the original's code leaves below the stack pointer (src/game_draw.c) */
+void game_moveto_stack(uint16_t sp);
+void game_lineto_stack(uint16_t sp);
+void game_line_stack(uint16_t sp, int vline);
 
 /* the players' routines (src/game_player.c) on the tanks' records (tank.h) */
 struct Tank;

@@ -1383,7 +1383,7 @@ L_0fc7:;
 	push16(rAX);
 	push16(rSI);
 	IC(7);
-	CALLF_PTR(0xef0c, 0x0fd8);
+	HLINE_PTR(0x0fd8);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x3f);
 	push16(DGW(0xef26));
 	rAX = (uint16_t)((uint16_t)(rDI + 0xfff9));
@@ -1443,7 +1443,7 @@ L_1051:;
 	push16(rAX);
 	push16(rSI);
 	IC(7);
-	CALLF_PTR(0xef0c, 0x1062);
+	HLINE_PTR(0x1062);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x3f);
 	push16(DGW(0xef24));
 	rAX = (uint16_t)((uint16_t)(rDI + 0xfff9));
@@ -1536,7 +1536,7 @@ L_112f:;
 	push16(rAX);
 	push16(rSI);
 	IC(7);
-	CALLF_PTR(0xef0c, 0x1140);
+	HLINE_PTR(0x1140);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x3f);
 	push16(DGW(0xef26));
 	rAX = (uint16_t)((uint16_t)(rDI + 0xfffd));
@@ -1595,7 +1595,7 @@ L_11b6:;
 	push16(rAX);
 	push16(rSI);
 	IC(7);
-	CALLF_PTR(0xef0c, 0x11c7);
+	HLINE_PTR(0x11c7);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x3f);
 	push16(DGW(0xef24));
 	rAX = (uint16_t)((uint16_t)(rDI + 0xfffd));
@@ -12880,15 +12880,10 @@ L_03b0:;
 /* 2777:07c1: a msgbox routine (no calls) */
 int rw_msgbox_07c1(void)
 {
-	push16(rBP);
-	rBP = rSP;
-	rAX = BPW(0x6);
-	SET_DGW(0x99fe, rAX);
-	rAX = BPW(0x8);
-	SET_DGW(0x9a00, rAX);
-	rAX = (uint16_t)alu_logic((uint32_t)(rAX) ^ (uint32_t)(rAX), 2, 0x3f);
-	rBP = pop16();
-	IC(9);
+	/* stage 29: moveto as a C function (src/game_draw.c) */
+	game_moveto((int16_t)rds16(SSA((uint16_t)(rSP + 4))), (int16_t)rds16(SSA((uint16_t)(rSP + 6))));
+	rAX = 0;
+	game_moveto_stack((uint16_t)(rSP + 4));
 	return retf();
 }
 
@@ -15349,28 +15344,28 @@ L_170a:;
 	push16(BPW(-0x8));
 	push16(BPW(-0xc));
 	IC(21);
-	CALLF_PTR(0xef0c, 0x174a);
+	HLINE_PTR(0x174a);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x3f);
 	push16(DGW(0x6e2a));
 	push16(BPW(-0x6));
 	push16(BPW(-0xa));
 	push16(BPW(-0xc));
 	IC(6);
-	CALLF_PTR(0xef10, 0x175e);
+	VLINE_PTR(0x175e);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x3f);
 	push16(DGW(0x6e2a));
 	push16(BPW(-0x6));
 	push16(BPW(-0x8));
 	push16(BPW(-0xc));
 	IC(6);
-	CALLF_PTR(0xef0c, 0x1772);
+	HLINE_PTR(0x1772);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x3f);
 	push16(DGW(0x6e2a));
 	push16(BPW(-0x6));
 	push16(BPW(-0xa));
 	push16(BPW(-0x8));
 	IC(6);
-	CALLF_PTR(0xef10, 0x1786);
+	VLINE_PTR(0x1786);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x0);
 	rDI = (uint16_t)alu_inc(rDI, 2, 0x0);
 	IC(3);
@@ -15410,7 +15405,7 @@ L_17c2:;
 	push16(0);
 	push16(rSI);
 	IC(5);
-	CALLF_PTR(0xef10, 0x17d1);
+	VLINE_PTR(0x17d1);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x0);
 	rSI = (uint16_t)alu_inc(rSI, 2, 0x0);
 	IC(2);
@@ -15433,7 +15428,7 @@ L_17e5:;
 	push16(BPW(-0x4));
 	push16(BPW(-0x2));
 	IC(5);
-	CALLF_PTR(0xef0c, 0x17f4);
+	HLINE_PTR(0x17f4);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x0);
 	rSI = (uint16_t)alu_inc(rSI, 2, 0x0);
 	IC(2);
@@ -15459,7 +15454,7 @@ L_1812:;
 	push16(BPW(-0x4));
 	push16(BPW(-0x2));
 	IC(5);
-	CALLF_PTR(0xef0c, 0x1821);
+	HLINE_PTR(0x1821);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x0);
 	rSI = (uint16_t)alu_inc(rSI, 2, 0x0);
 	IC(2);
@@ -15482,7 +15477,7 @@ L_1838:;
 	push16(0);
 	push16(rSI);
 	IC(5);
-	CALLF_PTR(0xef10, 0x1847);
+	VLINE_PTR(0x1847);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x0);
 	rSI = (uint16_t)alu_inc(rSI, 2, 0x0);
 	IC(2);
@@ -20879,7 +20874,7 @@ int rw_cfg_text_0145(void)
 	rAX = (uint16_t)alu_add(rAX, 0x5, 0, 2, 0x3f);
 	push16(rAX);
 	IC(17);
-	CALLF_PTR(0xef0c, 0x0186);
+	HLINE_PTR(0x0186);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x0);
 	push16(DGW(0xef30));
 	les_bx(0x6);
@@ -20898,7 +20893,7 @@ int rw_cfg_text_0145(void)
 	rAX = (uint16_t)alu_add(rAX, 0x5, 0, 2, 0x3f);
 	push16(rAX);
 	IC(18);
-	CALLF_PTR(0xef0c, 0x01bc);
+	HLINE_PTR(0x01bc);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x3f);
 	rBP = pop16();
 	IC(3);
@@ -22389,7 +22384,7 @@ int rw_gfx_util_000b(void)
 	push16(rAX);
 	push16(rSI);
 	IC(15);
-	CALLF_PTR(0xef10, 0x002a);
+	VLINE_PTR(0x002a);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x0);
 	push16(DGW(0xef26));
 	rAX = rDI;
@@ -22401,7 +22396,7 @@ int rw_gfx_util_000b(void)
 	rAX = (uint16_t)((uint16_t)(rSI + 0x0001));
 	push16(rAX);
 	IC(11);
-	CALLF_PTR(0xef10, 0x0046);
+	VLINE_PTR(0x0046);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x0);
 	push16(DGW(0xef2e));
 	push16(rDI);
@@ -22410,7 +22405,7 @@ int rw_gfx_util_000b(void)
 	push16(rAX);
 	push16(rSI);
 	IC(8);
-	CALLF_PTR(0xef0c, 0x0059);
+	HLINE_PTR(0x0059);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x0);
 	push16(DGW(0xef2e));
 	rAX = (uint16_t)((uint16_t)(rDI + 0x0001));
@@ -22422,7 +22417,7 @@ int rw_gfx_util_000b(void)
 	rAX = (uint16_t)((uint16_t)(rSI + 0x0001));
 	push16(rAX);
 	IC(11);
-	CALLF_PTR(0xef0c, 0x0073);
+	HLINE_PTR(0x0073);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x0);
 	(void)alu_sub(DGW(0x6e28), 0x3, 0, 2, 0x8);
 	IC(3);
@@ -22438,7 +22433,7 @@ int rw_gfx_util_000b(void)
 	rAX = (uint16_t)((uint16_t)(rSI + 0x0002));
 	push16(rAX);
 	IC(10);
-	CALLF_PTR(0xef0c, 0x0096);
+	HLINE_PTR(0x0096);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x0);
 	IC(1);
 L_0099:;
@@ -22453,7 +22448,7 @@ L_0099:;
 	rAX = (uint16_t)alu_add(rAX, BPW(0xa), 0, 2, 0x3f);
 	push16(rAX);
 	IC(11);
-	CALLF_PTR(0xef10, 0x00b2);
+	VLINE_PTR(0x00b2);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x0);
 	push16(DGW(0xef30));
 	rAX = rDI;
@@ -22467,7 +22462,7 @@ L_0099:;
 	rAX = (uint16_t)alu_dec(rAX, 2, 0x3e);
 	push16(rAX);
 	IC(13);
-	CALLF_PTR(0xef10, 0x00d1);
+	VLINE_PTR(0x00d1);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x0);
 	push16(DGW(0xef32));
 	rAX = rDI;
@@ -22478,7 +22473,7 @@ L_0099:;
 	push16(rAX);
 	push16(rSI);
 	IC(10);
-	CALLF_PTR(0xef0c, 0x00e9);
+	HLINE_PTR(0x00e9);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x0);
 	push16(DGW(0xef32));
 	rAX = rDI;
@@ -22492,7 +22487,7 @@ L_0099:;
 	rAX = (uint16_t)((uint16_t)(rSI + 0x0001));
 	push16(rAX);
 	IC(13);
-	CALLF_PTR(0xef0c, 0x0106);
+	HLINE_PTR(0x0106);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x0);
 	(void)alu_sub(DGW(0x6e28), 0x3, 0, 2, 0x8);
 	IC(3);
@@ -22510,7 +22505,7 @@ L_0099:;
 	rAX = (uint16_t)((uint16_t)(rSI + 0x0002));
 	push16(rAX);
 	IC(12);
-	CALLF_PTR(0xef0c, 0x012e);
+	HLINE_PTR(0x012e);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x0);
 	IC(1);
 L_0131:;
@@ -22577,7 +22572,7 @@ int rw_gfx_util_0180(void)
 	push16(rDI);
 	push16(rSI);
 	IC(13);
-	CALLF_PTR(0xef10, 0x019a);
+	VLINE_PTR(0x019a);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x3f);
 	push16(DGW(0xef32));
 	push16(rDI);
@@ -22585,7 +22580,7 @@ int rw_gfx_util_0180(void)
 	rAX = (uint16_t)((uint16_t)(rSI + 0x0001));
 	push16(rAX);
 	IC(7);
-	CALLF_PTR(0xef0c, 0x01ad);
+	HLINE_PTR(0x01ad);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x3f);
 	push16(DGW(0xef26));
 	push16(BPW(0xc));
@@ -22593,7 +22588,7 @@ int rw_gfx_util_0180(void)
 	push16(rAX);
 	push16(BPW(0xa));
 	IC(7);
-	CALLF_PTR(0xef10, 0x01c2);
+	VLINE_PTR(0x01c2);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x1);
 	push16(DGW(0xef2e));
 	push16(BPW(0xc));
@@ -22602,7 +22597,7 @@ int rw_gfx_util_0180(void)
 	push16(rAX);
 	push16(rSI);
 	IC(8);
-	CALLF_PTR(0xef0c, 0x01d6);
+	HLINE_PTR(0x01d6);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x3f);
 	IC(2);
 	goto L_01db;
@@ -23470,7 +23465,7 @@ L_0174:;
 	push16(rSI);
 	push16(rDI);
 	IC(7);
-	CALLF_PTR(0xef18, 0x0184);
+	SAVE_PICTURE_PTR(0x0184);
 	rSP = (uint16_t)alu_add(rSP, 0xc, 0, 2, 0x0);
 	push16(BPW(-0xc));
 	push16(BPW(-0xe));
@@ -23514,7 +23509,7 @@ L_01cc:;
 	push16(BPW(0x8));
 	push16(rDI);
 	IC(8);
-	CALLF_PTR(0xef18, 0x01e5);
+	SAVE_PICTURE_PTR(0x01e5);
 	rSP = (uint16_t)alu_add(rSP, 0xc, 0, 2, 0x3f);
 	IC(1);
 L_01e8:;
@@ -23560,7 +23555,7 @@ L_0204:;
 	les_bx(-0x4);
 	push16((uint16_t)(rd16(LIN(sES, rBX))));
 	IC(8);
-	CALLF_PTR(0xef1c, 0x0236);
+	PUT_PICTURE_PTR(0x0236);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x3f);
 	IC(2);
 	goto L_030a;
@@ -23626,7 +23621,7 @@ L_02a0:;
 	les_bx(-0x4);
 	push16((uint16_t)(rd16(LIN(sES, rBX))));
 	IC(7);
-	CALLF_PTR(0xef1c, 0x02d2);
+	PUT_PICTURE_PTR(0x02d2);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x0);
 	rSI = (uint16_t)alu_inc(rSI, 2, 0x0);
 	IC(2);
@@ -25194,6 +25189,13 @@ L_004d:;
 /* 4770:0007: a fg_line routine (no calls; calls through a pointer) */
 int rw_fg_line_0007(void)
 {
+	/* stage 29: the C function, where the port draws natively */
+	if (game_lineto((int16_t)rds16(SSA((uint16_t)(rSP + 4))), (int16_t)rds16(SSA((uint16_t)(rSP + 6)))) == 0) {
+		rAX = 0;
+		game_lineto_stack((uint16_t)(rSP + 4));
+		GAME_DX();
+		return retf();
+	}
 	push16(rBP);
 	rBP = rSP;
 	push16(rDI);
@@ -25723,6 +25725,12 @@ L_1491:;
 /* 48bd:000b: a fg_image routine (no calls; calls through a pointer) */
 int rw_fg_image_000b(void)
 {
+	/* stage 29: the C function, where the port draws natively */
+	if (game_getimage(FP(rds16(SSA((uint16_t)(rSP + 6))), rds16(SSA((uint16_t)(rSP + 4)))), rds16(SSA((uint16_t)(rSP + 8))), rds16(SSA((uint16_t)(rSP + 10))), (uint16_t)(rSP + 4)) == 0) {
+		rAX = 0;
+		GAME_DX();
+		return retf();
+	}
 	push16(rBP);
 	rBP = rSP;
 	rSP = (uint16_t)alu_sub(rSP, 0x24, 0, 2, 0x3f);
@@ -26068,6 +26076,12 @@ L_009c:;
 /* 4a0b:0001: a fg_put routine (no calls; calls through a pointer) */
 int rw_fg_put_0001(void)
 {
+	/* stage 29: the C function, where the port draws natively */
+	if (game_putimage(FP(rds16(SSA((uint16_t)(rSP + 6))), rds16(SSA((uint16_t)(rSP + 4)))), rds16(SSA((uint16_t)(rSP + 8))), rds16(SSA((uint16_t)(rSP + 10))), (uint16_t)(rSP + 4)) == 0) {
+		rAX = 0;
+		GAME_DX();
+		return retf();
+	}
 	push16(rBP);
 	rBP = rSP;
 	rSP = (uint16_t)alu_sub(rSP, 0x1e, 0, 2, 0x3f);

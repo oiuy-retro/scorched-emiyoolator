@@ -260,8 +260,7 @@ static const uint8_t rw_calls_out[RW_COUNT] = {
 	[RW_round_02f2] = 1, [RW_round_0763] = 1, [RW_round_1b74] = 1, [RW_round_211c] = 1,
 	[RW_round_2228] = 1, [RW_round_2337] = 1, [RW_round_23f8] = 1, [RW_round_2827] = 1,
 	[RW_round_2a0e] = 1, [RW_round_2a40] = 1, [RW_kbd_0006] = 1, [RW_kbd_0096] = 1, [RW_kbd_00da] = 1, [RW_kbd_0039] = 1, [RW_kbd_02d1] = 1,
-	[RW_kbd_03ab] = 1, [RW_kbd_03f3] = 1, [RW_draw_hline] = 1, [RW_draw_vline] = 1,
-	[RW_gfx_0168] = 1, [RW_gfx_01dc] = 1,
+	[RW_kbd_03ab] = 1, [RW_kbd_03f3] = 1, 
 	[RW_crt_04dc] = 1, [RW_crt_0fc8] = 1, [RW_crt_1254] = 1, [RW_crt_15b6] = 1,
 	[RW_crt_15cd] = 1, [RW_crt_1639] = 1, [RW_crt_17bd] = 1, [RW_crt_17d4] = 1,
 	[RW_crt_1a16] = 1, [RW_crt_1c5a] = 1, [RW_crt_201c] = 1, [RW_crt_2150] = 1,
@@ -371,7 +370,7 @@ static const uint8_t rw_calls_out[RW_COUNT] = {
 	[RW_icons_0210] = 1, [RW_keyboard_0451] = 1, [RW_land_0c6e] = 1, [RW_land_0d62] = 1,
 	[RW_main_054a] = 1, [RW_market_000a] = 1, [RW_market_0073] = 1, [RW_market_0252] = 1,
 	[RW_market_035e] = 1, [RW_fx_263c_0003] = 1, [RW_fx_263c_0047] = 1, [RW_fx_263c_00c9] = 1,
-	[RW_misc273c_0241] = 1, [RW_misc273c_02d1] = 1, [RW_msgbox_07c1] = 1, [RW_misc27f4_0004] = 1,
+	[RW_misc273c_0241] = 1, [RW_misc273c_02d1] = 1, [RW_misc27f4_0004] = 1,
 	[RW_fx_28e2_000b] = 1, [RW_fx_28e2_0392] = 1, [RW_misc2979_0081] = 1, [RW_misc2979_0266] = 1,
 	[RW_misc2979_03c1] = 1, [RW_play_0000] = 1, [RW_misc2d03_000b] = 1, [RW_misc2d03_0044] = 1,
 	[RW_vector_0004] = 1, [RW_vector_00f7] = 1, [RW_vector_03f4] = 1, [RW_shop_1686] = 1,
@@ -395,11 +394,11 @@ static const uint8_t rw_calls_out[RW_COUNT] = {
 	[RW_dialogs_381d] = 1, [RW_dialogs_38a0] = 1, [RW_dialogs_42c9] = 1, [RW_dialogs_5260] = 1,
 	[RW_mouse_0133] = 1, [RW_mouse_05e5] = 1, [RW_gfx_467b_0005] = 1, [RW_gfx_467b_003f] = 1,
 	[RW_speaker_0007] = 1, [RW_speaker_0111] = 1, [RW_speaker_0168] = 1, [RW_kbd_low_0013] = 1,
-	[RW_fg_line_0007] = 1, [RW_fg_line_0d7e] = 1, [RW_fg_image_000b] = 1, [RW_fg_image_02cb] = 1,
-	[RW_fg_image_033d] = 1, [RW_fg_mode_0004] = 1, [RW_fg_mode_0009] = 1,
-	[RW_fg_joy_0005] = 1, [RW_fg_put_0001] = 1, [RW_fg_put_043b] = 1,
-	[RW_fg_put_04b6] = 1, [RW_fg_vga_0533] = 1, [RW_fg_svga_0003] = 1,
-	[RW_fg_svga_0940] = 1, [RW_fg_svga_0b84] = 1, [RW_fg_svga_10be] = 1,
+	
+	[RW_fg_mode_0004] = 1, [RW_fg_mode_0009] = 1,
+	[RW_fg_joy_0005] = 1, 
+	[RW_fg_vga_0533] = 1, [RW_fg_svga_0003] = 1,
+	[RW_fg_svga_0940] = 1, [RW_fg_svga_0b84] = 1,
 	[RW_listh_0714] = 1, [RW_round_06fc] = 1, [RW_kbd_0498] = 1, [RW_kbd_04e8] = 1,
 	[RW_kbd_0525] = 1, [RW_misc273c_004e] = 1, [RW_play_067b] = 1, [RW_play_0734] = 1,
 	[RW_vector_0165] = 1, [RW_vector_01d5] = 1, [RW_dlg3005_0742] = 1,
@@ -628,6 +627,7 @@ static const struct {
 	[RW_sky_mark] = { 0xecbc, 2 },                  /* the lowest row marked */
 	[RW_screen_type_restore] = { 0x5110, 2, 0x623c, 0x624e + 2 - 0x623c }, /* the sky type, kept aside */
 	[RW_screen_save_drawing] = { 0x621c, 0x20 },
+	[RW_fg_line_0007] = { 0x99fe, 4 }, /* the current position, which lineto starts from */
 };
 
 /* the stack around the stack pointer that a call may write: its frame below,

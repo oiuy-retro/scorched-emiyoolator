@@ -641,7 +641,7 @@ int rw_land_column(void)
 		}
 		push16(BPW(10));
 		IC(2);
-		CALLF_PTR(0xef10, 0x09f0); /* vline(x, y1, y2, colour) */
+		VLINE_PTR(0x09f0); /* vline(x, y1, y2, colour) */
 		rSP = (uint16_t)alu_add(rSP, 8, 0, 2, 0x0);
 		IC(2);
 	} else {
@@ -708,7 +708,7 @@ int rw_land_column(void)
 	}
 	push16(BPW(10));
 	IC(2);
-	CALLF_PTR(0xef10, 0x0a5f);
+	VLINE_PTR(0x0a5f);
 	rSP = (uint16_t)alu_add(rSP, 8, 0, 2, 0x3f);
 	IC(2);
 	rDI = pop16();
@@ -1218,28 +1218,28 @@ static int frame_lines(uint16_t l, uint16_t r, uint16_t t, uint16_t b, const uin
 	push16(t);
 	push16(r);
 	push16(b);
-	CALLF_PTR(0xef0c, ret[0]);
+	HLINE_PTR(ret[0]);
 	rSP = (uint16_t)alu_add(rSP, 8, 0, 2, 0x3f);
 	push16(DGW(0x6e2a));
 	push16(l);
 	push16(t);
 	push16(b);
 	IC(6);
-	CALLF_PTR(0xef10, ret[1]);
+	VLINE_PTR(ret[1]);
 	rSP = (uint16_t)alu_add(rSP, 8, 0, 2, 0x3f);
 	push16(DGW(0x6e2a));
 	push16(l);
 	push16(r);
 	push16(b);
 	IC(6);
-	CALLF_PTR(0xef0c, ret[2]);
+	HLINE_PTR(ret[2]);
 	rSP = (uint16_t)alu_add(rSP, 8, 0, 2, 0x3f);
 	push16(DGW(0x6e2a));
 	push16(l);
 	push16(t);
 	push16(r);
 	IC(6);
-	CALLF_PTR(0xef10, ret[3]);
+	VLINE_PTR(ret[3]);
 	rSP = (uint16_t)alu_add(rSP, 8, 0, 2, 0x3f);
 	return 0;
 }

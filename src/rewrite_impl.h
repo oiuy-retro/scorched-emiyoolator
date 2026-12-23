@@ -115,6 +115,54 @@ static inline int came_back(uint16_t cs, uint16_t ip)
 			CALLF_PTR(0xef14, ret);                                     \
 	} while (0)
 
+/* stage 29: the lines across and down (ds:ef0c, ef10) and the saved
+ * pictures (ds:ef18 saves, ef1c puts back) the same way */
+#define HLINE_PTR(ret)                                                                     \
+	do {                                                                        \
+		if (rd16(DSA(0xef0c)) == 0x00c7 && rd16(DSA(0xef0e)) == 0x3f8e &&   \
+		    game_draw_hline((int16_t)rds16(SSA(rSP)), (int16_t)rds16(SSA((uint16_t)(rSP + 2))), (int16_t)rds16(SSA((uint16_t)(rSP + 4))), rds16(SSA((uint16_t)(rSP + 6)))) == 0) {                                                       \
+			game_line_stack(rSP, 0);                                   \
+			GAME_STACK_PUSHED(ret);                                     \
+			GAME_DX();                                                  \
+			rAX = 0;                                                    \
+		} else                                                              \
+			CALLF_PTR(0xef0c, ret);                                     \
+	} while (0)
+
+#define VLINE_PTR(ret)                                                                     \
+	do {                                                                        \
+		if (rd16(DSA(0xef10)) == 0x00f2 && rd16(DSA(0xef12)) == 0x3f8e &&   \
+		    game_draw_vline((int16_t)rds16(SSA(rSP)), (int16_t)rds16(SSA((uint16_t)(rSP + 2))), (int16_t)rds16(SSA((uint16_t)(rSP + 4))), rds16(SSA((uint16_t)(rSP + 6)))) == 0) {                                                       \
+			game_line_stack(rSP, 1);                                   \
+			GAME_STACK_PUSHED(ret);                                     \
+			GAME_DX();                                                  \
+			rAX = 0;                                                    \
+		} else                                                              \
+			CALLF_PTR(0xef10, ret);                                     \
+	} while (0)
+
+#define SAVE_PICTURE_PTR(ret)                                                                     \
+	do {                                                                        \
+		if (rd16(DSA(0xef18)) == 0x0168 && rd16(DSA(0xef1a)) == 0x3f8e &&   \
+		    game_save_picture((int16_t)rds16(SSA(rSP)), (int16_t)rds16(SSA((uint16_t)(rSP + 2))), (int16_t)rds16(SSA((uint16_t)(rSP + 4))), (int16_t)rds16(SSA((uint16_t)(rSP + 6))), FP(rds16(SSA((uint16_t)(rSP + 10))), rds16(SSA((uint16_t)(rSP + 8)))), rSP) == 0) {                                                       \
+			GAME_STACK_PUSHED(ret);                                     \
+			GAME_DX();                                                  \
+			rAX = 0;                                                    \
+		} else                                                              \
+			CALLF_PTR(0xef18, ret);                                     \
+	} while (0)
+
+#define PUT_PICTURE_PTR(ret)                                                                     \
+	do {                                                                        \
+		if (rd16(DSA(0xef1c)) == 0x01dc && rd16(DSA(0xef1e)) == 0x3f8e &&   \
+		    game_put_picture((int16_t)rds16(SSA(rSP)), (int16_t)rds16(SSA((uint16_t)(rSP + 2))), FP(rds16(SSA((uint16_t)(rSP + 6))), rds16(SSA((uint16_t)(rSP + 4)))), rSP) == 0) {                                                       \
+			GAME_STACK_PUSHED(ret);                                     \
+			GAME_DX();                                                  \
+			rAX = 0;                                                    \
+		} else                                                              \
+			CALLF_PTR(0xef1c, ret);                                     \
+	} while (0)
+
 /* call far dword ds:[bx + o] (a C++ method from its class's table at bx) */
 #define CALLF_DSBX(o, ret)                                                          \
 	do {                                                                        \

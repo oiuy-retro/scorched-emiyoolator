@@ -1004,7 +1004,7 @@ L_05ae:;
 	rAX = (uint16_t)alu_add(rAX, 0x5, 0, 2, 0x3f);
 	push16(rAX);
 	IC(17);
-	CALLF_PTR(0xef0c, 0x05e1);
+	HLINE_PTR(0x05e1);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x0);
 	push16(DGW(0xef30));
 	les_bx(0x6);
@@ -1023,7 +1023,7 @@ L_05ae:;
 	rAX = (uint16_t)alu_add(rAX, 0x5, 0, 2, 0x3f);
 	push16(rAX);
 	IC(18);
-	CALLF_PTR(0xef0c, 0x0617);
+	HLINE_PTR(0x0617);
 	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x3f);
 	les_bx(0x6);
 	{ uint32_t A = LIN(sES, (uint16_t)(rBX + 0x0020)); uint16_t o_ = rd16(A), s_ = rd16(A + 2); rBX = o_; sES = s_; }

@@ -45,6 +45,17 @@ int hal_c_point(int vesa, uint16_t x, uint16_t y);
 int hal_c_can_point(int vesa); /* hal_c_point would draw */
 int hal_c_rect(int vesa, uint16_t x1, uint16_t x2, uint16_t y1, uint16_t y2);
 int hal_c_can_rect(int vesa);
+int hal_c_line(int vesa, uint16_t x1, uint16_t ax, uint16_t si);
+int hal_c_can_line(int vesa);
+/* frame: the bp the original's code would have (it writes the stack below it
+ * as the original's VESA copy does); the copy's last values, which the
+ * original keeps in its frame */
+int hal_c_image(int vesa, int put, uint16_t x, uint16_t y, uint16_t bo, uint16_t bs, uint16_t w, uint16_t h,
+                uint16_t frame);
+extern uint16_t hal_c_img_si0, hal_c_img_di0, hal_c_img_bank;
+extern uint8_t hal_c_img_plane;
+int hal_c_can_image(int vesa, int put);
+int hal_c_buffer_ok(uint16_t seg);
 int hal_c_getpixel(int vesa, uint16_t x, uint16_t y);
 
 /* after the game is loaded: check the code at every listed address */

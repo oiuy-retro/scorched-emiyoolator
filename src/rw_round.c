@@ -2814,6 +2814,13 @@ int rw_draw_hline(void)
 {
 	if (unlikely(hal_on) && hal_run(HAL_big_hline))
 		return 1;
+	/* stage 29: the C function, where the port draws natively */
+	if (game_draw_hline((int16_t)rds16(SSA((uint16_t)(rSP + 4))), (int16_t)rds16(SSA((uint16_t)(rSP + 6))), (int16_t)rds16(SSA((uint16_t)(rSP + 8))), rds16(SSA((uint16_t)(rSP + 10)))) == 0) {
+		rAX = 0;
+		game_line_stack((uint16_t)(rSP + 4), 0);
+		GAME_DX();
+		return retf();
+	}
 	push16(rBP);
 	rBP = rSP;
 	push16(rSI);
@@ -2843,6 +2850,13 @@ int rw_draw_vline(void)
 {
 	if (unlikely(hal_on) && hal_run(HAL_big_vline))
 		return 1;
+	/* stage 29: the C function, where the port draws natively */
+	if (game_draw_vline((int16_t)rds16(SSA((uint16_t)(rSP + 4))), (int16_t)rds16(SSA((uint16_t)(rSP + 6))), (int16_t)rds16(SSA((uint16_t)(rSP + 8))), rds16(SSA((uint16_t)(rSP + 10)))) == 0) {
+		rAX = 0;
+		game_line_stack((uint16_t)(rSP + 4), 1);
+		GAME_DX();
+		return retf();
+	}
 	push16(rBP);
 	rBP = rSP;
 	push16(rSI);
@@ -2926,6 +2940,12 @@ L_0154:;
 /* 3f8e:0168: a picture taken from the screen (48bd:000b) */
 int rw_gfx_0168(void)
 {
+	/* stage 29: the C function, where the port draws natively */
+	if (game_save_picture((int16_t)rds16(SSA((uint16_t)(rSP + 4))), (int16_t)rds16(SSA((uint16_t)(rSP + 6))), (int16_t)rds16(SSA((uint16_t)(rSP + 8))), (int16_t)rds16(SSA((uint16_t)(rSP + 10))), FP(rds16(SSA((uint16_t)(rSP + 14))), rds16(SSA((uint16_t)(rSP + 12)))), (uint16_t)(rSP + 4)) == 0) {
+		rAX = 0;
+		GAME_DX();
+		return retf();
+	}
 	enter(0x2);
 	push16(rSI);
 	push16(rDI);
@@ -2987,6 +3007,12 @@ L_0196:;
 /* 3f8e:01dc: a picture put on the screen (4a0b:0001) */
 int rw_gfx_01dc(void)
 {
+	/* stage 29: the C function, where the port draws natively */
+	if (game_put_picture((int16_t)rds16(SSA((uint16_t)(rSP + 4))), (int16_t)rds16(SSA((uint16_t)(rSP + 6))), FP(rds16(SSA((uint16_t)(rSP + 10))), rds16(SSA((uint16_t)(rSP + 8)))), (uint16_t)(rSP + 4)) == 0) {
+		rAX = 0;
+		GAME_DX();
+		return retf();
+	}
 	push16(rBP);
 	rBP = rSP;
 	les_bx(0xa);
