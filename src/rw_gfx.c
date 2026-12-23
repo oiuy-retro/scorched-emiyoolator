@@ -20,13 +20,21 @@
 #include "rewrite_impl.h"
 #include "dg_names.h"
 #include "hal.h"
+#include "game.h"
 
 /* 4925:0007 int getpixel(int x, int y): the colour at (x, y) */
 int rw_getpixel(void)
 {
 	uint16_t t;
+	int c;
 	if (unlikely(hal_on) && hal_run(HAL_big_getpixel))
 		return 1;
+	/* stage 28: the C function, where the port draws natively */
+	if ((c = game_getpixel((int16_t)rds16(SSA((uint16_t)(rSP + 4))), (int16_t)rds16(SSA((uint16_t)(rSP + 6))))) >= 0) {
+		rAX = (uint16_t)c;
+		GAME_DX();
+		return retf();
+	}
 	push16(rBP);
 	rBP = rSP;
 	rDX = BPW(6);
@@ -85,6 +93,11 @@ int rw_getpixel(void)
 int rw_point(void)
 {
 	uint16_t t;
+	if (game_point((int16_t)rds16(SSA((uint16_t)(rSP + 4))), (int16_t)rds16(SSA((uint16_t)(rSP + 6)))) == 0) {
+		rAX = 0;
+		GAME_DX();
+		return retf();
+	}
 	push16(rBP);
 	rBP = rSP;
 	rAX = BPW(6);
@@ -171,6 +184,10 @@ done:
 int rw_set_colour_fg(void)
 {
 	uint16_t t;
+	if (game_set_colour(rds16(SSA((uint16_t)(rSP + 4)))) == 0) {
+		rAX = 0;
+		return retf();
+	}
 	push16(rBP);
 	rBP = rSP;
 	rAX = BPW(6);
@@ -196,6 +213,13 @@ int rw_draw_point(void)
 {
 	if (unlikely(hal_on) && hal_run(HAL_big_point))
 		return 1;
+	/* stage 28: the C functions, where the port draws natively */
+	if (game_draw_point((int16_t)rds16(SSA((uint16_t)(rSP + 4))), (int16_t)rds16(SSA((uint16_t)(rSP + 6))),
+	                    rds16(SSA((uint16_t)(rSP + 8)))) == 0) {
+		rAX = 0;
+		GAME_DX();
+		return retf();
+	}
 	push16(rBP);
 	rBP = rSP;
 	push16(BPW(0xa));

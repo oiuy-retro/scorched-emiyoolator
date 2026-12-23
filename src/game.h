@@ -55,6 +55,26 @@ GamePoint game_aspect_point(int16_t cx, int16_t cy, int16_t x, int16_t y);
  * sp + 4 on (as the game's call left them), the centre at c, c + 2; AX and
  * DX as the original leaves them */
 void aspect_point_far(uint16_t c, uint16_t sp);
+/* the graphics library's colour, point and pixel read, where the port draws
+ * natively (src/game_draw.c); -1 where the original's code has to run */
+int game_set_colour(uint16_t c);
+/* dx as the original's code leaves it, where it changes it */
+extern int game_dx_set;
+extern uint16_t game_dx;
+#define GAME_DX() do { if (game_dx_set) rDX = game_dx; } while (0)
+int game_point(int16_t x, int16_t y);
+int game_getpixel(int16_t x, int16_t y);
+int game_draw_point(int16_t x, int16_t y, uint16_t c);
+int game_fg_rect(int16_t x1, int16_t x2, int16_t y1, int16_t y2);
+int game_draw_box(int16_t x1, int16_t y1, int16_t x2, int16_t y2, uint16_t c);
+
+/* the players' routines (src/game_player.c) on the tanks' records (tank.h) */
+struct Tank;
+int16_t game_next_tank(farptr i, farptr t);
+int16_t game_next_tank_in_play(farptr i, farptr t);
+int16_t game_tank_fuel(const struct Tank *t);
+void game_tank_burn_fuel(struct Tank *t, int16_t n);
+int16_t game_shown_angle(void);
 
 /* Borland's low-level files, its search for files and its date and time
  * (src/game_io.c), on the port's files and clock (src/dos.c); an error sets

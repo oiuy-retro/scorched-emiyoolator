@@ -82,7 +82,7 @@ int rw_wind_point(void)
 	push16(rDI);
 	push16(rSI);
 	IC(3);
-	CALLF_PTR(0xeef8, 0x0021); /* getpixel(x, y) */
+	GETPIXEL_PTR(0x0021); /* getpixel(x, y) */
 	rSP = (uint16_t)alu_add(rSP, 4, 0, 2, 0x0);
 	if (is_sky()) {
 		push16(0x57);
@@ -94,7 +94,7 @@ int rw_wind_point(void)
 	push16(rDI);
 	push16(rSI);
 	IC(3);
-	CALLF_PTR(0xeef4, 0x004b); /* putpixel(x, y, colour) */
+	POINT_PTR(0x004b); /* putpixel(x, y, colour) */
 	return plot_end(6);
 }
 
@@ -107,7 +107,7 @@ int rw_restore_point(void)
 	push16(rDI);
 	push16(rSI);
 	IC(3);
-	CALLF_PTR(0xeef8, 0x006f);
+	GETPIXEL_PTR(0x006f);
 	rSP = (uint16_t)alu_add(rSP, 4, 0, 2, 0x0);
 	if (is_sky()) {
 		push16(rDI);
@@ -139,7 +139,7 @@ int rw_wind_text_point(void)
 	push16(rDI);
 	push16(rSI);
 	IC(5);
-	CALLF_PTR(0xeef8, 0x00c8);
+	GETPIXEL_PTR(0x00c8);
 	rSP = (uint16_t)alu_add(rSP, 4, 0, 2, 0x0);
 	if (is_sky()) {
 		push16(0x57);
@@ -151,7 +151,7 @@ int rw_wind_text_point(void)
 	push16(rDI);
 	push16(rSI);
 	IC(3);
-	CALLF_PTR(0xeef4, 0x00f2);
+	POINT_PTR(0x00f2);
 	return plot_end(6);
 }
 
@@ -171,7 +171,7 @@ int rw_ground_point(void)
 	push16(BPW(8));
 	push16(BPW(6));
 	IC(7);
-	CALLF_PTR(0xeef4, 0x0c4a);
+	POINT_PTR(0x0c4a);
 	rSP = (uint16_t)alu_add(rSP, 6, 0, 2, 0x3f);
 	rBP = pop16();
 	IC(3);

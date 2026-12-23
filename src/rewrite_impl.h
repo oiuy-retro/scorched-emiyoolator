@@ -72,6 +72,49 @@ static inline int came_back(uint16_t cs, uint16_t ip)
 		CALLF(ts_, to_, ret);                                               \
 	} while (0)
 
+/* stage 28: point(x, y, c) and getpixel(x, y) through the drawing switch
+ * (ds:eef4, ds:eef8), the caller's words pushed: where the switch holds the
+ * game's own routines (3f8e:0217, 4925:0007) and the port draws natively,
+ * the C functions (src/game_draw.c), with the return address left where the
+ * call puts it; otherwise the call */
+#define POINT_PTR(ret)                                                              \
+	do {                                                                        \
+		if (rd16(DSA(0xeef4)) == 0x0217 && rd16(DSA(0xeef6)) == 0x3f8e &&   \
+		    game_draw_point((int16_t)rds16(SSA(rSP)), (int16_t)rds16(SSA((uint16_t)(rSP + 2))), \
+		                    rds16(SSA((uint16_t)(rSP + 4)))) == 0) {         \
+			GAME_STACK_PUSHED(ret);                                     \
+			GAME_DX();                                                  \
+			rAX = 0;                                                    \
+		} else                                                              \
+			CALLF_PTR(0xeef4, ret);                                     \
+	} while (0)
+#define GETPIXEL_PTR(ret)                                                           \
+	do {                                                                        \
+		int c_;                                                             \
+		if (rd16(DSA(0xeef8)) == 0x0007 && rd16(DSA(0xeefa)) == 0x4925 &&   \
+		    (c_ = game_getpixel((int16_t)rds16(SSA(rSP)), (int16_t)rds16(SSA((uint16_t)(rSP + 2))))) >= 0) { \
+			GAME_STACK_PUSHED(ret);                                     \
+			GAME_DX();                                                  \
+			rAX = (uint16_t)c_;                                         \
+		} else                                                              \
+			CALLF_PTR(0xeef8, ret);                                     \
+	} while (0)
+
+/* and the filled box, draw_box(x1, y1, x2, y2, c) at ds:ef14 (3f8e:011d);
+ * they return 0 */
+#define BOX_PTR(ret)                                                                \
+	do {                                                                        \
+		if (rd16(DSA(0xef14)) == 0x011d && rd16(DSA(0xef16)) == 0x3f8e &&   \
+		    game_draw_box((int16_t)rds16(SSA(rSP)), (int16_t)rds16(SSA((uint16_t)(rSP + 2))), \
+		                  (int16_t)rds16(SSA((uint16_t)(rSP + 4))),         \
+		                  (int16_t)rds16(SSA((uint16_t)(rSP + 6))), rds16(SSA((uint16_t)(rSP + 8)))) == 0) { \
+			GAME_STACK_PUSHED(ret);                                     \
+			GAME_DX();                                                  \
+			rAX = 0;                                                    \
+		} else                                                              \
+			CALLF_PTR(0xef14, ret);                                     \
+	} while (0)
+
 /* call far dword ds:[bx + o] (a C++ method from its class's table at bx) */
 #define CALLF_DSBX(o, ret)                                                          \
 	do {                                                                        \

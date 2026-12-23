@@ -1,0 +1,6 @@
+# menu_360: the game in its own default screen mode, 360x480, which the port has
+# no native drawing for: the title and the main menu, drawn by the game's own
+# routines for that mode (3e7e), and the number of players changed twice. On the
+# poll clock; the main menu makes no sound.
+10000 key p
+15000 key p

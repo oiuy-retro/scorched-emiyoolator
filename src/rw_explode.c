@@ -276,7 +276,7 @@ draw:
 		push16(rDI);
 		push16(rSI);
 		IC(4);
-		CALLF_PTR(0xeef4, 0x049a); /* putpixel */
+		POINT_PTR(0x049a); /* putpixel */
 		rSP = (uint16_t)alu_add(rSP, 6, 0, 2, 0x3f);
 		IC(1);
 	}
@@ -339,7 +339,7 @@ int rw_explode_undot(void)
 	push16(rDI);
 	push16(rSI);
 	IC(3);
-	CALLF_PTR(0xeef8, 0x052a); /* getpixel */
+	GETPIXEL_PTR(0x052a); /* getpixel */
 	rSP = (uint16_t)alu_add(rSP, 4, 0, 2, 0x0);
 	(void)alu_sub(rAX, DGW(0xce38), 0, 2, 0x3f);
 	IC(3);
@@ -623,7 +623,7 @@ L_0024:;
 	push16(DGW(0x518e));
 	push16(DGW(0xe9dc));
 	IC(10);
-	CALLF_PTR(0xef14, 0x0040);
+	BOX_PTR(0x0040);
 	rSP = (uint16_t)alu_add(rSP, 0xa, 0, 2, 0x3f);
 	les_bx(0x6);
 	push16(ESW(0x1a));
@@ -1001,7 +1001,7 @@ L_02c2:;
 	rAX = (uint16_t)alu_add(rAX, DGW(0xe9da), 0, 2, 0x3f);
 	push16(rAX);
 	IC(17);
-	CALLF_PTR(0xef14, 0x0328);
+	BOX_PTR(0x0328);
 	rSP = (uint16_t)alu_add(rSP, 0xa, 0, 2, 0x0);
 	(void)alu_sub(DGW(DG_CFG_STATUS_BAR), 0x0, 0, 2, 0x3f);
 	IC(3);

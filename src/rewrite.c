@@ -241,7 +241,7 @@ static const uint8_t rw_calls_out[RW_COUNT] = {
 	[RW_path_follow] = 1, [RW_explode_flash] = 1, [RW_explode_dot] = 1,
 	[RW_explode_dots4] = 1, [RW_explode_undot] = 1, [RW_explode_rays] = 1,
 	[RW_tank_death] = 1, [RW_death_drop] = 1, [RW_sky_new] = 1,
-	[RW_point] = 1, [RW_draw_point] = 1, [RW_key_check] = 1,
+	[RW_key_check] = 1, [RW_player_1606] = 1, [RW_player_1648] = 1, [RW_player_0718] = 1, /* write through pointers */
 	[RW_fx_002b] = 1, [RW_fx_015c] = 1, [RW_fx_01ed] = 1,
 	[RW_fx_026f] = 1, [RW_fx_034c] = 1, [RW_fx_054a] = 1, [RW_fx_0590] = 1,
 	[RW_fx_061b] = 1, [RW_fx_07b0] = 1, [RW_fx_07f6] = 1, [RW_fx_0886] = 1,
@@ -261,7 +261,7 @@ static const uint8_t rw_calls_out[RW_COUNT] = {
 	[RW_round_2228] = 1, [RW_round_2337] = 1, [RW_round_23f8] = 1, [RW_round_2827] = 1,
 	[RW_round_2a0e] = 1, [RW_round_2a40] = 1, [RW_kbd_0006] = 1, [RW_kbd_0096] = 1, [RW_kbd_00da] = 1, [RW_kbd_0039] = 1, [RW_kbd_02d1] = 1,
 	[RW_kbd_03ab] = 1, [RW_kbd_03f3] = 1, [RW_draw_hline] = 1, [RW_draw_vline] = 1,
-	[RW_draw_box] = 1, [RW_gfx_0168] = 1, [RW_gfx_01dc] = 1, [RW_fg_rect] = 1,
+	[RW_gfx_0168] = 1, [RW_gfx_01dc] = 1,
 	[RW_crt_04dc] = 1, [RW_crt_0fc8] = 1, [RW_crt_1254] = 1, [RW_crt_15b6] = 1,
 	[RW_crt_15cd] = 1, [RW_crt_1639] = 1, [RW_crt_17bd] = 1, [RW_crt_17d4] = 1,
 	[RW_crt_1a16] = 1, [RW_crt_1c5a] = 1, [RW_crt_201c] = 1, [RW_crt_2150] = 1,
@@ -310,7 +310,7 @@ static const uint8_t rw_calls_out[RW_COUNT] = {
 	[RW_player_0b03] = 1, [RW_player_0b6e] = 1, [RW_player_0c71] = 1, [RW_player_0d78] = 1,
 	[RW_player_0f44] = 1, [RW_player_0fe8] = 1, [RW_player_11f6] = 1, [RW_player_121f] = 1,
 	[RW_player_12e0] = 1, [RW_player_135d] = 1, [RW_player_14e9] = 1, [RW_player_15e3] = 1,
-	[RW_player_1606] = 1, [RW_player_1648] = 1, [RW_player_1715] = 1, [RW_player_18d0] = 1,
+	[RW_player_1715] = 1, [RW_player_18d0] = 1,
 	[RW_player_198d] = 1, [RW_player_1a20] = 1, [RW_player_1ad8] = 1, [RW_play_096e] = 1,
 	[RW_play_0c62] = 1, [RW_play_1102] = 1, [RW_play_1298] = 1, [RW_play_13c0] = 1,
 	[RW_play_145b] = 1, [RW_shield_0004] = 1, [RW_shield_0034] = 1, [RW_shield_0339] = 1,
@@ -398,11 +398,11 @@ static const uint8_t rw_calls_out[RW_COUNT] = {
 	[RW_fg_line_0007] = 1, [RW_fg_line_0d7e] = 1, [RW_fg_image_000b] = 1, [RW_fg_image_02cb] = 1,
 	[RW_fg_image_033d] = 1, [RW_fg_mode_0004] = 1, [RW_fg_mode_0009] = 1,
 	[RW_fg_joy_0005] = 1, [RW_fg_put_0001] = 1, [RW_fg_put_043b] = 1,
-	[RW_fg_put_04b6] = 1, [RW_fg_rect_022c] = 1, [RW_fg_vga_0533] = 1, [RW_fg_svga_0003] = 1,
+	[RW_fg_put_04b6] = 1, [RW_fg_vga_0533] = 1, [RW_fg_svga_0003] = 1,
 	[RW_fg_svga_0940] = 1, [RW_fg_svga_0b84] = 1, [RW_fg_svga_10be] = 1,
 	[RW_listh_0714] = 1, [RW_round_06fc] = 1, [RW_kbd_0498] = 1, [RW_kbd_04e8] = 1,
 	[RW_kbd_0525] = 1, [RW_misc273c_004e] = 1, [RW_play_067b] = 1, [RW_play_0734] = 1,
-	[RW_player_06e9] = 1, [RW_vector_0165] = 1, [RW_vector_01d5] = 1, [RW_dlg3005_0742] = 1,
+	[RW_vector_0165] = 1, [RW_vector_01d5] = 1, [RW_dlg3005_0742] = 1,
 	[RW_score_052d] = 1, [RW_turn_000f] = 1, [RW_turn_01ee] = 1, [RW_turn_0255] = 1,
 	[RW_turn_03d6] = 1, [RW_turn_05f2] = 1, [RW_turn_0662] = 1, [RW_turn_06b4] = 1,
 	[RW_turn_070f] = 1, [RW_ai_35c2_0163] = 1, [RW_gauges_0000] = 1, [RW_gauges_0164] = 1,
@@ -422,7 +422,7 @@ static const uint8_t rw_calls_out[RW_COUNT] = {
 	[RW_extras_0eb7] = 1, [RW_extras_11d5] = 1, [RW_extras_13dd] = 1, [RW_icons_01a3] = 1,
 	[RW_teams_ui_000f] = 1, [RW_teams_ui_0091] = 1, [RW_teams_ui_0123] = 1, [RW_teams_ui_041d] = 1,
 	[RW_unused2492_0006] = 1, [RW_msgbox_0004] = 1, [RW_msgbox_02dc] = 1, [RW_play_0fe1] = 1,
-	[RW_play_1505] = 1, [RW_play_15a0] = 1, [RW_player_06be] = 1, [RW_player_0718] = 1,
+	[RW_play_1505] = 1, [RW_play_15a0] = 1, [RW_player_06be] = 1,
 	[RW_player_1530] = 1, [RW_score_ui_0005] = 1, [RW_score_ui_0070] = 1, [RW_score_ui_0110] = 1,
 	[RW_score_ui_02bc] = 1, [RW_score_ui_0350] = 1, [RW_title_0161] = 1, [RW_inventory_0001] = 1,
 	[RW_inventory_01c6] = 1, [RW_inventory_0395] = 1, [RW_inventory_06b5] = 1, [RW_inventory_07db] = 1,
@@ -504,10 +504,12 @@ static const uint8_t rw_notout[RW_COUNT] = { [RW_crt_15cd] = 2, [RW_timer_0000] 
 static const uint8_t rw_intr[RW_COUNT] = { [RW_timer_0000] = 3, [RW_kbd_012e] = 3 };
 /* C functions that return nothing (src/game_io.c, src/game_draw.c): their AX
  * and DX on a return are leftovers, not compared */
-static const uint8_t rw_void[RW_COUNT] = { [RW_crt_17bd] = 1, [RW_crt_17d4] = 1, [RW_coord_0019] = 1 };
+static const uint8_t rw_void[RW_COUNT] = { [RW_crt_17bd] = 1, [RW_crt_17d4] = 1, [RW_coord_0019] = 1,
+	                                    [RW_player_0718] = 1 };
 static uint8_t rw_ret16[RW_COUNT] = { [RW_crt_5754] = 1, [RW_crt_577a] = 1, [RW_r250] = 1, [RW_random] = 1,
 	                              [RW_rand] = 1, [RW_crt_4fb5] = 1, [RW_crt_4dea] = 1, [RW_crt_2212] = 1,
-	                              [RW_crt_55cf] = 1, [RW_crt_3fd3] = 1, [RW_crt_42fb] = 1, [RW_crt_4332] = 1 };
+	                              [RW_crt_55cf] = 1, [RW_crt_3fd3] = 1, [RW_crt_42fb] = 1, [RW_crt_4332] = 1,
+	                              [RW_player_1606] = 1, [RW_player_1648] = 1, [RW_player_06e9] = 1, [RW_tank_0ad4] = 1 };
 /* the runtime's helpers done as real C functions (src/game_math.c) that
  * leave registers or flags other than their results as their own: the long
  * multiply its CX (a partial product) and its flags, float to long its flags

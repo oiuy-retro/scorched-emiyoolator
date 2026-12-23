@@ -679,12 +679,72 @@ delay, flat land, falling tanks that take damage. Its checksums were recorded wi
 stage 26's build. With SOUND=On the game plays the match without a sound (its sound
 logs are empty, which the checks allow for it as for the settings session) and calls
 routines no session ran: 6 functions of a 360-pixel-wide unchained VGA mode, reached
-through a pointer (3e7e: setting the mode up, points, lines and boxes; why the sound
-setting leads there is not worked out). Without SOUND=On the same match makes its
+through a pointer (3e7e: setting the mode up, points, lines and boxes; stage 28 found
+why: the settings file's order, below). Without SOUND=On the same match makes its
 sounds and reaches nothing new. They are rewrites now (`src/rw_delay.c`), checked by
 the trace: 881 of 1,155 in C, and the recordings run 887 of the 1,155 translated
 functions.
 Checks: as before, with the new session.
+
+*Stage 28: the settings files, the players and the drawing as C.* The new match of
+stage 27 played silent because of the test bench, not the port. The game reads
+scorch.cfg one setting at a time in a fixed order (the order 157a:0005 asks for its 49
+keys), and its look-up (157a:00d4) reads on from the line after the last setting it
+found, going back to the top only at the end of the file. A line written before one
+the game read earlier is skipped and keeps the game's default. `tests/ai4_delay.cfg`
+had FLY_SOUND after the GRAPHICS_MODE line that the bench writes, so the game skipped
+GRAPHICS_MODE and started in its own default mode, 360x480: the script's clicks, made
+for 640x480, never started the match, so there was nothing to hear, and the 360-wide
+routines of stage 27 were that mode's. This showed in a bisection of the file's lines,
+in a dump of the data segment that differed only in the mode (0x6e26: 4, not 6), and
+in a run that printed each setting the game found. Three older sessions had lost
+settings the same way: `ai4_rules` (INITIAL_CASH, PLAY_ORDER, SCORING, USELESS_ITEMS),
+`ai4_team` (ARMS, PLAY_ORDER) and `ai4_wild` (ELASTIC, FALLING_TANKS, CHANGING_WIND).
+Their files are now in the game's order, `fresh()` puts the four settings that come
+before GRAPHICS_MODE ahead of it, and `tools/cfg_order.py` (run by `equivalence.sh`)
+fails if the game would skip any line of a session's file. Their checksums were
+recorded again with stage 27's build, and the sounds are compared exactly again for
+every session but the settings dialogs. `ai4_delay` now plays its match with 43,309
+sound changes. Two sessions are new: `tests/menu_360.txt` (30 s, the title and main
+menu in the 360x480 default mode, which keeps those routines recorded) and
+`tests/ai4_calm.txt` (the `ai4_wild` match with the settings that file had the game
+read before: no walls, falling tanks or changing wind), which keeps five computer-player
+routines of module 3005 recorded; with the corrected file, `ai4_wild` no longer reaches them.
+With all its settings read, `ai4_rules` plays a different match with the native heap than
+with the DOS heap from about 24 s in, with the translated code alone as well, and only
+with both its starting cash and its Greedy scoring: the game's own doing, as in
+`ai4_wild`, so its two heaps are no longer compared (every frame, sound and state is
+still compared with the interpreter's, the translated code's and the golden files).
+
+More of the players' code is real C functions on the tank struct (`src/game_player.c`):
+going through the tanks (2b26:1606) and through the tanks in play (2b26:1648), a
+tank's fuel (2b26:06e9: ten for each Fuel Tank and what is left of the open one) and
+burning it (2b26:0718), and the angle the status line shows (3a22:0ad4). Three more
+fields of `Tank` have names: `in_play` (0x18), `side` (0x94) and `fuel` (0xaa). The
+three that write through pointers stay traced rather than run twice (the check puts
+back only the stack around the call and the data a function owns), and the two with a
+loop go to the original on the poll clock when an interrupt is due, as the long
+division does: the first run without that had the timer's tick count one apart.
+
+The graphics library's colour (4acb:0009), point (49e8:000d) and pixel read
+(4925:0007), the game's point in a colour (3f8e:0217), the library's filled box
+(4a7d:0006) and the game's box in a colour (3f8e:011d) are C functions
+(`src/game_draw.c`) on the port's native picture (`hal_c_point`, `hal_c_getpixel` and
+`hal_c_rect` in `src/hal.c`, the same work as the native routines on arguments). The
+rewrites' 419 calls of them through the game's drawing switch (ds:eef4, eef8, ef14)
+call the C functions directly where the switch holds the game's routines and the port
+draws natively (`POINT_PTR`, `GETPIXEL_PTR`, `BOX_PTR` in `src/rewrite_impl.h`); with
+the bigger pieces, the checking mode of the native routines or another screen mode
+they make the call as before. They leave DX as the original's code does, because the
+traced code they return to can pass it on. Lines (moveto and lineto, 2777:07c1 and
+4770:0007, with the library's clipping) stay as they were.
+
+The recordings run 887 of the 1,155 translated functions, as before, and 881 of them are rewritten in C.
+Of the 268 that never run, 109 are runtime library code the game doesn't call, 19
+are the VESA driver's code for other cards, and most of the rest are error traps,
+debug output and dialog routines reached through pointers that no recording has
+found a way to.
+Checks: as before, with the two new sessions and the settings order check.
 
 ### 11. No simulated processor left
 
