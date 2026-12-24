@@ -1,0 +1,806 @@
+# defense_panel: tests/items.txt up to the first turn, then T opens the tank's
+# Automatic Defense System panel and the mouse clicks a grid over it, 16 pixels
+# across and 8 down: the parachutes, shields and guidance items, their sliders and
+# the triggers box. tests/defense_panel.cfg: as items.
+1500 key s
+2500 type Seth
+3200 key enter
+4000 key enter
+5000 key esc
+5500 key tab
+6500 key m
+7500 key enter
+10000 key down
+10150 key space
+10400 key down
+10550 key space
+10800 key down
+10950 key space
+11200 key down
+11350 key space
+11600 key down
+11750 key space
+12000 key down
+12150 key space
+12400 key down
+12550 key space
+12800 key down
+12950 key space
+13200 key down
+13350 key space
+13600 key down
+13750 key space
+14000 key down
+14150 key space
+14400 key down
+14550 key space
+14800 key down
+14950 key space
+15200 key down
+15350 key space
+15600 key down
+15750 key space
+16000 key down
+16150 key space
+16400 key down
+16550 key space
+16800 key down
+16950 key space
+17200 key down
+17350 key space
+17600 key pgdn
+18100 key down
+18250 key space
+18500 key down
+18650 key space
+18900 key down
+19050 key space
+19300 key down
+19450 key space
+19700 key down
+19850 key space
+20100 key down
+20250 key space
+20500 key down
+20650 key space
+20900 key down
+21050 key space
+21300 key down
+21450 key space
+21700 key down
+21850 key space
+22100 key tab
+22700 key space
+22950 key space
+23200 key down
+23350 key space
+23600 key space
+23850 key down
+24000 key space
+24250 key space
+24500 key down
+24650 key space
+24900 key space
+25150 key down
+25300 key space
+25550 key space
+25800 key down
+25950 key space
+26200 key space
+26450 key down
+26600 key space
+26850 key space
+27100 key down
+27250 key space
+27500 key space
+27750 key down
+27900 key space
+28150 key space
+28400 key down
+28550 key space
+28800 key space
+29050 key down
+29200 key space
+29450 key space
+29700 key down
+29850 key space
+30100 key space
+30350 key down
+30500 key space
+30750 key space
+31000 key down
+31150 key space
+31400 key space
+31650 key down
+31800 key pgdn
+32300 key space
+32550 key down
+32700 key space
+32950 key down
+33100 key space
+33350 key down
+33500 key space
+33750 key down
+33900 key space
+34150 key down
+34300 key space
+34550 key down
+34700 key space
+34950 key down
+35100 key space
+35350 key down
+35700 key u
+36500 key esc
+37000 key i
+38000 mickeys -4000 -4000
+38060 mickeys 640 480
+38200 click
+39300 key up
+39600 key down
+39900 key a
+40700 key esc
+41200 key d
+49400 key t
+50200 mickeys -4000 -4000
+50260 mickeys 80 132
+50350 click left
+50550 mickeys -4000 -4000
+50610 mickeys 112 132
+50700 click left
+50900 mickeys -4000 -4000
+50960 mickeys 144 132
+51050 click left
+51250 mickeys -4000 -4000
+51310 mickeys 176 132
+51400 click left
+51600 mickeys -4000 -4000
+51660 mickeys 208 132
+51750 click left
+51950 mickeys -4000 -4000
+52010 mickeys 240 132
+52100 click left
+52300 mickeys -4000 -4000
+52360 mickeys 272 132
+52450 click left
+52650 mickeys -4000 -4000
+52710 mickeys 304 132
+52800 click left
+53000 mickeys -4000 -4000
+53060 mickeys 336 132
+53150 click left
+53350 mickeys -4000 -4000
+53410 mickeys 368 132
+53500 click left
+53700 mickeys -4000 -4000
+53760 mickeys 400 132
+53850 click left
+54050 mickeys -4000 -4000
+54110 mickeys 432 132
+54200 click left
+54400 mickeys -4000 -4000
+54460 mickeys 464 132
+54550 click left
+54850 mickeys -4000 -4000
+54910 mickeys 80 148
+55000 click left
+55200 mickeys -4000 -4000
+55260 mickeys 112 148
+55350 click left
+55550 mickeys -4000 -4000
+55610 mickeys 144 148
+55700 click left
+55900 mickeys -4000 -4000
+55960 mickeys 176 148
+56050 click left
+56250 mickeys -4000 -4000
+56310 mickeys 208 148
+56400 click left
+56600 mickeys -4000 -4000
+56660 mickeys 240 148
+56750 click left
+56950 mickeys -4000 -4000
+57010 mickeys 272 148
+57100 click left
+57300 mickeys -4000 -4000
+57360 mickeys 304 148
+57450 click left
+57650 mickeys -4000 -4000
+57710 mickeys 336 148
+57800 click left
+58000 mickeys -4000 -4000
+58060 mickeys 368 148
+58150 click left
+58350 mickeys -4000 -4000
+58410 mickeys 400 148
+58500 click left
+58700 mickeys -4000 -4000
+58760 mickeys 432 148
+58850 click left
+59050 mickeys -4000 -4000
+59110 mickeys 464 148
+59200 click left
+59500 mickeys -4000 -4000
+59560 mickeys 80 164
+59650 click left
+59850 mickeys -4000 -4000
+59910 mickeys 112 164
+60000 click left
+60200 mickeys -4000 -4000
+60260 mickeys 144 164
+60350 click left
+60550 mickeys -4000 -4000
+60610 mickeys 176 164
+60700 click left
+60900 mickeys -4000 -4000
+60960 mickeys 208 164
+61050 click left
+61250 mickeys -4000 -4000
+61310 mickeys 240 164
+61400 click left
+61600 mickeys -4000 -4000
+61660 mickeys 272 164
+61750 click left
+61950 mickeys -4000 -4000
+62010 mickeys 304 164
+62100 click left
+62300 mickeys -4000 -4000
+62360 mickeys 336 164
+62450 click left
+62650 mickeys -4000 -4000
+62710 mickeys 368 164
+62800 click left
+63000 mickeys -4000 -4000
+63060 mickeys 400 164
+63150 click left
+63350 mickeys -4000 -4000
+63410 mickeys 432 164
+63500 click left
+63700 mickeys -4000 -4000
+63760 mickeys 464 164
+63850 click left
+64150 mickeys -4000 -4000
+64210 mickeys 80 180
+64300 click left
+64500 mickeys -4000 -4000
+64560 mickeys 112 180
+64650 click left
+64850 mickeys -4000 -4000
+64910 mickeys 144 180
+65000 click left
+65200 mickeys -4000 -4000
+65260 mickeys 176 180
+65350 click left
+65550 mickeys -4000 -4000
+65610 mickeys 208 180
+65700 click left
+65900 mickeys -4000 -4000
+65960 mickeys 240 180
+66050 click left
+66250 mickeys -4000 -4000
+66310 mickeys 272 180
+66400 click left
+66600 mickeys -4000 -4000
+66660 mickeys 304 180
+66750 click left
+66950 mickeys -4000 -4000
+67010 mickeys 336 180
+67100 click left
+67300 mickeys -4000 -4000
+67360 mickeys 368 180
+67450 click left
+67650 mickeys -4000 -4000
+67710 mickeys 400 180
+67800 click left
+68000 mickeys -4000 -4000
+68060 mickeys 432 180
+68150 click left
+68350 mickeys -4000 -4000
+68410 mickeys 464 180
+68500 click left
+68800 mickeys -4000 -4000
+68860 mickeys 80 196
+68950 click left
+69150 mickeys -4000 -4000
+69210 mickeys 112 196
+69300 click left
+69500 mickeys -4000 -4000
+69560 mickeys 144 196
+69650 click left
+69850 mickeys -4000 -4000
+69910 mickeys 176 196
+70000 click left
+70200 mickeys -4000 -4000
+70260 mickeys 208 196
+70350 click left
+70550 mickeys -4000 -4000
+70610 mickeys 240 196
+70700 click left
+70900 mickeys -4000 -4000
+70960 mickeys 272 196
+71050 click left
+71250 mickeys -4000 -4000
+71310 mickeys 304 196
+71400 click left
+71600 mickeys -4000 -4000
+71660 mickeys 336 196
+71750 click left
+71950 mickeys -4000 -4000
+72010 mickeys 368 196
+72100 click left
+72300 mickeys -4000 -4000
+72360 mickeys 400 196
+72450 click left
+72650 mickeys -4000 -4000
+72710 mickeys 432 196
+72800 click left
+73000 mickeys -4000 -4000
+73060 mickeys 464 196
+73150 click left
+73450 mickeys -4000 -4000
+73510 mickeys 80 212
+73600 click left
+73800 mickeys -4000 -4000
+73860 mickeys 112 212
+73950 click left
+74150 mickeys -4000 -4000
+74210 mickeys 144 212
+74300 click left
+74500 mickeys -4000 -4000
+74560 mickeys 176 212
+74650 click left
+74850 mickeys -4000 -4000
+74910 mickeys 208 212
+75000 click left
+75200 mickeys -4000 -4000
+75260 mickeys 240 212
+75350 click left
+75550 mickeys -4000 -4000
+75610 mickeys 272 212
+75700 click left
+75900 mickeys -4000 -4000
+75960 mickeys 304 212
+76050 click left
+76250 mickeys -4000 -4000
+76310 mickeys 336 212
+76400 click left
+76600 mickeys -4000 -4000
+76660 mickeys 368 212
+76750 click left
+76950 mickeys -4000 -4000
+77010 mickeys 400 212
+77100 click left
+77300 mickeys -4000 -4000
+77360 mickeys 432 212
+77450 click left
+77650 mickeys -4000 -4000
+77710 mickeys 464 212
+77800 click left
+78100 mickeys -4000 -4000
+78160 mickeys 80 228
+78250 click left
+78450 mickeys -4000 -4000
+78510 mickeys 112 228
+78600 click left
+78800 mickeys -4000 -4000
+78860 mickeys 144 228
+78950 click left
+79150 mickeys -4000 -4000
+79210 mickeys 176 228
+79300 click left
+79500 mickeys -4000 -4000
+79560 mickeys 208 228
+79650 click left
+79850 mickeys -4000 -4000
+79910 mickeys 240 228
+80000 click left
+80200 mickeys -4000 -4000
+80260 mickeys 272 228
+80350 click left
+80550 mickeys -4000 -4000
+80610 mickeys 304 228
+80700 click left
+80900 mickeys -4000 -4000
+80960 mickeys 336 228
+81050 click left
+81250 mickeys -4000 -4000
+81310 mickeys 368 228
+81400 click left
+81600 mickeys -4000 -4000
+81660 mickeys 400 228
+81750 click left
+81950 mickeys -4000 -4000
+82010 mickeys 432 228
+82100 click left
+82300 mickeys -4000 -4000
+82360 mickeys 464 228
+82450 click left
+82750 mickeys -4000 -4000
+82810 mickeys 80 244
+82900 click left
+83100 mickeys -4000 -4000
+83160 mickeys 112 244
+83250 click left
+83450 mickeys -4000 -4000
+83510 mickeys 144 244
+83600 click left
+83800 mickeys -4000 -4000
+83860 mickeys 176 244
+83950 click left
+84150 mickeys -4000 -4000
+84210 mickeys 208 244
+84300 click left
+84500 mickeys -4000 -4000
+84560 mickeys 240 244
+84650 click left
+84850 mickeys -4000 -4000
+84910 mickeys 272 244
+85000 click left
+85200 mickeys -4000 -4000
+85260 mickeys 304 244
+85350 click left
+85550 mickeys -4000 -4000
+85610 mickeys 336 244
+85700 click left
+85900 mickeys -4000 -4000
+85960 mickeys 368 244
+86050 click left
+86250 mickeys -4000 -4000
+86310 mickeys 400 244
+86400 click left
+86600 mickeys -4000 -4000
+86660 mickeys 432 244
+86750 click left
+86950 mickeys -4000 -4000
+87010 mickeys 464 244
+87100 click left
+87400 mickeys -4000 -4000
+87460 mickeys 80 260
+87550 click left
+87750 mickeys -4000 -4000
+87810 mickeys 112 260
+87900 click left
+88100 mickeys -4000 -4000
+88160 mickeys 144 260
+88250 click left
+88450 mickeys -4000 -4000
+88510 mickeys 176 260
+88600 click left
+88800 mickeys -4000 -4000
+88860 mickeys 208 260
+88950 click left
+89150 mickeys -4000 -4000
+89210 mickeys 240 260
+89300 click left
+89500 mickeys -4000 -4000
+89560 mickeys 272 260
+89650 click left
+89850 mickeys -4000 -4000
+89910 mickeys 304 260
+90000 click left
+90200 mickeys -4000 -4000
+90260 mickeys 336 260
+90350 click left
+90550 mickeys -4000 -4000
+90610 mickeys 368 260
+90700 click left
+90900 mickeys -4000 -4000
+90960 mickeys 400 260
+91050 click left
+91250 mickeys -4000 -4000
+91310 mickeys 432 260
+91400 click left
+91600 mickeys -4000 -4000
+91660 mickeys 464 260
+91750 click left
+92050 mickeys -4000 -4000
+92110 mickeys 80 276
+92200 click left
+92400 mickeys -4000 -4000
+92460 mickeys 112 276
+92550 click left
+92750 mickeys -4000 -4000
+92810 mickeys 144 276
+92900 click left
+93100 mickeys -4000 -4000
+93160 mickeys 176 276
+93250 click left
+93450 mickeys -4000 -4000
+93510 mickeys 208 276
+93600 click left
+93800 mickeys -4000 -4000
+93860 mickeys 240 276
+93950 click left
+94150 mickeys -4000 -4000
+94210 mickeys 272 276
+94300 click left
+94500 mickeys -4000 -4000
+94560 mickeys 304 276
+94650 click left
+94850 mickeys -4000 -4000
+94910 mickeys 336 276
+95000 click left
+95200 mickeys -4000 -4000
+95260 mickeys 368 276
+95350 click left
+95550 mickeys -4000 -4000
+95610 mickeys 400 276
+95700 click left
+95900 mickeys -4000 -4000
+95960 mickeys 432 276
+96050 click left
+96250 mickeys -4000 -4000
+96310 mickeys 464 276
+96400 click left
+96700 mickeys -4000 -4000
+96760 mickeys 80 292
+96850 click left
+97050 mickeys -4000 -4000
+97110 mickeys 112 292
+97200 click left
+97400 mickeys -4000 -4000
+97460 mickeys 144 292
+97550 click left
+97750 mickeys -4000 -4000
+97810 mickeys 176 292
+97900 click left
+98100 mickeys -4000 -4000
+98160 mickeys 208 292
+98250 click left
+98450 mickeys -4000 -4000
+98510 mickeys 240 292
+98600 click left
+98800 mickeys -4000 -4000
+98860 mickeys 272 292
+98950 click left
+99150 mickeys -4000 -4000
+99210 mickeys 304 292
+99300 click left
+99500 mickeys -4000 -4000
+99560 mickeys 336 292
+99650 click left
+99850 mickeys -4000 -4000
+99910 mickeys 368 292
+100000 click left
+100200 mickeys -4000 -4000
+100260 mickeys 400 292
+100350 click left
+100550 mickeys -4000 -4000
+100610 mickeys 432 292
+100700 click left
+100900 mickeys -4000 -4000
+100960 mickeys 464 292
+101050 click left
+101350 mickeys -4000 -4000
+101410 mickeys 80 308
+101500 click left
+101700 mickeys -4000 -4000
+101760 mickeys 112 308
+101850 click left
+102050 mickeys -4000 -4000
+102110 mickeys 144 308
+102200 click left
+102400 mickeys -4000 -4000
+102460 mickeys 176 308
+102550 click left
+102750 mickeys -4000 -4000
+102810 mickeys 208 308
+102900 click left
+103100 mickeys -4000 -4000
+103160 mickeys 240 308
+103250 click left
+103450 mickeys -4000 -4000
+103510 mickeys 272 308
+103600 click left
+103800 mickeys -4000 -4000
+103860 mickeys 304 308
+103950 click left
+104150 mickeys -4000 -4000
+104210 mickeys 336 308
+104300 click left
+104500 mickeys -4000 -4000
+104560 mickeys 368 308
+104650 click left
+104850 mickeys -4000 -4000
+104910 mickeys 400 308
+105000 click left
+105200 mickeys -4000 -4000
+105260 mickeys 432 308
+105350 click left
+105550 mickeys -4000 -4000
+105610 mickeys 464 308
+105700 click left
+106000 mickeys -4000 -4000
+106060 mickeys 80 324
+106150 click left
+106350 mickeys -4000 -4000
+106410 mickeys 112 324
+106500 click left
+106700 mickeys -4000 -4000
+106760 mickeys 144 324
+106850 click left
+107050 mickeys -4000 -4000
+107110 mickeys 176 324
+107200 click left
+107400 mickeys -4000 -4000
+107460 mickeys 208 324
+107550 click left
+107750 mickeys -4000 -4000
+107810 mickeys 240 324
+107900 click left
+108100 mickeys -4000 -4000
+108160 mickeys 272 324
+108250 click left
+108450 mickeys -4000 -4000
+108510 mickeys 304 324
+108600 click left
+108800 mickeys -4000 -4000
+108860 mickeys 336 324
+108950 click left
+109150 mickeys -4000 -4000
+109210 mickeys 368 324
+109300 click left
+109500 mickeys -4000 -4000
+109560 mickeys 400 324
+109650 click left
+109850 mickeys -4000 -4000
+109910 mickeys 432 324
+110000 click left
+110200 mickeys -4000 -4000
+110260 mickeys 464 324
+110350 click left
+110650 mickeys -4000 -4000
+110710 mickeys 80 340
+110800 click left
+111000 mickeys -4000 -4000
+111060 mickeys 112 340
+111150 click left
+111350 mickeys -4000 -4000
+111410 mickeys 144 340
+111500 click left
+111700 mickeys -4000 -4000
+111760 mickeys 176 340
+111850 click left
+112050 mickeys -4000 -4000
+112110 mickeys 208 340
+112200 click left
+112400 mickeys -4000 -4000
+112460 mickeys 240 340
+112550 click left
+112750 mickeys -4000 -4000
+112810 mickeys 272 340
+112900 click left
+113100 mickeys -4000 -4000
+113160 mickeys 304 340
+113250 click left
+113450 mickeys -4000 -4000
+113510 mickeys 336 340
+113600 click left
+113800 mickeys -4000 -4000
+113860 mickeys 368 340
+113950 click left
+114150 mickeys -4000 -4000
+114210 mickeys 400 340
+114300 click left
+114500 mickeys -4000 -4000
+114560 mickeys 432 340
+114650 click left
+114850 mickeys -4000 -4000
+114910 mickeys 464 340
+115000 click left
+115300 mickeys -4000 -4000
+115360 mickeys 80 356
+115450 click left
+115650 mickeys -4000 -4000
+115710 mickeys 112 356
+115800 click left
+116000 mickeys -4000 -4000
+116060 mickeys 144 356
+116150 click left
+116350 mickeys -4000 -4000
+116410 mickeys 176 356
+116500 click left
+116700 mickeys -4000 -4000
+116760 mickeys 208 356
+116850 click left
+117050 mickeys -4000 -4000
+117110 mickeys 240 356
+117200 click left
+117400 mickeys -4000 -4000
+117460 mickeys 272 356
+117550 click left
+117750 mickeys -4000 -4000
+117810 mickeys 304 356
+117900 click left
+118100 mickeys -4000 -4000
+118160 mickeys 336 356
+118250 click left
+118450 mickeys -4000 -4000
+118510 mickeys 368 356
+118600 click left
+118800 mickeys -4000 -4000
+118860 mickeys 400 356
+118950 click left
+119150 mickeys -4000 -4000
+119210 mickeys 432 356
+119300 click left
+119500 mickeys -4000 -4000
+119560 mickeys 464 356
+119650 click left
+119950 mickeys -4000 -4000
+120010 mickeys 80 372
+120100 click left
+120300 mickeys -4000 -4000
+120360 mickeys 112 372
+120450 click left
+120650 mickeys -4000 -4000
+120710 mickeys 144 372
+120800 click left
+121000 mickeys -4000 -4000
+121060 mickeys 176 372
+121150 click left
+121350 mickeys -4000 -4000
+121410 mickeys 208 372
+121500 click left
+121700 mickeys -4000 -4000
+121760 mickeys 240 372
+121850 click left
+122050 mickeys -4000 -4000
+122110 mickeys 272 372
+122200 click left
+122400 mickeys -4000 -4000
+122460 mickeys 304 372
+122550 click left
+122750 mickeys -4000 -4000
+122810 mickeys 336 372
+122900 click left
+123100 mickeys -4000 -4000
+123160 mickeys 368 372
+123250 click left
+123450 mickeys -4000 -4000
+123510 mickeys 400 372
+123600 click left
+123800 mickeys -4000 -4000
+123860 mickeys 432 372
+123950 click left
+124150 mickeys -4000 -4000
+124210 mickeys 464 372
+124300 click left
+124600 mickeys -4000 -4000
+124660 mickeys 80 388
+124750 click left
+124950 mickeys -4000 -4000
+125010 mickeys 112 388
+125100 click left
+125300 mickeys -4000 -4000
+125360 mickeys 144 388
+125450 click left
+125650 mickeys -4000 -4000
+125710 mickeys 176 388
+125800 click left
+126000 mickeys -4000 -4000
+126060 mickeys 208 388
+126150 click left
+126350 mickeys -4000 -4000
+126410 mickeys 240 388
+126500 click left
+126700 mickeys -4000 -4000
+126760 mickeys 272 388
+126850 click left
+127050 mickeys -4000 -4000
+127110 mickeys 304 388
+127200 click left
+127400 mickeys -4000 -4000
+127460 mickeys 336 388
+127550 click left
+127750 mickeys -4000 -4000
+127810 mickeys 368 388
+127900 click left
+128100 mickeys -4000 -4000
+128160 mickeys 400 388
+128250 click left
+128450 mickeys -4000 -4000
+128510 mickeys 432 388
+128600 click left
+128800 mickeys -4000 -4000
+128860 mickeys 464 388
+128950 click left

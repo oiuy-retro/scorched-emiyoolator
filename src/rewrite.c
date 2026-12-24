@@ -448,6 +448,7 @@ static uint8_t rw_calls_out[RW_COUNT] = { /* not const: --stack-check adds to it
 	[RW_kbd_012e] = 1, [RW_player_04bf] = 1, [RW_player_05a2] = 1, [RW_save_dlg_04ab] = 1,
 	[RW_timer_0000] = 1,
 	[RW_dlg3005_0031] = 1, [RW_shields_03d4] = 1, [RW_inventory_0283] = 1, [RW_tank_095c] = 1,
+	[RW_crt_1701] = 1, [RW_crt_175b] = 1, [RW_crt_1d6f] = 1, [RW_crt_222e] = 1, [RW_crt_231d] = 1, [RW_crt_2cfb] = 1, [RW_crt_5fef] = 1, [RW_crt_6031] = 1, [RW_crt_640b] = 1, [RW_lists_2caa] = 1, [RW_comments_004d] = 1, [RW_comments_06a5] = 1, [RW_extras_067f] = 1, [RW_extras_076e] = 1, [RW_firewall_005f] = 1, [RW_land_0cca] = 1, [RW_main_133b] = 1, [RW_team_09e2] = 1, [RW_timer_0049] = 1, [RW_dlg_4c20] = 1, [RW_overlay_06a8] = 1,
 };
 static int rw_inside, check_every;
 

@@ -23,6 +23,10 @@ lines = lines[i:]
 # the rewrite's own hook in the translated code
 if lines[0].strip().startswith('if (unlikely(rw_on) && rw_run('):
     lines = lines[2:]
+# code the translator placed before the entry (a jump target in front of it):
+# keep the jump to the entry (stage 32: 0110:231d started at 22ee without it)
+if lines and lines[0].strip() not in ('L_%s:;' % off, 'goto L_%s;' % off):
+    lines = ['\tgoto L_%s;' % off] + lines
 SEGN = {0: 'sES', 1: 'sCS', 2: 'sSS', 3: 'sDS'}
 EAB = {0: 'rBX + rSI', 1: 'rBX + rDI', 2: 'rBP + rSI', 3: 'rBP + rDI', 4: 'rSI', 5: 'rDI', 6: 'rBP', 7: 'rBX'}
 
