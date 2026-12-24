@@ -1667,26 +1667,13 @@ L_11f2:;
 	return retf();
 }
 
-/* 2b26:11f6: a players routine (player.cpp) (no calls) */
+/* 2b26:11f6 int tank_countdown(Tank far *t): game_tank_countdown */
 int rw_player_11f6(void)
 {
-	push16(rBP);
-	rBP = rSP;
-	STACK_CHECK(4, 0x1204);
-	les_bx(0x6);
-	{ uint32_t A = LIN(sES, (uint16_t)(rBX + 0x0096)); (void)alu_sub(rd16(A), 0x0, 0, 2, 0x3f); }
-	IC(3);
-	if (cond(5))
-		goto L_1213;
-	rAX = (uint16_t)alu_logic((uint32_t)(rAX) ^ (uint32_t)(rAX), 2, 0x3f);
-	rBP = pop16();
-	IC(3);
-	return retf();
-L_1213:;
-	les_bx(0x6);
-	rAX = ESW(0x98);
-	rBP = pop16();
-	IC(4);
+	if (rd16(DSA(0x519a)) <= (uint16_t)(rSP - 2)) /* its stack check would fire: the original */
+		return 0;
+	game_logic_bp_stack(rSP);
+	rAX = (uint16_t)game_tank_countdown(tank_at(rds16(SSA((uint16_t)(rSP + 0x6))), rds16(SSA((uint16_t)(rSP + 0x4)))));
 	return retf();
 }
 
@@ -2072,24 +2059,15 @@ L_152d:;
 	return retf();
 }
 
-/* 2b26:15e3: a players routine (player.cpp) (no calls) */
+/* 2b26:15e3 void tank_set_countdown(Tank far *t, int n): game_tank_set_countdown; DX left with n, never below 0 */
 int rw_player_15e3(void)
 {
-	push16(rBP);
-	rBP = rSP;
-	rDX = BPW(0xa);
-	STACK_CHECK(5, 0x15f4);
-	rDX = (uint16_t)alu_logic((uint32_t)(rDX) | (uint32_t)(rDX), 2, 0x3f);
-	IC(2);
-	if (cond(13))
-		goto L_15fa;
-	rDX = (uint16_t)alu_logic((uint32_t)(rDX) ^ (uint32_t)(rDX), 2, 0x3f);
-	IC(1);
-L_15fa:;
-	les_bx(0x6);
-	SET_ESW(0x98, rDX);
-	rBP = pop16();
-	IC(4);
+	int16_t n = (int16_t)rds16(SSA((uint16_t)(rSP + 0x8)));
+	if (rd16(DSA(0x519a)) <= (uint16_t)(rSP - 2)) /* its stack check would fire: the original */
+		return 0;
+	game_logic_bp_stack(rSP);
+	game_tank_set_countdown(tank_at(rds16(SSA((uint16_t)(rSP + 0x6))), rds16(SSA((uint16_t)(rSP + 0x4)))), n);
+	rDX = (uint16_t)(n < 0 ? 0 : n);
 	return retf();
 }
 
@@ -2098,6 +2076,7 @@ int rw_player_1606(void)
 {
 	if (rd16(DSA(0x519a)) <= (uint16_t)(rSP - 2)) /* its stack check would fire: the original */
 		return 0;
+	game_logic_bp_stack(rSP); /* its frame's bp, as the original leaves it */
 	rAX = (uint16_t)game_next_tank(FP(rds16(SSA((uint16_t)(rSP + 0x6))), rds16(SSA((uint16_t)(rSP + 0x4)))), FP(rds16(SSA((uint16_t)(rSP + 0xa))), rds16(SSA((uint16_t)(rSP + 0x8)))));
 	return retf();
 }
@@ -2109,6 +2088,7 @@ int rw_player_1648(void)
 	 * which the original's loop takes at its backward jump: the original */
 	if (rd16(DSA(0x519a)) <= (uint16_t)(rSP - 2) || lib_due())
 		return 0;
+	game_logic_bp_stack(rSP); /* its frame's bp, as the original leaves it */
 	rAX = (uint16_t)game_next_tank_in_play(FP(rds16(SSA((uint16_t)(rSP + 0x6))), rds16(SSA((uint16_t)(rSP + 0x4)))), FP(rds16(SSA((uint16_t)(rSP + 0xa))), rds16(SSA((uint16_t)(rSP + 0x8)))));
 	return retf();
 }
@@ -2382,187 +2362,40 @@ L_1912:;
 	return retf();
 }
 
-/* 2b26:198d: a players routine (player.cpp) (calls 1e1b:00da, 1915; calls through a pointer) */
+/* 2b26:198d int tanks_are_enemies(Tank far *a, Tank far *b): game_tanks_are_enemies */
 int rw_player_198d(void)
 {
-	push16(rBP);
-	rBP = rSP;
-	STACK_CHECK(4, 0x199b);
-	les_bx(0x6);
-	rAX = ESW(0xa0);
-	les_bx(0xa);
-	{ (void)alu_sub(rAX, ESW(0xa0), 0, 2, 0x8); }
-	IC(5);
-	if (cond(5))
-		goto L_19af;
-	IC(1);
-	goto L_1a12;
-L_19af:;
-	rBX = DGW(DG_CFG_TEAM_MODE);
-	{ (void)alu_sub(rBX, 0x3, 0, 2, 0x3f); }
-	IC(3);
-	if (cond(7))
-		goto L_1a01;
-	rBX = (uint16_t)alu_add(rBX, rBX, 0, 2, 0x3f);
-	IC(2);
-	{ uint16_t t = rd16(LIN(sCS, (uint16_t)(rBX + 0x1a18)));
-	switch (t) {
-	case 0x19bf:
-		goto L_19bf;
-	case 0x19c1:
-		goto L_19c1;
-	case 0x19da:
-		goto L_19da;
-	default: break;
-	}
-	return jump_any(0x2b26, t); }
-L_19bf:;
-	IC(1);
-	goto L_19e3;
-L_19c1:;
-	les_bx(0x6);
-	rAX = ESW(0x30);
-	les_bx(0xa);
-	{ (void)alu_sub(rAX, ESW(0x30), 0, 2, 0x3f); }
-	IC(5);
-	if (cond(4))
-		goto L_19d6;
-	rAX = 0x1;
-	IC(2);
-	goto L_19d8;
-L_19d6:;
-	rAX = (uint16_t)alu_logic((uint32_t)(rAX) ^ (uint32_t)(rAX), 2, 0x3f);
-	IC(1);
-L_19d8:;
-	IC(1);
-	goto L_19ff;
-L_19da:;
-	IC(2);
-	CALL_OWN(0x1915, 0x19de);
-	{ (void)alu_sub(rAX, 0x1, 0, 2, 0x3f); }
-	IC(2);
-	if (cond(5))
-		goto L_19e8;
-L_19e3:;
-	rAX = 0x1;
-	rBP = pop16();
-	IC(3);
-	return retf();
-L_19e8:;
-	les_bx(0x6);
-	rAX = ESW(0x30);
-	les_bx(0xa);
-	{ (void)alu_sub(rAX, ESW(0x30), 0, 2, 0x3f); }
-	IC(5);
-	if (cond(4))
-		goto L_19fd;
-	rAX = 0x1;
-	IC(2);
-	goto L_19ff;
-L_19fd:;
-	rAX = (uint16_t)alu_logic((uint32_t)(rAX) ^ (uint32_t)(rAX), 2, 0x3f);
-	IC(1);
-L_19ff:;
-	rBP = pop16();
-	IC(2);
-	return retf();
-L_1a01:;
-	push16(0);
-	push16(0x235);
-	push16(sDS);
-	push16(0x5854);
-	IC(5);
-	CALLF(0x1e1b, 0x00da, 0x1a0f);
-	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x0);
-	IC(1);
-L_1a12:;
-	rAX = (uint16_t)alu_logic((uint32_t)(rAX) ^ (uint32_t)(rAX), 2, 0x3f);
-	rBP = pop16();
-	IC(3);
+	int16_t r;
+	if (rd16(DSA(0x519a)) <= (uint16_t)(rSP - 2)) /* its stack check would fire: the original */
+		return 0;
+	r = game_tanks_are_enemies(tank_at(rds16(SSA((uint16_t)(rSP + 0x6))), rds16(SSA((uint16_t)(rSP + 0x4)))), tank_at(rds16(SSA((uint16_t)(rSP + 0xa))), rds16(SSA((uint16_t)(rSP + 0x8)))));
+	if (r < 0) /* Vicious teams, or its error trap: the original */
+		return 0;
+	game_logic_bp_stack(rSP);
+	rAX = (uint16_t)r;
 	return retf();
 }
 
-/* 2b26:1a20: a players routine (player.cpp) (calls through a pointer) */
+/* 2b26:1a20 void count_near_colour(int x, int y): game_count_near_colour */
 int rw_player_1a20(void)
 {
-	push16(rBP);
-	rBP = rSP;
-	push16(rSI);
-	push16(rDI);
-	STACK_CHECK(6, 0x1a30);
-	push16(BPW(0x8));
-	push16(BPW(0x6));
-	IC(3);
-	GETPIXEL_PTR(0x1a3a);
-	rSP = (uint16_t)alu_add(rSP, 0x4, 0, 2, 0x0);
-	rDI = rAX;
-	{ (void)alu_sub(rDI, 0x50, 0, 2, 0x3f); }
-	IC(4);
-	if (cond(13))
-		goto L_1a47;
-	IC(1);
-	goto L_1ad4;
-L_1a47:;
-	rBX = rDI;
-	rBX = (uint16_t)alu_imul(rBX, 0x3, 2, 0x0);
-	rAL = (uint8_t)(rd8(LIN(sDS, (uint16_t)(rBX + 0xdd5e))));
-	rAH = (uint8_t)(0x0);
-	les_bx_ds(DG_CUR_TANK);
-	rAX = (uint16_t)alu_sub(rAX, TANK_ES->red, 0, 2, 0x0);
-	rBX = rDI;
-	rBX = (uint16_t)alu_imul(rBX, 0x3, 2, 0x0);
-	rDL = (uint8_t)(rd8(LIN(sDS, (uint16_t)(rBX + 0xdd5e))));
-	rDH = (uint8_t)(0x0);
-	les_bx_ds(DG_CUR_TANK);
-	rDX = (uint16_t)alu_sub(rDX, TANK_ES->red, 0, 2, 0x0);
-	alu_mul1(1, rDX, 2, 0x0);
-	rBX = rDI;
-	rBX = (uint16_t)alu_imul(rBX, 0x3, 2, 0x0);
-	rDL = (uint8_t)(rd8(LIN(sDS, (uint16_t)(rBX + 0xdd5f))));
-	rDH = (uint8_t)(0x0);
-	les_bx_ds(DG_CUR_TANK);
-	rDX = (uint16_t)alu_sub(rDX, TANK_ES->green, 0, 2, 0x0);
-	rBX = rDI;
-	rBX = (uint16_t)alu_imul(rBX, 0x3, 2, 0x0);
-	rBL = (uint8_t)(rd8(LIN(sDS, (uint16_t)(rBX + 0xdd5f))));
-	rBH = (uint8_t)(0x0);
-	{ uint32_t A = DSA(DG_CUR_TANK); uint16_t o_ = rd16(A), s_ = rd16(A + 2); rSI = o_; sES = s_; }
-	rBX = (uint16_t)alu_sub(rBX, rd16(LIN(sES, (uint16_t)(rSI + 0x001e))), 0, 2, 0x0);
-	push16(rAX);
-	rAX = rDX;
-	alu_mul1(1, rBX, 2, 0x0);
-	rDX = pop16();
-	rDX = (uint16_t)alu_add(rDX, rAX, 0, 2, 0x0);
-	rBX = rDI;
-	rBX = (uint16_t)alu_imul(rBX, 0x3, 2, 0x0);
-	rAL = (uint8_t)(rd8(LIN(sDS, (uint16_t)(rBX + 0xdd60))));
-	rAH = (uint8_t)(0x0);
-	les_bx_ds(DG_CUR_TANK);
-	rAX = (uint16_t)alu_sub(rAX, TANK_ES->blue, 0, 2, 0x0);
-	rBX = rDI;
-	rBX = (uint16_t)alu_imul(rBX, 0x3, 2, 0x0);
-	rBL = (uint8_t)(rd8(LIN(sDS, (uint16_t)(rBX + 0xdd60))));
-	rBH = (uint8_t)(0x0);
-	{ uint32_t A = DSA(DG_CUR_TANK); uint16_t o_ = rd16(A), s_ = rd16(A + 2); rSI = o_; sES = s_; }
-	rBX = (uint16_t)alu_sub(rBX, rd16(LIN(sES, (uint16_t)(rSI + 0x0020))), 0, 2, 0x0);
-	push16(rDX);
-	alu_mul1(1, rBX, 2, 0x0);
-	rDX = pop16();
-	rDX = (uint16_t)alu_add(rDX, rAX, 0, 2, 0x0);
-	{ (void)alu_sub(rDX, 0x64, 0, 2, 0x3f); }
-	IC(48);
-	if (cond(15))
-		goto L_1ad2;
-	{ uint32_t A = DSA(0x581e); uint32_t r = alu_inc(rd16(A), 2, 0x3e); wr16(A, (uint16_t)(r)); }
-	IC(1);
-L_1ad2:;
-	IC(1);
-	goto L_1ad4;
-L_1ad4:;
-	rDI = pop16();
-	rSI = pop16();
-	rBP = pop16();
-	IC(4);
+	int16_t x = (int16_t)rds16(SSA((uint16_t)(rSP + 0x4))), y = (int16_t)rds16(SSA((uint16_t)(rSP + 0x6)));
+	int c;
+	if (rd16(DSA(0x519a)) <= (uint16_t)(rSP - 6)) /* its stack check would fire: the original */
+		return 0;
+	game_dx_set = 0;
+	c = game_count_near_colour(x, y);
+	if (c < 0) /* the pixel read is the original's: so is all of it */
+		return 0;
+	game_logic_pixel_stack(rSP, x, y, 0x2b26, 0x1a3a, 1);
+	GAME_DX();
+	rAX = (uint16_t)c;
+	if (c >= 0x50) {
+		uint16_t ax, dx;
+		game_near_colour_leaves(c, &ax, &dx);
+		rAX = ax;
+		rDX = dx;
+	}
 	return retf();
 }
 

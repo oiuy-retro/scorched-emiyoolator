@@ -16620,172 +16620,35 @@ L_023d:;
 	return retf();
 }
 
-/* 326d:0241: a shark routine (no calls) */
+/* 326d:0241 void shark_step(Tank far *t): game_shark_step */
 int rw_shark_0241(void)
 {
-	enter(0x8);
-	STACK_CHECK(3, 0x0250);
-	(void)alu_sub(DGW(0x5154), 0x0, 0, 2, 0x3f);
-	IC(2);
-	if (cond(4))
-		goto L_0265;
-	(void)alu_sub(DGW(0x5154), 0x4, 0, 2, 0x8);
-	IC(2);
-	if (cond(4))
-		goto L_0267;
-	(void)alu_sub(DGW(0x5154), 0x3, 0, 2, 0x3f);
-	IC(2);
-	if (cond(4))
-		goto L_0267;
-L_0265:;
-	leave();
-	IC(2);
-	return retf();
-L_0267:;
-	les_bx(0x6);
-	{ uint32_t A = LIN(sES, (uint16_t)(rBX + 0x00ae)); uint16_t o_ = rd16(A), s_ = rd16(A + 2); rBX = o_; sES = s_; }
-	{ uint32_t A = LIN(sES, (uint16_t)(rBX + 0x0018)); (void)alu_sub(rd16(A), 0x0, 0, 2, 0x3f); }
-	IC(4);
-	if (cond(5))
-		goto L_0278;
-	leave();
-	IC(2);
-	return retf();
-L_0278:;
-	les_bx(0x6);
-	rAX = ESW(0xe);
-	les_bx(0x6);
-	rAX = (uint16_t)alu_sub(rAX, ESW(0xe), 0, 2, 0x0);
-	SET_BPW(-0x6, rAX);
-	rAX = BPW(-0x6);
-	rDX = (rAX & 0x8000) ? 0xFFFF : 0;
-	rAX = (uint16_t)alu_logic((uint32_t)(rAX) ^ (uint32_t)(rDX), 2, 0x0);
-	rAX = (uint16_t)alu_sub(rAX, rDX, 0, 2, 0x0);
-	SET_BPW(-0x2, rAX);
-	les_bx(0x6);
-	rAX = ESW(0xe);
-	rAX = (uint16_t)alu_sub(rAX, DGW(0xe346), 0, 2, 0x0);
-	SET_BPW(-0x8, rAX);
-	rAX = BPW(-0x8);
-	rDX = (rAX & 0x8000) ? 0xFFFF : 0;
-	rAX = (uint16_t)alu_logic((uint32_t)(rAX) ^ (uint32_t)(rDX), 2, 0x0);
-	rAX = (uint16_t)alu_sub(rAX, rDX, 0, 2, 0x0);
-	SET_BPW(-0x4, rAX);
-	les_bx(0x6);
-	{ uint32_t A = LIN(sES, (uint16_t)(rBX + 0x0038)); uint32_t r = alu_inc(rd16(A), 2, 0x0); wr16(A, (uint16_t)(r)); }
-	les_bx(0x6);
-	{ uint32_t A = LIN(sES, (uint16_t)(rBX + 0x0038)); (void)alu_sub(rd16(A), 0x4, 0, 2, 0x3f); }
-	IC(24);
-	if (cond(14))
-		goto L_02da;
-	les_bx(0x6);
-	SET_ESW(0x38, 0x0);
-	les_bx(0x6);
-	SET_ESW(0xb0, 0x0);
-	SET_ESW(0xae, 0x0);
-	leave();
-	IC(7);
-	return retf();
-L_02da:;
-	rAX = BPW(-0x4);
-	{ (void)alu_sub(rAX, BPW(-0x2), 0, 2, 0x38); }
-	IC(3);
-	if (cond(14))
-		goto L_0308;
-	les_bx(0x6);
-	{ uint32_t A = LIN(sES, (uint16_t)(rBX + 0x0032)); uint32_t r = alu_inc(rd16(A), 2, 0x0); wr16(A, (uint16_t)(r)); }
-	les_bx(0x6);
-	{ uint32_t A = LIN(sES, (uint16_t)(rBX + 0x0032)); (void)alu_sub(rd16(A), 0x5a, 0, 2, 0x3f); }
-	IC(5);
-	if (cond(5))
-		goto L_0306;
-	les_bx(0x6);
-	SET_ESW(0xb0, 0x0);
-	SET_ESW(0xae, 0x0);
-	leave();
-	IC(5);
-	return retf();
-L_0306:;
-	leave();
-	IC(2);
-	return retf();
-L_0308:;
-	les_bx(0x6);
-	{ uint32_t A = LIN(sES, (uint16_t)(rBX + 0x00ae)); uint16_t o_ = rd16(A), s_ = rd16(A + 2); rBX = o_; sES = s_; }
-	rAX = ESW(0x10);
-	{ (void)alu_sub(rAX, DGW(0xe348), 0, 2, 0x3f); }
-	IC(5);
-	if (cond(14))
-		goto L_031c;
-	leave();
-	IC(2);
-	return retf();
-L_031c:;
-	les_bx(0x6);
-	{ uint32_t A = LIN(sES, (uint16_t)(rBX + 0x0032)); (void)alu_sub(rd16(A), 0x0, 0, 2, 0x3f); }
-	IC(3);
-	if (cond(5))
-		goto L_0339;
-	les_bx(0x6);
-	SET_ESW(0xb0, 0x0);
-	SET_ESW(0xae, 0x0);
-	leave();
-	IC(5);
-	return retf();
-L_0339:;
-	les_bx(0x6);
-	{ uint32_t A = LIN(sES, (uint16_t)(rBX + 0x0032)); uint32_t r = alu_dec(rd16(A), 2, 0x3e); wr16(A, (uint16_t)(r)); }
-	leave();
-	IC(4);
+	uint16_t ax = rAX, dx = rDX;
+	if (rd16(DSA(0x519a)) <= (uint16_t)(rSP - 10)) /* its stack check would fire: the original */
+		return 0;
+	game_shark_step_leaves(rSP, tank_at(rds16(SSA((uint16_t)(rSP + 0x6))), rds16(SSA((uint16_t)(rSP + 0x4)))), &ax, &dx);
+	game_shark_step(tank_at(rds16(SSA((uint16_t)(rSP + 0x6))), rds16(SSA((uint16_t)(rSP + 0x4)))));
+	rAX = ax;
+	rDX = dx;
 	return retf();
 }
 
 /* ---- 331d (ai_331d): computer player helper (called by shark.cpp) ---- */
 
-/* 331d:0004: a ai_331d routine (calls through a pointer) */
+/* 331d:0004 int line_step(int x, int y): game_line_step */
 int rw_ai_331d_0004(void)
 {
-	push16(rBP);
-	rBP = rSP;
-	push16(rSI);
-	STACK_CHECK(5, 0x0013);
-	push16(BPW(0x8));
-	push16(BPW(0x6));
-	IC(3);
-	GETPIXEL_PTR(0x001d);
-	rSP = (uint16_t)alu_add(rSP, 0x4, 0, 2, 0x0);
-	rSI = rAX;
-	{ (void)alu_sub(rSI, 0x50, 0, 2, 0x30); }
-	IC(4);
-	if (cond(12))
-		goto L_0031;
-	{ (void)alu_sub(rSI, 0x68, 0, 2, 0x38); }
-	IC(2);
-	if (cond(15))
-		goto L_0031;
-	rAX = 0x1;
-	IC(2);
-	goto L_0033;
-L_0031:;
-	rAX = (uint16_t)alu_logic((uint32_t)(rAX) ^ (uint32_t)(rAX), 2, 0x0);
-	IC(1);
-L_0033:;
-	rAX = (uint16_t)alu_logic((uint32_t)(rAX) | (uint32_t)(rAX), 2, 0x3f);
-	IC(2);
-	if (cond(4))
-		goto L_0041;
-	SET_DGW(0xec8a, 0x0);
-	rAX = (uint16_t)alu_logic((uint32_t)(rAX) ^ (uint32_t)(rAX), 2, 0x3f);
-	IC(3);
-	goto L_0046;
-L_0041:;
-	rAX = 0x1;
-	IC(2);
-	goto L_0046;
-L_0046:;
-	rSI = pop16();
-	rBP = pop16();
-	IC(3);
+	int16_t x = (int16_t)rds16(SSA((uint16_t)(rSP + 0x4))), y = (int16_t)rds16(SSA((uint16_t)(rSP + 0x6)));
+	int r;
+	if (rd16(DSA(0x519a)) <= (uint16_t)(rSP - 4)) /* its stack check would fire: the original */
+		return 0;
+	game_dx_set = 0;
+	r = game_line_step(x, y);
+	if (r < 0) /* the pixel read is the original's: so is all of it */
+		return 0;
+	game_logic_pixel_stack(rSP, x, y, 0x331d, 0x001d, 0);
+	GAME_DX();
+	rAX = (uint16_t)r;
 	return retf();
 }
 
@@ -22035,92 +21898,16 @@ L_0338:;
 	return retf();
 }
 
-/* 3c7b:033c: a ai_3c7b routine (no calls) */
+/* 3c7b:033c void ai_correct(Tank far *t): game_ai_correct */
 int rw_ai_3c7b_033c(void)
 {
-	enter(0x8);
-	STACK_CHECK(3, 0x034b);
-	les_bx(0x6);
-	rAX = ESW(0xe);
-	les_bx(0x6);
-	{ uint32_t A = LIN(sES, (uint16_t)(rBX + 0x00ae)); uint16_t o_ = rd16(A), s_ = rd16(A + 2); rBX = o_; sES = s_; }
-	rAX = (uint16_t)alu_sub(rAX, ESW(0xe), 0, 2, 0x0);
-	SET_BPW(-0x6, rAX);
-	rAX = BPW(-0x6);
-	rDX = (rAX & 0x8000) ? 0xFFFF : 0;
-	rAX = (uint16_t)alu_logic((uint32_t)(rAX) ^ (uint32_t)(rDX), 2, 0x0);
-	rAX = (uint16_t)alu_sub(rAX, rDX, 0, 2, 0x0);
-	SET_BPW(-0x2, rAX);
-	les_bx(0x6);
-	rAX = ESW(0xe);
-	rAX = (uint16_t)alu_sub(rAX, DGW(0xe346), 0, 2, 0x0);
-	SET_BPW(-0x8, rAX);
-	rAX = BPW(-0x8);
-	rDX = (rAX & 0x8000) ? 0xFFFF : 0;
-	rAX = (uint16_t)alu_logic((uint32_t)(rAX) ^ (uint32_t)(rDX), 2, 0x0);
-	rAX = (uint16_t)alu_sub(rAX, rDX, 0, 2, 0x0);
-	SET_BPW(-0x4, rAX);
-	rAX = BPW(-0x4);
-	{ (void)alu_sub(rAX, BPW(-0x2), 0, 2, 0x38); }
-	IC(23);
-	if (cond(14))
-		goto L_0397;
-	les_bx(0x6);
-	{ uint32_t A = LIN(sES, (uint16_t)(rBX + 0x0034)); uint32_t r = alu_sub(rd16(A), 0xa, 0, 2, 0x3f); wr16(A, (uint16_t)(r)); }
-	leave();
-	IC(4);
-	return retf();
-L_0397:;
-	les_bx(0x6);
-	{ uint32_t A = LIN(sES, (uint16_t)(rBX + 0x00ae)); uint16_t o_ = rd16(A), s_ = rd16(A + 2); rBX = o_; sES = s_; }
-	rAX = ESW(0x10);
-	{ (void)alu_sub(rAX, DGW(0xe348), 0, 2, 0x38); }
-	IC(5);
-	if (cond(14))
-		goto L_03f2;
-	(void)alu_sub(DGW(0x50d8), 0x0, 0, 2, 0x8);
-	IC(2);
-	if (cond(4))
-		goto L_03c2;
-	rAX = DGW(0xef40);
-	rAX = (uint16_t)alu_add(rAX, DGW(0xef38), 0, 2, 0x0);
-	rDX = (rAX & 0x8000) ? 0xFFFF : 0;
-	rAX = (uint16_t)alu_sub(rAX, rDX, 0, 2, 0x0);
-	rAX = (uint16_t)alu_shift(26, rAX, 1, 2, 0x0);
-	{ (void)alu_sub(rAX, DGW(0xe348), 0, 2, 0x30); }
-	IC(7);
-	if (cond(13))
-		goto L_03e8;
-L_03c2:;
-	les_bx(0x6);
-	{ uint32_t A = LIN(sES, (uint16_t)(rBX + 0x0032)); (void)alu_sub(rd16(A), 0x55, 0, 2, 0x30); }
-	IC(3);
-	if (cond(13))
-		goto L_03d6;
-	les_bx(0x6);
-	{ uint32_t A = LIN(sES, (uint16_t)(rBX + 0x0032)); uint32_t r = alu_add(rd16(A), 0x2, 0, 2, 0x0); wr16(A, (uint16_t)(r)); }
-	IC(3);
-	goto L_03e8;
-L_03d6:;
-	les_bx(0x6);
-	{ uint32_t A = LIN(sES, (uint16_t)(rBX + 0x0032)); (void)alu_sub(rd16(A), 0x5f, 0, 2, 0x38); }
-	IC(3);
-	if (cond(14))
-		goto L_03e8;
-	les_bx(0x6);
-	{ uint32_t A = LIN(sES, (uint16_t)(rBX + 0x0032)); uint32_t r = alu_sub(rd16(A), 0x2, 0, 2, 0x0); wr16(A, (uint16_t)(r)); }
-	IC(2);
-L_03e8:;
-	les_bx(0x6);
-	{ uint32_t A = LIN(sES, (uint16_t)(rBX + 0x0034)); uint32_t r = alu_add(rd16(A), 0xa, 0, 2, 0x3f); wr16(A, (uint16_t)(r)); }
-	leave();
-	IC(4);
-	return retf();
-L_03f2:;
-	les_bx(0x6);
-	{ uint32_t A = LIN(sES, (uint16_t)(rBX + 0x0034)); uint32_t r = alu_add(rd16(A), 0xa, 0, 2, 0x3f); wr16(A, (uint16_t)(r)); }
-	leave();
-	IC(4);
+	uint16_t ax = rAX, dx = rDX;
+	if (rd16(DSA(0x519a)) <= (uint16_t)(rSP - 10)) /* its stack check would fire: the original */
+		return 0;
+	game_ai_correct_leaves(rSP, tank_at(rds16(SSA((uint16_t)(rSP + 0x6))), rds16(SSA((uint16_t)(rSP + 0x4)))), &ax, &dx);
+	game_ai_correct(tank_at(rds16(SSA((uint16_t)(rSP + 0x6))), rds16(SSA((uint16_t)(rSP + 0x4)))));
+	rAX = ax;
+	rDX = dx;
 	return retf();
 }
 

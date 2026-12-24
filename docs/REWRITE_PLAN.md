@@ -915,6 +915,42 @@ to the shop at its round's end and, like the other shop sessions, catches the
 last frame are compared there.
 Checks: as before, on 24 recordings.
 
+*Stage 34: game logic as C.* The game's small decisions for players, teams and computer
+players are real C functions on the tanks' records and the game's data
+(`src/game_logic.c`): whether a tank is a computer player (2b26:06be), a tank's countdown
+and setting it (2b26:11f6, 2b26:15e3), whether two tanks fight (2b26:198d: never a tank
+itself, everyone with no teams, other teams with Standard or Corporate teams), the pixel
+steps along a line that count points near the current tank's colour and that stop a
+computer player's line of sight at a tank's colour (2b26:1a20, 331d:0004), whether an item
+is a guidance item (1f60:0ec1), a computer player's correction after a shot (3c7b:033c:
+power down 10 when the shot ended further away than its target, else up 10, and its angle
+2 nearer to 85 to 95 when the target is lower), the step of shark.cpp's computer player (inferred: the Poolshark) with the walls set to
+3 or 4 (326d:0241), whether the round goes on for the teams (3b5c:0008) and each team's
+number of tanks (3b5c:018c). `Tank` has its first word named: `kind` (0 and 1, inferred to
+be people). They leave the stack below the stack pointer and AX and DX as the original's
+code does (the second half of `src/game_logic.c`), and so do the players' routines of stage
+28 now; `scripts/stack-check.sh` compares all of them call by call with the original's in
+every session. Vicious teams (TEAM_MODE 3: whether one team is left, through 2b26:1915,
+which no recording reaches), the game's error trap for a team out of range, a pixel the
+port doesn't read natively and, for the two team routines' loops, an interrupt due on the
+poll clock are left to the original's code.
+
+Found on the way, the game's own and kept: shark.cpp's step works out its distance to its
+target from its own place twice (both [bp+6]), so that distance is always 0 and it turns 1
+further after any shot that didn't end exactly at its own x; and 3b5c:0008 counts a
+team at or above MAXPLAYERS in a stack word it never cleared (the C leaves that word as the
+original does).
+
+What stays translated code, and why: a round (1b5a:0b1f, 1b5a:1349 and the falling and
+settling of 1b5a), a turn (3359:000f, 3359:03d6, 29c5:0000 and the status line), the
+computer players' aiming (326d:000c, 331d:007e, 35c2, 3c7b:0007, 3c7b:00fe, the flight they
+try in 1f60:05e9) and the scoring (31a8, on the big numbers of 0c07). Each calls drawing,
+sound, the dialogs or the floating point routines that are still translated code, and a C
+function can't call those yet: a call leaves the original's frame, return address and
+locals on the stack, which the callee and later code read, so it needs a way for C to make
+such a call with the frame as the original's (a next step).
+Checks: as before, on 24 recordings, with the stack comparison covering the 16 routines.
+
 ### 11. No simulated processor left
 
 When the coverage report shows no translated function runs in any recording, the

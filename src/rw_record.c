@@ -57,30 +57,15 @@ L_00ec:;
 
 /* ---- 1f60 (physics): floating point movement ---- */
 
-/* 1f60:0ec1: asked by the battle inventory about an item that is not a shield */
+/* 1f60:0ec1 int is_guidance(int item): game_is_guidance; DX left with the item */
 int rw_physics_0ec1(void)
 {
-	push16(rBP);
-	rBP = rSP;
-	rDX = BPW(0x6);
-	STACK_CHECK(5, 0x0ed2);
-	(void)alu_sub(DGW(0xd548), rDX, 0, 2, 0x30);
-	IC(2);
-	if (cond(13))
-		goto L_0ee3;
-	{ (void)alu_sub(rDX, DGW(0xd552), 0, 2, 0x3f); }
-	IC(2);
-	if (cond(15))
-		goto L_0ee3;
-	rAX = 0x1;
-	IC(2);
-	goto L_0ee5;
-L_0ee3:;
-	rAX = (uint16_t)alu_logic((uint32_t)(rAX) ^ (uint32_t)(rAX), 2, 0x3f);
-	IC(1);
-L_0ee5:;
-	rBP = pop16();
-	IC(2);
+	int16_t item = (int16_t)rds16(SSA((uint16_t)(rSP + 0x4)));
+	if (rd16(DSA(0x519a)) <= (uint16_t)(rSP - 2)) /* its stack check would fire: the original */
+		return 0;
+	game_logic_bp_stack(rSP);
+	rAX = (uint16_t)game_is_guidance(item);
+	rDX = (uint16_t)item;
 	return retf();
 }
 

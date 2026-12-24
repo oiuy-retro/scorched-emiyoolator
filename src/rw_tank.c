@@ -1366,6 +1366,7 @@ int rw_tank_0ad4(void)
 {
 	if (rd16(DSA(0x519a)) <= (uint16_t)(rSP - 2)) /* its stack check would fire: the original */
 		return 0;
+	game_logic_bp_stack(rSP); /* its frame's bp, as the original leaves it */
 	rAX = rDX = (uint16_t)game_shown_angle();
 	return retf();
 }

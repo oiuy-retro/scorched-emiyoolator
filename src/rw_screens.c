@@ -6864,32 +6864,13 @@ L_1611:;
 
 /* ---- 2b26 (player): source file player.cpp: the players ---- */
 
-/* 2b26:06be: a player routine (no calls) */
+/* 2b26:06be int tank_is_computer(Tank far *t): game_tank_is_computer */
 int rw_player_06be(void)
 {
-	push16(rBP);
-	rBP = rSP;
-	STACK_CHECK(4, 0x06cc);
-	les_bx(0x6);
-	{ uint32_t A = LIN(sES, rBX); (void)alu_sub(rd16(A), 0x0, 0, 2, 0x8); }
-	IC(3);
-	if (cond(4))
-		goto L_06de;
-	les_bx(0x6);
-	{ uint32_t A = LIN(sES, rBX); (void)alu_sub(rd16(A), 0x1, 0, 2, 0x3f); }
-	IC(3);
-	if (cond(5))
-		goto L_06e2;
-L_06de:;
-	rAX = (uint16_t)alu_logic((uint32_t)(rAX) ^ (uint32_t)(rAX), 2, 0x3f);
-	IC(2);
-	goto L_06e5;
-L_06e2:;
-	rAX = 0x1;
-	IC(1);
-L_06e5:;
-	rBP = pop16();
-	IC(2);
+	if (rd16(DSA(0x519a)) <= (uint16_t)(rSP - 2)) /* its stack check would fire: the original */
+		return 0;
+	game_logic_bp_stack(rSP);
+	rAX = (uint16_t)game_tank_is_computer(tank_at(rds16(SSA((uint16_t)(rSP + 0x6))), rds16(SSA((uint16_t)(rSP + 0x4)))));
 	return retf();
 }
 
@@ -6900,6 +6881,7 @@ int rw_player_0718(void)
 	 * which the original's loop takes at its backward jump: the original */
 	if (rd16(DSA(0x519a)) <= (uint16_t)(rSP - 2) || lib_due())
 		return 0;
+	game_logic_bp_stack(rSP); /* its frame's bp, as the original leaves it */
 	game_tank_burn_fuel(tank_at(rds16(SSA((uint16_t)(rSP + 0x6))), rds16(SSA((uint16_t)(rSP + 0x4)))), (int16_t)rds16(SSA((uint16_t)(rSP + 0x8))));
 	return retf();
 }

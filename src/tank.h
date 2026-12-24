@@ -20,7 +20,8 @@
 
 #pragma pack(push, 1)
 typedef struct Tank {
-	uint8_t pad_00[4];
+	uint16_t kind; /* 00: its kind: 0 and 1 (inferred: people) or a computer player's (2b26:06be) */
+	uint8_t pad_02[2];
 	uint16_t w_04;
 	uint16_t w_06;
 	uint8_t pad_08[6];
@@ -77,6 +78,7 @@ typedef struct Tank {
 
 #define TANK_AT(f, o) _Static_assert(offsetof(Tank, f) == (o), "tank field " #f)
 _Static_assert(sizeof(Tank) == 0xca, "a tank's record is 0xCA bytes");
+TANK_AT(kind, 0x00);
 TANK_AT(in_play, 0x18);
 TANK_AT(red, 0x1c);
 TANK_AT(green, 0x1e);
