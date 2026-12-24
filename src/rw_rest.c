@@ -25189,6 +25189,9 @@ L_004d:;
 /* 4770:0007: a fg_line routine (no calls; calls through a pointer) */
 int rw_fg_line_0007(void)
 {
+	/* with an interrupt due the original runs, which takes it where it would */
+	if (lib_due())
+		return 0;
 	/* stage 29: the C function, where the port draws natively */
 	if (game_lineto((int16_t)rds16(SSA((uint16_t)(rSP + 4))), (int16_t)rds16(SSA((uint16_t)(rSP + 6)))) == 0) {
 		rAX = 0;
@@ -25725,6 +25728,9 @@ L_1491:;
 /* 48bd:000b: a fg_image routine (no calls; calls through a pointer) */
 int rw_fg_image_000b(void)
 {
+	/* with an interrupt due the original runs, which takes it where it would */
+	if (lib_due())
+		return 0;
 	/* stage 29: the C function, where the port draws natively */
 	if (game_getimage(FP(rds16(SSA((uint16_t)(rSP + 6))), rds16(SSA((uint16_t)(rSP + 4)))), rds16(SSA((uint16_t)(rSP + 8))), rds16(SSA((uint16_t)(rSP + 10))), (uint16_t)(rSP + 4)) == 0) {
 		rAX = 0;
@@ -26076,6 +26082,9 @@ L_009c:;
 /* 4a0b:0001: a fg_put routine (no calls; calls through a pointer) */
 int rw_fg_put_0001(void)
 {
+	/* with an interrupt due the original runs, which takes it where it would */
+	if (lib_due())
+		return 0;
 	/* stage 29: the C function, where the port draws natively */
 	if (game_putimage(FP(rds16(SSA((uint16_t)(rSP + 6))), rds16(SSA((uint16_t)(rSP + 4)))), rds16(SSA((uint16_t)(rSP + 8))), rds16(SSA((uint16_t)(rSP + 10))), (uint16_t)(rSP + 4)) == 0) {
 		rAX = 0;

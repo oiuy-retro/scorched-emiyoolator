@@ -853,6 +853,68 @@ and not yet traced for the rest.
 Checks: as before, on 21 recordings. `tools/rw_from_gen.py` now keeps the jump to a
 function's start when the translator placed code before it (0110:231d).
 
+*Stage 33: tracing the 46.* The 46 functions that running code calls only in
+situations no session set up were traced from their call sites. Three settings
+and a guided shot reach 7, now C (`src/rw_record.c`): `tests/teams_keys.txt`
+(tests/sysmenu.txt with TEAM_MODE=Standard and BIOS_KEYBOARD=On: the rankings' team
+lines and team totals and order, 2dd4:02f2, 3b5c:0c02, 3b5c:0de6, and a key read
+through the BIOS, 476a:0003), `tests/simultaneous.txt` (PLAY_MODE=Simultaneous: a
+step of the player setup, 2124:0899) and `tests/guidance.txt` (BOMB_ICON=Small, which
+has the round draw the shot through 1b5a:1a3b, and a shot with Vert Guidance, whose
+flight routine is 1f60:099c). 931 of the 1,155 functions run in a recording; 919 are
+C. The teams session also showed that the lines and saved pictures done as C in stage
+29 took a timer tick one step later than the original when one was due during them
+(the timer count differed for a moment, then matched again): like the other C
+functions with a loop, they now leave a call to the original when a tick is due.
+
+None of the 8 functions called only by others of the 70 ran (each is named below with the function that calls it). What the 39 left need, read from the code at their call sites (what the code tests
+is shown; what the setting or item means is inferred where noted):
+- A shot with a guidance item or weapon property no session fires: Lazy Boy sets
+  1f60:00cf as the shot's flight routine and Horz Guidance 1f60:0c30 through
+  3cbc:022c (shown: the item tables at ds:2020 name them; with 3cbc:010c and 01b7,
+  called only from 3cbc:022c); 1b5a:273e (a weapon flag, 0x8 at +12 of the shot's
+  item); 3cf7:000f and 2429:041e (one weapon's effects); 32a1:0262 (a shot meeting
+  one kind of shield, the item at ds:61e0); 1f60:0001 (a shot past the field's edges
+  while ds:5154 is 0, inferred to be a wall setting). Guidance is chosen in the
+  defense panel and needs a target picked; the sessions tried reach Vert Guidance
+  only.
+- Teams in screens no session opens, or another team setting: the rankings and
+  player dialogs' team controls (2dd4:0927, 2dd4:131d, 2dd4:13dd, 2dd4:163b, with 4029:467d and
+  4029:039f, called only from those), the team setup dialog's control (3b5c:053e),
+  a team kind 2 (1199:028c, 1199:037c; inferred Corporate) and the TEAM_MODE cases
+  of 2b26:1915.
+- Simultaneous play with people at the keyboard: each player's keys (3359:000f's
+  loop, 22f6:04bb, 3359:02fe) and the player dialog's step 2124:0c11 (PLAY_MODE
+  Simultaneous with ds:500c set).
+- A joystick: the pointer set to the joystick (ds:6e42) has the mouse code read it
+  (476f:0001, 22ed:0005); the port has no game port (src/hal.c, as on a PC with
+  none), so these can't run here. 45f7:0097 (from the title, when the pointer
+  choice changed) is inferred to belong with them.
+- More than 20 screen modes (4029:000c, from the title: MODE_COUNT > 20): the port
+  lists modes up to the screen's size, so a big enough screen reaches it (inferred;
+  the test runs have a fixed list).
+- Controls of dialogs that no session presses or drags: moving a dialog (4029:4a99,
+  4029:4bdb, inferred from their clamping to the screen), a control kind of the
+  dialog loop (4029:4fcb), list and slider callbacks (0ecc:0d15, 0ecc:1f3d,
+  2f86:0157, 2124:10bd and 4029:036f called only from it), the score screen's
+  (3205:023f, 3205:0303, with 4029:58e6 called only from it), the defense panel's
+  battery control (18b8:019f, inferred), the inventory's second kind of click
+  (2104:00ad, with 2104:0098), a play option when ds:5104 is 0 (2880:0385), the
+  rankings' last player (2dd4:0128), and the menu item kinds 0 and 7 of 39a1:00ba
+  (39a1:0795, 39a1:058c).
+- 1b5a:28b4: 1b5a:2a40 queues it as a routine for a tank in play when 2b26:11f6
+  says so for that tank (shown; what 2b26:11f6 tests is not traced); 2b26:15a6 is
+  called only from it.
+The check itself needed two fixes: the menu sessions with teams and simultaneous
+play make no sound, so their sound logs are compared as empty, like the settings
+session's, and the line's part for 320x240 (4770:0d7e) now has the current position
+it sets put back before the original reruns, as lineto had (it showed when the timer
+fix above sent some of its lines through the original). tests/guidance.txt goes back
+to the shop at its round's end and, like the other shop sessions, catches the
+"Earned interest" box redrawn at another moment with the DOS heap: its sounds and
+last frame are compared there.
+Checks: as before, on 24 recordings.
+
 ### 11. No simulated processor left
 
 When the coverage report shows no translated function runs in any recording, the

@@ -580,3 +580,8 @@
 [RW_team_09e2] = 6,
 [RW_gfx_text_013e] = 12,
 [RW_gfx_text_01a9] = 8,
+[RW_kbd_low_0003] = 2,
+[RW_round_1a3b] = 6,
+[RW_shop_02f2] = 4,
+[RW_team_0c02] = 8,
+[RW_team_0de6] = 8,
