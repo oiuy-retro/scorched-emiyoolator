@@ -821,6 +821,38 @@ the 360x480 mode's other routines, teams and what tanks say); what each needs is
 yet traced.
 Checks: as before, on 18 recordings.
 
+*Stage 32: tracing the last 80.* Of the 83 functions of the game's own code that no
+recording ran, three more sessions reach 13, now C (`src/rw_record.c`), with 9 C
+runtime routines and the error trap's report (1e1b:005f) that they also reach: `tests/quit.txt` leaves the game for DOS (Q after
+the System Menu's Quit Game), which runs the game's exit routines (its table of
+#pragma exit functions at ds:ca5e: lists, what tanks say, the mountain buffer, the
+main menu's text, teams, the timer, the heap) and the runtime's (0ecc:2caa,
+1254:004d, 1254:06a5, 234a:0cca, 24b1:133b, 3b5c:09e2, 3c69:0049, 4f83:06a8);
+`tests/defense_panel.txt` clicks a grid over the battle's Automatic Defense System
+panel (18b8:067f, 18b8:076e, 4029:4c20); `tests/battle_360.txt` opens dialogs in a
+battle in the game's own 360x480 mode, whose routines save and put back the picture
+under them (3e7e:013e, 3e7e:01a9). The runtime's start-up and exit pieces that quitting
+also reaches (0110:0146 to 0110:04a1: the exit table walk, the interrupt vectors and
+the DOS exit) stay translated: the DOS exit ends the run, and the translator cut them
+into pieces that don't end where a function would. 924 of the 1,155 functions run in
+a recording, and 912 are C.
+
+The 70 left, by what refers to them (a search of the translated code for calls and
+for its far addresses pushed or stored, and of the data segment for its far address):
+10 have nothing that refers to them (0ecc:1a47, 2104:0008, 2124:1a47, 2124:1e47,
+24b1:0004, 28e2:004a, 2d09:0275, 3005:0006, 3561:0365, 4025:0004), which shows that
+nothing calls them unless an address is computed; 6 are only in tables in the data
+segment that the recorded code doesn't take them from (1242:000f and 00f0 at
+ds:02ba, 173c:013e at ds:1818, 2429:0004 at ds:1880, the weapon tables, 234a:0d77 at
+ds:5080, 4029:5c97 at ds:6ff6, the dialogs' default idle handler); 8 are called only
+by others of the 70; and 46 are called from code that runs, under conditions no
+session meets. What those conditions are is read from the code for a few (the
+joystick read 476f:0001 needs a joystick; 2dd4:163b runs when the final scores
+screen is left with Q, seen in a trial run of a whole match that is too long to add)
+and not yet traced for the rest.
+Checks: as before, on 21 recordings. `tools/rw_from_gen.py` now keeps the jump to a
+function's start when the translator placed code before it (0110:231d).
+
 ### 11. No simulated processor left
 
 When the coverage report shows no translated function runs in any recording, the

@@ -1,0 +1,20 @@
+# battle_360: two people at one keyboard in the game's own default mode, 360x480, as
+# in tests/sysmenu.txt up to the first turn; then the inventory, the defense panel,
+# the System Menu and kibitz each opened and closed, so the mode's own routines
+# save and put back the picture under them (3e7e:013e, 3e7e:01a9).
+1500 key s
+2500 type Seth
+3200 key enter
+4000 key enter
+5000 type Ann
+5800 key enter
+6600 key enter
+9500 key d
+15000 key i
+17000 key esc
+18000 key t
+20000 key esc
+21000 key f1
+23000 key esc
+24000 key k
+25000 key esc
