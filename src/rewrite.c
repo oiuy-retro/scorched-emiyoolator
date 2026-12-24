@@ -449,6 +449,7 @@ static uint8_t rw_calls_out[RW_COUNT] = { /* not const: --stack-check adds to it
 	[RW_timer_0000] = 1,
 	[RW_dlg3005_0031] = 1, [RW_shields_03d4] = 1, [RW_inventory_0283] = 1, [RW_tank_095c] = 1,
 	[RW_crt_1701] = 1, [RW_crt_175b] = 1, [RW_crt_1d6f] = 1, [RW_crt_222e] = 1, [RW_crt_231d] = 1, [RW_crt_2cfb] = 1, [RW_crt_5fef] = 1, [RW_crt_6031] = 1, [RW_crt_640b] = 1, [RW_lists_2caa] = 1, [RW_comments_004d] = 1, [RW_comments_06a5] = 1, [RW_extras_067f] = 1, [RW_extras_076e] = 1, [RW_firewall_005f] = 1, [RW_land_0cca] = 1, [RW_main_133b] = 1, [RW_team_09e2] = 1, [RW_timer_0049] = 1, [RW_dlg_4c20] = 1, [RW_overlay_06a8] = 1,
+	[RW_round_1a3b] = 1, [RW_physics_099c] = 1, [RW_shop_02f2] = 1, [RW_team_0c02] = 1, [RW_team_0de6] = 1,
 };
 static int rw_inside, check_every;
 
@@ -701,6 +702,7 @@ static const struct {
 	[RW_screen_type_restore] = { 0x5110, 2, 0x623c, 0x624e + 2 - 0x623c }, /* the sky type, kept aside */
 	[RW_screen_save_drawing] = { 0x621c, 0x20 },
 	[RW_fg_line_0007] = { 0x99fe, 4 }, /* the current position, which lineto starts from */
+	[RW_fg_line_0d7e] = { 0x99fe, 4 }, /* the same, which its end (shared with lineto) sets */
 };
 
 /* the stack around the stack pointer that a call may write: its frame below,

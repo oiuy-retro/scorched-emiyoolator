@@ -2812,6 +2812,9 @@ L_0441:;
 /* 3f8e:00c7: draw_hline: a line across in a colour (set_colour_fg, 4770:0007; hal.c for the bigger pieces) */
 int rw_draw_hline(void)
 {
+	/* with an interrupt due the original runs, which takes it where it would */
+	if (lib_due())
+		return 0;
 	if (unlikely(hal_on) && hal_run(HAL_big_hline))
 		return 1;
 	/* stage 29: the C function, where the port draws natively */
@@ -2848,6 +2851,9 @@ int rw_draw_hline(void)
 /* 3f8e:00f2: draw_vline: a line down in a colour (set_colour_fg, 4770:0007; hal.c for the bigger pieces) */
 int rw_draw_vline(void)
 {
+	/* with an interrupt due the original runs, which takes it where it would */
+	if (lib_due())
+		return 0;
 	if (unlikely(hal_on) && hal_run(HAL_big_vline))
 		return 1;
 	/* stage 29: the C function, where the port draws natively */
@@ -2941,6 +2947,9 @@ L_0154:;
 /* 3f8e:0168: a picture taken from the screen (48bd:000b) */
 int rw_gfx_0168(void)
 {
+	/* with an interrupt due the original runs, which takes it where it would */
+	if (lib_due())
+		return 0;
 	/* stage 29: the C function, where the port draws natively */
 	if (game_save_picture((int16_t)rds16(SSA((uint16_t)(rSP + 4))), (int16_t)rds16(SSA((uint16_t)(rSP + 6))), (int16_t)rds16(SSA((uint16_t)(rSP + 8))), (int16_t)rds16(SSA((uint16_t)(rSP + 10))), FP(rds16(SSA((uint16_t)(rSP + 14))), rds16(SSA((uint16_t)(rSP + 12)))), (uint16_t)(rSP + 4)) == 0) {
 		rAX = 0;
@@ -3008,6 +3017,9 @@ L_0196:;
 /* 3f8e:01dc: a picture put on the screen (4a0b:0001) */
 int rw_gfx_01dc(void)
 {
+	/* with an interrupt due the original runs, which takes it where it would */
+	if (lib_due())
+		return 0;
 	/* stage 29: the C function, where the port draws natively */
 	if (game_put_picture((int16_t)rds16(SSA((uint16_t)(rSP + 4))), (int16_t)rds16(SSA((uint16_t)(rSP + 6))), FP(rds16(SSA((uint16_t)(rSP + 10))), rds16(SSA((uint16_t)(rSP + 8)))), (uint16_t)(rSP + 4)) == 0) {
 		rAX = 0;
