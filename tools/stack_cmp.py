@@ -16,7 +16,11 @@ Runs of identical lines are compared a block at a time.
 """
 import collections, io, itertools, sys
 
-NAMES = ("draw_point", "draw_box", "draw_hline", "draw_vline", "gfx_0168", "gfx_01dc", "getpixel")
+NAMES = ("draw_point", "draw_box", "draw_hline", "draw_vline", "gfx_0168", "gfx_01dc", "getpixel",
+         # stage 34: the players', teams' and computer players' routines (src/game_logic.c)
+         "player_06be", "player_11f6", "player_15e3", "player_198d", "player_1a20", "physics_0ec1",
+         "ai_3c7b_033c", "shark_0241", "ai_331d_0004", "team_0008", "team_018c", "player_1606",
+         "player_1648", "player_06e9", "player_0718", "tank_0ad4")
 
 
 def block(f):

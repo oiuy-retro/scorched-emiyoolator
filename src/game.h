@@ -91,6 +91,28 @@ int16_t game_next_tank_in_play(farptr i, farptr t);
 int16_t game_tank_fuel(const struct Tank *t);
 void game_tank_burn_fuel(struct Tank *t, int16_t n);
 int16_t game_shown_angle(void);
+/* the players', teams' and computer players' decision routines (src/game_logic.c);
+ * -1 where the original's code has to run */
+int16_t game_tank_is_computer(const struct Tank *t);
+int16_t game_tank_countdown(const struct Tank *t);
+void game_tank_set_countdown(struct Tank *t, int16_t n);
+int16_t game_tanks_are_enemies(const struct Tank *a, const struct Tank *b);
+int game_count_near_colour(int16_t x, int16_t y);
+int game_line_step(int16_t x, int16_t y);
+int16_t game_is_guidance(int16_t item);
+void game_ai_correct(struct Tank *t);
+void game_shark_step(struct Tank *t);
+int16_t game_teams_go_on(int16_t counts[10], int16_t *last);
+int game_count_teams(void);
+/* what their original code leaves (src/game_logic.c): below the stack
+ * pointer sp0 they were called with, and in AX and DX */
+void game_logic_bp_stack(uint16_t sp0);
+void game_logic_bp_si_stack(uint16_t sp0);
+void game_logic_pixel_stack(uint16_t sp0, int16_t x, int16_t y, uint16_t cs, uint16_t ip, int di);
+void game_near_colour_leaves(int c, uint16_t *ax, uint16_t *dx);
+void game_ai_correct_leaves(uint16_t sp0, const struct Tank *t, uint16_t *ax, uint16_t *dx);
+void game_shark_step_leaves(uint16_t sp0, const struct Tank *t, uint16_t *ax, uint16_t *dx);
+void game_teams_go_on_stack(uint16_t sp0, const int16_t counts[10], int16_t last);
 
 /* Borland's low-level files, its search for files and its date and time
  * (src/game_io.c), on the port's files and clock (src/dos.c); an error sets

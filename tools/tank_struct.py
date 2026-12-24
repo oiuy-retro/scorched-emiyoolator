@@ -26,7 +26,7 @@ SIZE = 0xca
 TANK_FUNCS = {'play_0c62': 6, 'player_0b03': 6, 'player_0b6e': 6, 'player_0abe': 6, 'player_0320': 6,
               'player_0819': 0xa, 'listh_0038': 0xa}
 # the fields with names (src/dg_names.h TANK_*): offset: (name, bits)
-NAMED = {0x18: ("in_play", 16), 0x94: ("side", 16), 0xaa: ("fuel", 16), 0x1c: ("red", 16), 0x1e: ("green", 16), 0x20: ("blue", 16), 0x30: ("team", 16),
+NAMED = {0x00: ("kind", 16), 0x18: ("in_play", 16), 0x94: ("side", 16), 0xaa: ("fuel", 16), 0x1c: ("red", 16), 0x1e: ("green", 16), 0x20: ("blue", 16), 0x30: ("team", 16),
          0x92: ("angle", 16), 0x9c: ("max_power", 16), 0x9e: ("power", 16),
          0xb2: ("items", 32), 0xb6: ("name", 32), 0xba: ("score", 32), 0xbe: ("cash", 32)}
 TANK_NAMES = {"TANK_RED": 0x1c, "TANK_GREEN": 0x1e, "TANK_BLUE": 0x20, "TANK_TEAM": 0x30, "TANK_ANGLE": 0x92,

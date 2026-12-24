@@ -878,6 +878,7 @@ int rw_player_06e9(void)
 {
 	if (rd16(DSA(0x519a)) <= (uint16_t)(rSP - 2)) /* its stack check would fire: the original */
 		return 0;
+	game_logic_bp_stack(rSP); /* its frame's bp, as the original leaves it */
 	rAX = (uint16_t)game_tank_fuel(tank_at(rds16(SSA((uint16_t)(rSP + 0x6))), rds16(SSA((uint16_t)(rSP + 0x4)))));
 	return retf();
 }
@@ -3431,141 +3432,19 @@ int rw_tank_0b04(void)
 
 /* ---- 3b5c (team): source file team.cpp: teams ---- */
 
-/* 3b5c:0008: a team routine (calls 1e1b:00da) */
+/* 3b5c:0008 int teams_go_on(void): game_teams_go_on */
 int rw_team_0008(void)
 {
-	enter(0x16);
-	push16(rSI);
-	push16(rDI);
-	STACK_CHECK(5, 0x0019);
-	rSI = (uint16_t)alu_logic((uint32_t)(rSI) ^ (uint32_t)(rSI), 2, 0x0);
-	IC(2);
-	goto L_002c;
-L_001d:;
-	rBX = rSI;
-	rBX = (uint16_t)alu_add(rBX, rBX, 0, 2, 0x0);
-	rAX = (uint16_t)((uint16_t)(rBP + 0xffea));
-	rBX = (uint16_t)alu_add(rBX, rAX, 0, 2, 0x0);
-	wrs16(LIN(sSS, rBX), 0x0);
-	rSI = (uint16_t)alu_inc(rSI, 2, 0x0);
-	IC(6);
-L_002c:;
-	{ (void)alu_sub(rSI, DGW(DG_CFG_MAXPLAYERS), 0, 2, 0x30); }
-	IC(2);
-	if (cond(12)) {
-		LOOP(0x001d);
-		goto L_001d;
-	}
-	rSI = (uint16_t)alu_logic((uint32_t)(rSI) ^ (uint32_t)(rSI), 2, 0x0);
-	IC(2);
-	goto L_0077;
-L_0036:;
-	rBX = rSI;
-	rBX = (uint16_t)alu_imul(rBX, 0xca, 2, 0x0);
-	{ (void)alu_sub(TANK_DS(rBX)->team, 0x0, 0, 2, 0x3f); }
-	IC(4);
-	if (cond(12))
-		goto L_0052;
-	rBX = rSI;
-	rBX = (uint16_t)alu_imul(rBX, 0xca, 2, 0x0);
-	{ (void)alu_sub(TANK_DS(rBX)->team, 0xa, 0, 2, 0x3f); }
-	IC(4);
-	if (cond(13))
-		goto L_0052;
-	IC(1);
-	goto L_0062;
-L_0052:;
-	push16(0);
-	push16(0x1e);
-	push16(sDS);
-	push16(0x67d4);
-	IC(5);
-	CALLF(0x1e1b, 0x00da, 0x005f);
-	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x0);
-	IC(1);
-L_0062:;
-	rBX = rSI;
-	rBX = (uint16_t)alu_imul(rBX, 0xca, 2, 0x0);
-	rBX = (uint16_t)(TANK_DS(rBX)->team);
-	rBX = (uint16_t)alu_add(rBX, rBX, 0, 2, 0x0);
-	rAX = (uint16_t)((uint16_t)(rBP + 0xffea));
-	rBX = (uint16_t)alu_add(rBX, rAX, 0, 2, 0x0);
-	{ uint32_t A = LIN(sSS, rBX); uint32_t r = alu_inc(rds16(A), 2, 0x0); wrs16(A, (uint16_t)(r)); }
-	rSI = (uint16_t)alu_inc(rSI, 2, 0x0);
-	IC(8);
-L_0077:;
-	{ (void)alu_sub(rSI, DGW(DG_CFG_MAXPLAYERS), 0, 2, 0x30); }
-	IC(2);
-	if (cond(12)) {
-		LOOP(0x0036);
-		goto L_0036;
-	}
-	rDI = (uint16_t)alu_logic((uint32_t)(rDI) ^ (uint32_t)(rDI), 2, 0x0);
-	rSI = (uint16_t)alu_logic((uint32_t)(rSI) ^ (uint32_t)(rSI), 2, 0x0);
-	IC(3);
-	goto L_0097;
-L_0083:;
-	rBX = rSI;
-	rBX = (uint16_t)alu_add(rBX, rBX, 0, 2, 0x0);
-	rAX = (uint16_t)((uint16_t)(rBP + 0xffea));
-	rBX = (uint16_t)alu_add(rBX, rAX, 0, 2, 0x0);
-	{ uint32_t A = LIN(sSS, rBX); (void)alu_sub(rds16(A), 0x0, 0, 2, 0x8); }
-	IC(6);
-	if (cond(4))
-		goto L_0096;
-	SET_BPW(-0x2, rSI);
-	rDI = (uint16_t)alu_inc(rDI, 2, 0x0);
-	IC(2);
-L_0096:;
-	rSI = (uint16_t)alu_inc(rSI, 2, 0x0);
-	IC(1);
-L_0097:;
-	{ (void)alu_sub(rSI, DGW(DG_CFG_MAXPLAYERS), 0, 2, 0x30); }
-	IC(2);
-	if (cond(12)) {
-		LOOP(0x0083);
-		goto L_0083;
-	}
-	{ (void)alu_sub(rDI, 0x1, 0, 2, 0x3f); }
-	IC(2);
-	if (cond(13))
-		goto L_00b6;
-	push16(0);
-	push16(0x29);
-	push16(sDS);
-	push16(0x67dd);
-	IC(5);
-	CALLF(0x1e1b, 0x00da, 0x00af);
-	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x0);
-	IC(2);
-	goto L_00cf;
-L_00b6:;
-	rBX = BPW(-0x2);
-	rBX = (uint16_t)alu_imul(rBX, 0x16, 2, 0x0);
-	{ uint32_t A = LIN(sDS, (uint16_t)(rBX + 0xe1ee)); (void)alu_sub(rd16(A), 0x3, 0, 2, 0x3f); }
-	IC(4);
-	if (cond(5))
-		goto L_00c5;
-	IC(1);
-	goto L_00ca;
-L_00c5:;
-	{ (void)alu_sub(rDI, 0x1, 0, 2, 0x3f); }
-	IC(2);
-	if (cond(14))
-		goto L_00cf;
-L_00ca:;
-	rAX = 0x1;
-	IC(2);
-	goto L_00d3;
-L_00cf:;
-	rAX = (uint16_t)alu_logic((uint32_t)(rAX) ^ (uint32_t)(rAX), 2, 0x3f);
-	IC(2);
-	goto L_00d3;
-L_00d3:;
-	rDI = pop16();
-	rSI = pop16();
-	leave();
-	IC(4);
+	int16_t counts[10], last = 0, r;
+	/* its stack check would fire, or (on the poll clock) an interrupt is due,
+	 * which the original's loops take at their backward jumps: the original */
+	if (rd16(DSA(0x519a)) <= (uint16_t)(rSP - 28) || lib_due())
+		return 0;
+	r = game_teams_go_on(counts, &last);
+	if (r < 0) /* its error trap: the original */
+		return 0;
+	game_teams_go_on_stack(rSP, counts, last);
+	rAX = (uint16_t)r;
 	return retf();
 }
 
@@ -3664,103 +3543,16 @@ L_0189:;
 	return retf();
 }
 
-/* 3b5c:018c: a team routine (calls 1e1b:00da) */
+/* 3b5c:018c void count_teams(void): game_count_teams */
 int rw_team_018c(void)
 {
-	push16(rBP);
-	rBP = rSP;
-	push16(rSI);
-	STACK_CHECK(5, 0x019b);
-	rSI = (uint16_t)alu_logic((uint32_t)(rSI) ^ (uint32_t)(rSI), 2, 0x0);
-	IC(2);
-	goto L_01ab;
-L_019f:;
-	rBX = rSI;
-	rBX = (uint16_t)alu_imul(rBX, 0x16, 2, 0x0);
-	wr16(LIN(sDS, (uint16_t)(rBX + 0xe1ec)), 0x0);
-	rSI = (uint16_t)alu_inc(rSI, 2, 0x0);
-	IC(4);
-L_01ab:;
-	{ (void)alu_sub(rSI, DGW(DG_CFG_MAXPLAYERS), 0, 2, 0x30); }
-	IC(2);
-	if (cond(12)) {
-		LOOP(0x019f);
-		goto L_019f;
-	}
-	rSI = (uint16_t)alu_logic((uint32_t)(rSI) ^ (uint32_t)(rSI), 2, 0x0);
-	IC(2);
-	goto L_01f3;
-L_01b5:;
-	rBX = rSI;
-	rBX = (uint16_t)alu_imul(rBX, 0xca, 2, 0x0);
-	{ (void)alu_sub(TANK_DS(rBX)->team, 0x0, 0, 2, 0x3f); }
-	IC(4);
-	if (cond(12))
-		goto L_01d1;
-	rBX = rSI;
-	rBX = (uint16_t)alu_imul(rBX, 0xca, 2, 0x0);
-	{ (void)alu_sub(TANK_DS(rBX)->team, 0xa, 0, 2, 0x3f); }
-	IC(4);
-	if (cond(13))
-		goto L_01d1;
-	IC(1);
-	goto L_01e1;
-L_01d1:;
-	push16(0);
-	push16(0x53);
-	push16(sDS);
-	push16(0x67e6);
-	IC(5);
-	CALLF(0x1e1b, 0x00da, 0x01de);
-	rSP = (uint16_t)alu_add(rSP, 0x8, 0, 2, 0x0);
-	IC(1);
-L_01e1:;
-	rBX = rSI;
-	rBX = (uint16_t)alu_imul(rBX, 0xca, 2, 0x0);
-	rBX = (uint16_t)(TANK_DS(rBX)->team);
-	rBX = (uint16_t)alu_imul(rBX, 0x16, 2, 0x0);
-	{ uint32_t A = LIN(sDS, (uint16_t)(rBX + 0xe1ec)); uint32_t r = alu_inc(rd16(A), 2, 0x0); wr16(A, (uint16_t)(r)); }
-	rSI = (uint16_t)alu_inc(rSI, 2, 0x0);
-	IC(6);
-L_01f3:;
-	{ (void)alu_sub(rSI, DGW(DG_CFG_MAXPLAYERS), 0, 2, 0x30); }
-	IC(2);
-	if (cond(12)) {
-		LOOP(0x01b5);
-		goto L_01b5;
-	}
-	SET_DGW(0x50e8, 0x0);
-	rSI = (uint16_t)alu_logic((uint32_t)(rSI) ^ (uint32_t)(rSI), 2, 0x0);
-	IC(3);
-	goto L_0216;
-L_0203:;
-	rBX = rSI;
-	rBX = (uint16_t)alu_imul(rBX, 0x16, 2, 0x0);
-	{ uint32_t A = LIN(sDS, (uint16_t)(rBX + 0xe1ec)); (void)alu_sub(rd16(A), 0x0, 0, 2, 0x8); }
-	IC(4);
-	if (cond(5))
-		goto L_0211;
-	IC(1);
-	goto L_0215;
-L_0211:;
-	{ uint32_t A = DSA(0x50e8); uint32_t r = alu_inc(rd16(A), 2, 0x0); wr16(A, (uint16_t)(r)); }
-	IC(1);
-L_0215:;
-	rSI = (uint16_t)alu_inc(rSI, 2, 0x0);
-	IC(1);
-L_0216:;
-	{ (void)alu_sub(rSI, DGW(DG_CFG_MAXPLAYERS), 0, 2, 0x3f); }
-	IC(2);
-	if (cond(12)) {
-		LOOP(0x0203);
-		goto L_0203;
-	}
-	IC(1);
-	goto L_021e;
-L_021e:;
-	rSI = pop16();
-	rBP = pop16();
-	IC(3);
+	/* its stack check would fire, or (on the poll clock) an interrupt is due,
+	 * which the original's loops take at their backward jumps: the original */
+	if (rd16(DSA(0x519a)) <= (uint16_t)(rSP - 4) || lib_due())
+		return 0;
+	if (game_count_teams() < 0) /* its error trap: the original */
+		return 0;
+	game_logic_bp_si_stack(rSP);
 	return retf();
 }
 
