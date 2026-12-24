@@ -800,6 +800,27 @@ call (set_colour, point, lineto, moveto, the filled box, getimage, putimage) are
 covered through them. Leaving out the point's leftovers makes it fail at once.
 Checks: as before, and the stack check on all 16 recordings.
 
+*Stage 31: more recordings.* Of the 268 functions no recording ran, most can't be
+reached by playing: about 110 are Borland runtime routines the game never calls, about
+30 are the graphics library's paths for VESA cards, other chipsets and modes that the
+port's native drawing replaces, about 15 are start-up, the floating point emulator,
+the error trap ("### FIREWALL") and debug output, about 15 are bytes the translator
+took for functions (inside other code or data), and 10 are behind a switch on a
+constant (the falling steps of 1a27, always case 1, and the helpers only they call). Two new sessions play some of what is
+left that a player can reach: `tests/inventory.txt` (the battle inventory, every item
+clicked in turn, so weapons are chosen, shields turned on and the fuel dialog opened,
+its right clicks and Enter key, and the keys of a turn that no other session presses,
+with R's question whether to retreat) and `tests/battle_keys.txt` (the same keys on
+the game's own settings). They reach 8 more functions (895 of 1,155 reached, 889 of them C), all
+now C (`src/rw_record.c`): whether an item is a shield and turning one on from the
+inventory (32a1:079c, 32a1:03d4), drawing the shield (3a22:095c), the inventory's
+Enter key (3865:0283), the retreat question (3005:0031) and three small helpers
+(18b8:00bc, 1f60:0ec1, 234a:0dde). The rest (about 80) are the game's own code
+behind settings, keys or states that no session reaches yet (among them the joystick,
+the 360x480 mode's other routines, teams and what tanks say); what each needs is not
+yet traced.
+Checks: as before, on 18 recordings.
+
 ### 11. No simulated processor left
 
 When the coverage report shows no translated function runs in any recording, the

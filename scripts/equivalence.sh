@@ -60,8 +60,8 @@ cd "$ROOT" || exit 1
 OUT=build/eq
 mkdir -p "$OUT" build/shots
 
-ms() { case $1 in ai4|ai4_320|ai4_arms) echo 300000;; ai4_1024|ai4_mtn|ai4_team|ai4_rules) echo 120000;; screens) echo 62000;; items) echo 190000;; arsenal) echo 600000;; sysmenu) echo 80000;; ai4_wild|ai4_calm|ai4_delay) echo 300000;; savegame) echo 62000;; menu_360) echo 30000;; cover) echo 90000;; mouse) echo 7000;; big) echo 60000;; shop_big) echo 120000;; walkfire) echo 18500;; mod2) echo 21600;; rounds) echo 240000;; weapons) echo 150000;; esac; }
-pad() { case $1 in cover|ai4*|screens|items|arsenal|sysmenu|savegame|menu_360) echo "";; *) echo "--pad";; esac; }
+ms() { case $1 in ai4|ai4_320|ai4_arms) echo 300000;; ai4_1024|ai4_mtn|ai4_team|ai4_rules) echo 120000;; screens) echo 62000;; items) echo 190000;; arsenal) echo 600000;; sysmenu) echo 80000;; ai4_wild|ai4_calm|ai4_delay) echo 300000;; savegame) echo 62000;; inventory) echo 162000;; battle_keys) echo 115000;; menu_360) echo 30000;; cover) echo 90000;; mouse) echo 7000;; big) echo 60000;; shop_big) echo 120000;; walkfire) echo 18500;; mod2) echo 21600;; rounds) echo 240000;; weapons) echo 150000;; esac; }
+pad() { case $1 in cover|ai4*|screens|items|arsenal|sysmenu|savegame|menu_360|inventory|battle_keys) echo "";; *) echo "--pad";; esac; }
 fresh() { # a clean game directory with the port's first-start settings
 	rm -rf "$1"; mkdir -p "$1"
 	for f in Original_EXE/*; do [ -f "$f" ] && cp "$f" "$1"/; done
@@ -109,7 +109,7 @@ poll() { # test mode: the poll clock runs
 	run scorch $1 px_$1 "$l --rewrite-check 100000 --rewrite-trace $OUT/px_$1.rwt --frame-log-all $OUT/px_$1.frames --sound-log $OUT/px_$1.snd --state-log $OUT/px_$1.state" $2 &
 	run scorch $1 pr_$1 "$l --no-rewrite --rewrite-trace $OUT/pr_$1.rwt --frame-log-all $OUT/pr_$1.frames --sound-log $OUT/pr_$1.snd --state-log $OUT/pr_$1.state" $2 &
 }
-POLL="ai4:640x480 ai4_320:320x240 ai4_1024:1024x768 ai4_arms:640x480 ai4_mtn:640x480 ai4_team:640x480 ai4_rules:640x480 screens:640x480 items:640x480 arsenal:640x480 sysmenu:640x480 ai4_wild:640x480 ai4_calm:640x480 savegame:640x480 ai4_delay:640x480 menu_360:360x480"
+POLL="ai4:640x480 ai4_320:320x240 ai4_1024:1024x768 ai4_arms:640x480 ai4_mtn:640x480 ai4_team:640x480 ai4_rules:640x480 screens:640x480 items:640x480 arsenal:640x480 sysmenu:640x480 ai4_wild:640x480 ai4_calm:640x480 savegame:640x480 ai4_delay:640x480 menu_360:360x480 inventory:640x480 battle_keys:640x480"
 for tm in $POLL; do poll "${tm%%:*}" "${tm#*:}"; done
 wait
 fail=0

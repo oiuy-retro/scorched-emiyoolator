@@ -447,6 +447,7 @@ static uint8_t rw_calls_out[RW_COUNT] = { /* not const: --stack-check adds to it
 	[RW_crt_49f1] = 1, [RW_fmt_039d] = 1, [RW_fmt_0413] = 1,
 	[RW_kbd_012e] = 1, [RW_player_04bf] = 1, [RW_player_05a2] = 1, [RW_save_dlg_04ab] = 1,
 	[RW_timer_0000] = 1,
+	[RW_dlg3005_0031] = 1, [RW_shields_03d4] = 1, [RW_inventory_0283] = 1, [RW_tank_095c] = 1,
 };
 static int rw_inside, check_every;
 
