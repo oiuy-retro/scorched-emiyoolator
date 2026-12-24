@@ -1,0 +1,366 @@
+# inventory: a player against a computer player (Moron) with $1,000,000, as in
+# tests/items.txt up to the first turn; then the battle inventory, each item clicked
+# in turn (weapons chosen, shields turned on, the fuel dialog), right clicks, Esc,
+# the keys of a turn that have no other session (R's retreat question answered with
+# Esc), and the inventory's Enter key. tests/inventory.cfg: as items.
+1500 key s
+2500 type Seth
+3200 key enter
+4000 key enter
+5000 key esc
+5500 key tab
+6500 key m
+7500 key enter
+10000 key down
+10150 key space
+10400 key down
+10550 key space
+10800 key down
+10950 key space
+11200 key down
+11350 key space
+11600 key down
+11750 key space
+12000 key down
+12150 key space
+12400 key down
+12550 key space
+12800 key down
+12950 key space
+13200 key down
+13350 key space
+13600 key down
+13750 key space
+14000 key down
+14150 key space
+14400 key down
+14550 key space
+14800 key down
+14950 key space
+15200 key down
+15350 key space
+15600 key down
+15750 key space
+16000 key down
+16150 key space
+16400 key down
+16550 key space
+16800 key down
+16950 key space
+17200 key down
+17350 key space
+17600 key pgdn
+18100 key down
+18250 key space
+18500 key down
+18650 key space
+18900 key down
+19050 key space
+19300 key down
+19450 key space
+19700 key down
+19850 key space
+20100 key down
+20250 key space
+20500 key down
+20650 key space
+20900 key down
+21050 key space
+21300 key down
+21450 key space
+21700 key down
+21850 key space
+22100 key tab
+22700 key space
+22950 key space
+23200 key down
+23350 key space
+23600 key space
+23850 key down
+24000 key space
+24250 key space
+24500 key down
+24650 key space
+24900 key space
+25150 key down
+25300 key space
+25550 key space
+25800 key down
+25950 key space
+26200 key space
+26450 key down
+26600 key space
+26850 key space
+27100 key down
+27250 key space
+27500 key space
+27750 key down
+27900 key space
+28150 key space
+28400 key down
+28550 key space
+28800 key space
+29050 key down
+29200 key space
+29450 key space
+29700 key down
+29850 key space
+30100 key space
+30350 key down
+30500 key space
+30750 key space
+31000 key down
+31150 key space
+31400 key space
+31650 key down
+31800 key pgdn
+32300 key space
+32550 key down
+32700 key space
+32950 key down
+33100 key space
+33350 key down
+33500 key space
+33750 key down
+33900 key space
+34150 key down
+34300 key space
+34550 key down
+34700 key space
+34950 key down
+35100 key space
+35350 key down
+35700 key u
+36500 key esc
+37000 key i
+38000 mickeys -4000 -4000
+38060 mickeys 640 480
+38200 click
+39300 key up
+39600 key down
+39900 key a
+40700 key esc
+41200 key d
+49400 key t
+50400 key esc
+51000 key i
+51600 mickeys -4000 -4000
+51700 mickeys 460 444
+51900 click left
+52500 mickeys -4000 -4000
+52600 mickeys 524 444
+52800 click left
+53400 mickeys -4000 -4000
+53500 mickeys 588 444
+53700 click left
+54300 mickeys -4000 -4000
+54400 mickeys 652 444
+54600 click left
+55200 mickeys -4000 -4000
+55300 mickeys 716 444
+55500 click left
+56100 mickeys -4000 -4000
+56200 mickeys 780 444
+56400 click left
+57000 mickeys -4000 -4000
+57100 mickeys 836 444
+57300 click left
+57900 mickeys -4000 -4000
+58000 mickeys 460 476
+58200 click left
+58800 mickeys -4000 -4000
+58900 mickeys 524 476
+59100 click left
+59700 mickeys -4000 -4000
+59800 mickeys 588 476
+60000 click left
+60600 mickeys -4000 -4000
+60700 mickeys 652 476
+60900 click left
+61500 mickeys -4000 -4000
+61600 mickeys 716 476
+61800 click left
+62400 mickeys -4000 -4000
+62500 mickeys 780 476
+62700 click left
+63300 mickeys -4000 -4000
+63400 mickeys 836 476
+63600 click left
+64200 mickeys -4000 -4000
+64300 mickeys 460 508
+64500 click left
+65100 mickeys -4000 -4000
+65200 mickeys 524 508
+65400 click left
+66000 mickeys -4000 -4000
+66100 mickeys 588 508
+66300 click left
+66900 mickeys -4000 -4000
+67000 mickeys 652 508
+67200 click left
+67800 mickeys -4000 -4000
+67900 mickeys 716 508
+68100 click left
+68700 mickeys -4000 -4000
+68800 mickeys 780 508
+69000 click left
+69600 mickeys -4000 -4000
+69700 mickeys 836 508
+69900 click left
+70500 mickeys -4000 -4000
+70600 mickeys 460 540
+70800 click left
+71400 mickeys -4000 -4000
+71500 mickeys 524 540
+71700 click left
+72300 mickeys -4000 -4000
+72400 mickeys 588 540
+72600 click left
+73200 mickeys -4000 -4000
+73300 mickeys 652 540
+73500 click left
+74100 mickeys -4000 -4000
+74200 mickeys 716 540
+74400 click left
+75000 mickeys -4000 -4000
+75100 mickeys 780 540
+75300 click left
+75900 mickeys -4000 -4000
+76000 mickeys 836 540
+76200 click left
+76800 mickeys -4000 -4000
+76900 mickeys 460 568
+77100 click left
+77700 mickeys -4000 -4000
+77800 mickeys 524 568
+78000 click left
+78600 mickeys -4000 -4000
+78700 mickeys 588 568
+78900 click left
+79500 mickeys -4000 -4000
+79600 mickeys 652 568
+79800 click left
+80400 mickeys -4000 -4000
+80500 mickeys 716 568
+80700 click left
+81300 mickeys -4000 -4000
+81400 mickeys 780 568
+81600 click left
+82200 mickeys -4000 -4000
+82300 mickeys 836 568
+82500 click left
+83100 mickeys -4000 -4000
+83200 mickeys 460 596
+83400 click left
+84000 mickeys -4000 -4000
+84100 mickeys 524 596
+84300 click left
+84900 mickeys -4000 -4000
+85000 mickeys 588 596
+85200 click left
+85800 mickeys -4000 -4000
+85900 mickeys 652 596
+86100 click left
+86700 mickeys -4000 -4000
+86800 mickeys 716 596
+87000 click left
+87600 mickeys -4000 -4000
+87700 mickeys 780 596
+87900 click left
+88500 mickeys -4000 -4000
+88600 mickeys 836 596
+88800 click left
+89400 mickeys -4000 -4000
+89500 mickeys 524 628
+89700 click left
+90300 mickeys -4000 -4000
+90400 mickeys 588 628
+90600 click left
+91200 mickeys -4000 -4000
+91300 mickeys 652 628
+91500 click left
+92100 mickeys -4000 -4000
+92200 mickeys 716 628
+92400 click left
+93000 mickeys -4000 -4000
+93100 mickeys 780 628
+93300 click left
+93900 mickeys -4000 -4000
+94000 mickeys 836 628
+94200 click left
+95000 mickeys -4000 -4000
+95100 mickeys 636 596
+95300 click right
+96500 mickeys -4000 -4000
+96600 mickeys 460 444
+96800 click right
+98000 mickeys -4000 -4000
+98100 mickeys 460 628
+98300 click left
+99400 key esc
+100400 key esc
+101200 key a
+102200 key esc
+102900 key c
+103900 key esc
+104600 key e
+105600 key esc
+106300 key h
+107300 key esc
+108000 key j
+109000 key esc
+109700 key l
+110700 key esc
+111400 key m
+112400 key esc
+113100 key n
+114100 key esc
+114800 key o
+115800 key esc
+116500 key q
+117500 key esc
+118200 key r
+119200 key esc
+119900 key v
+120900 key esc
+121600 key w
+122600 key esc
+123300 key y
+124300 key esc
+125000 key z
+126000 key esc
+126700 key 3
+127700 key esc
+128400 key 4
+129400 key esc
+130100 key 5
+131100 key esc
+131800 key 6
+132800 key esc
+133500 key 7
+134500 key esc
+135200 key 8
+136200 key esc
+136900 key 9
+137900 key esc
+138600 key =
+139600 key esc
+140300 key [
+141300 key esc
+142000 key ]
+143000 key esc
+143700 key ;
+144700 key esc
+145400 key '
+146400 key esc
+147100 key ,
+148100 key esc
+148800 key .
+149800 key esc
+150500 key /
+151500 key esc
+152200 key `
+153200 key esc
+154200 key i
+155000 key enter
+156200 key esc

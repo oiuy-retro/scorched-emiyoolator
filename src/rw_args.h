@@ -563,3 +563,8 @@
 [RW_weapon_fx_00d8] = 4,
 [RW_weapon_fx_01fe] = 4,
 [RW_weapon_fx_0516] = 14,
+[RW_inventory_0283] = 6,
+[RW_physics_0ec1] = 2,
+[RW_shields_03d4] = 4,
+[RW_shields_079c] = 2,
+[RW_tank_095c] = 4,
