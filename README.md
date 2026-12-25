@@ -162,7 +162,7 @@ the rewritten code reads and writes the tanks' records as a C struct (`src/tank.
 So are going through the tanks, a tank's fuel and its shown angle (`src/game_player.c`),
 the players', teams' and computer players' small decisions (`src/game_logic.c`: which tanks
 fight, whether the round goes on for the teams, a computer player's correction after a
-shot, line-of-sight steps), and the colour, points, pixel reads, filled boxes, lines and saved pictures, which draw
+shot, line-of-sight steps), a round's turns, the people's keys in simultaneous play, the next computer player's step and the round's setting up of the tanks' countdowns (`src/game_turn.c`, `src/game_round.c`, which call the game's translated code through `src/game_call.c` with the original's stack frame, registers and timer ticks), and the colour, points, pixel reads, filled boxes, lines and saved pictures, which draw
 on the port's native picture (`src/game_draw.c`) and leave the stack as the original's
 code does (`scripts/stack-check.sh`, run by `scripts/equivalence.sh` for every session, compares what each call leaves there with the original's, byte by byte); the rewritten code's calls through the game's drawing switch go straight to them. `tools/cfg_order.py` checks that the game reads every line of the
 sessions' settings files: it reads them in a fixed order and skips a line written out of it.

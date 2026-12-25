@@ -402,7 +402,7 @@ static uint8_t rw_calls_out[RW_COUNT] = { /* not const: --stack-check adds to it
 	[RW_listh_0714] = 1, [RW_round_06fc] = 1, [RW_kbd_0498] = 1, [RW_kbd_04e8] = 1,
 	[RW_kbd_0525] = 1, [RW_misc273c_004e] = 1, [RW_play_067b] = 1, [RW_play_0734] = 1,
 	[RW_vector_0165] = 1, [RW_vector_01d5] = 1, [RW_dlg3005_0742] = 1,
-	[RW_score_052d] = 1, [RW_turn_000f] = 1, [RW_turn_01ee] = 1, [RW_turn_0255] = 1,
+	[RW_score_052d] = 1, [RW_turn_000f] = 1, [RW_turn_01ee] = 1, [RW_turn_0255] = 1, [RW_turn_02fe] = 1,
 	[RW_turn_03d6] = 1, [RW_turn_05f2] = 1, [RW_turn_0662] = 1, [RW_turn_06b4] = 1,
 	[RW_turn_070f] = 1, [RW_ai_35c2_0163] = 1, [RW_gauges_0000] = 1, [RW_gauges_0164] = 1,
 	[RW_gauges_0229] = 1, [RW_gauges_0265] = 1, [RW_gauges_032e] = 1, [RW_gauges_036b] = 1,

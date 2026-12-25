@@ -548,6 +548,7 @@
 [RW_tshape_05e7] = 4,
 [RW_tshape_0636] = 8,
 [RW_turn_0255] = 4,
+[RW_turn_02fe] = 4,
 [RW_turn_05f2] = 8,
 [RW_turn_0662] = 4,
 [RW_turn_06b4] = 4,
