@@ -1,0 +1,131 @@
+# simul_people: a person and three computer players in simultaneous play (the rules of
+# tests/ai4_rules.cfg), for the poll clock. Players 4, Start; player 1 is a person: a name,
+# then its six keys (z x q w f g: the turret both ways, power up and down, fire, the next
+# weapon) in the key boxes, Done; players 2 to 4 computer players as in tests/ai4_rules.txt.
+# Done in the shop, then the person presses their keys through the round (3359:02fe).
+2000 key p
+3000 key p
+4000 key s
+6000 type Pat
+6800 mickeys -4000 -4000
+6900 mickeys 494 456
+7200 click
+7600 key z
+8000 key x
+8400 key q
+8800 key w
+9200 key f
+9600 key g
+10000 mickeys -4000 -4000
+10100 mickeys 716 586
+10400 click
+14400 mickeys -4000 -4000
+14500 mickeys 536 568
+14800 click
+15800 mickeys -4000 -4000
+15900 mickeys 608 444
+16200 click
+17200 mickeys -4000 -4000
+17300 mickeys 716 586
+17600 click
+19200 mickeys -4000 -4000
+19300 mickeys 536 568
+19600 click
+20600 mickeys -4000 -4000
+20700 mickeys 608 384
+21000 click
+22000 mickeys -4000 -4000
+22100 mickeys 716 586
+22400 click
+24000 mickeys -4000 -4000
+24100 mickeys 536 568
+24400 click
+25400 mickeys -4000 -4000
+25500 mickeys 488 384
+25800 click
+26800 mickeys -4000 -4000
+26900 mickeys 716 586
+27200 click
+30000 mickeys -4000 -4000
+30100 mickeys 560 222
+30400 click
+34000 key z
+34450 key q
+34900 key z
+35350 key x
+35800 key w
+36250 key f
+36700 key g
+37150 key z
+37600 key q
+38050 key z
+38500 key x
+38950 key w
+39400 key f
+39850 key g
+40300 key z
+40750 key q
+41200 key z
+41650 key x
+42100 key w
+42550 key f
+43000 key g
+43450 key z
+43900 key q
+44350 key z
+44800 key x
+45250 key w
+45700 key f
+46150 key g
+46600 key z
+47050 key q
+47500 key z
+47950 key x
+48400 key w
+48850 key f
+49300 key g
+49750 key z
+50200 key q
+50650 key z
+51100 key x
+51550 key w
+52000 key f
+52450 key g
+52900 key z
+53350 key q
+53800 key z
+54250 key x
+54700 key w
+55150 key f
+55600 key g
+56050 key z
+56500 key q
+56950 key z
+57400 key x
+57850 key w
+58300 key f
+58750 key g
+59200 key z
+59650 key q
+60100 key z
+60550 key x
+61000 key w
+61450 key f
+61900 key g
+62350 key z
+62800 key q
+63250 key z
+63700 key x
+64150 key w
+64600 key f
+65050 key g
+65500 key z
+65950 key q
+66400 key z
+66850 key x
+67300 key w
+67750 key f
+68200 key g
+68650 key z
+69100 key q
+69550 key z

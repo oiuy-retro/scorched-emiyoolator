@@ -951,6 +951,51 @@ locals on the stack, which the callee and later code read, so it needs a way for
 such a call with the frame as the original's (a next step).
 Checks: as before, on 24 recordings, with the stack comparison covering the 16 routines.
 
+*Stage 35: C calls the old code.* `src/game_call.h` and `src/game_call.c` are the way a C
+function calls the game's translated code and keeps the machine as the original's code
+keeps it. The C function builds the original's stack frame (`game_enter`, `game_leave`:
+BP, the locals, the saved SI and DI) and keeps its locals there, so the translated code
+and the later code read them where they expect. `game_call` pushes the arguments and the
+original's return address, calls the function and pops the arguments with the original's
+flags. `game_loop_end` stands where the original's loop jumps back: there the port takes
+a timer tick that is due, with every register and flag as the original's, so a tick lands
+at the same instruction in both. Where the interpreter takes over in the middle (a C
+function returns 0) the original's code carries on from that point, since the frame and
+the registers are already the original's.
+
+Through it these are real C functions now: a round's turn loop (3359:000f,
+`game_round_play`: whose turn, each player's keys or the computer player's step, the round
+over, a tank's countdown), the people's keys in simultaneous play (3359:01ee and 3359:02fe:
+the six keys each, held keys with the original's timing, the turret, power, firing and
+the next weapon), the next computer player's step in simultaneous play (3359:03d6) and the
+round's setting up of each tank's countdown (1b5a:2a0e) (`src/game_turn.c`,
+`src/game_round.c`). Two places where an earlier version differed from the original: the
+tick count was read twice where the original reads it once (one look more on the poll
+clock), and a compiled loop passes its back jump on the first entry too, so a tick lands
+there in the original. Both are fixed and checked.
+
+A new recording, `tests/simul_people.txt`, has a person against three computer players in
+simultaneous play and presses all six of the person's keys through a round. It reaches
+3359:02fe and three more functions no recording reached before (2124:0c11, 22f6:04bb,
+4029:4fcb). One function was written as C and taken back: setting up one tank's
+countdown (1b5a:2a40) keeps a list of routines whose adding, finding and freeing no
+recording reaches (no tank gets a countdown in them), so it stays translated code.
+
+Paths in the new C that no recording reaches, checked by reading against the original's
+code only: the quit and round-over flags in the turn loop, the ds:50ee path, the loop
+that waits for the shots to finish, and a computer player's weapon with none left. The
+people's key paths in 3359:000f, 3359:01ee and 3359:02fe all run in the new recording. The stack comparison doesn't list the turn functions: the
+dead stack after 3359:03d6 already differs in stage 34 (254 places, the same with and
+without the new C), from functions it calls; the new C leaves what stage 34 left.
+
+What stays translated code: a round's step (1b5a:0b1f) and 1b5a:1349, the falling and
+settling, the status line and 29c5:0000, the computer players' aiming, and the scoring.
+They can now be moved the same way.
+The new recording has ai4_rules' settings, and like that one it plays a different match
+with the DOS heap, about 30 s in, with the translated code alone too; its heaps aren't
+compared, and everything else is.
+Checks: as before, on 25 recordings; the stack comparison still matches in every one.
+
 ### 11. No simulated processor left
 
 When the coverage report shows no translated function runs in any recording, the

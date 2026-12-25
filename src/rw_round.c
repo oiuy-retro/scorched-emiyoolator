@@ -15,6 +15,7 @@
  * are interrupt handlers.
  */
 #include "rewrite_impl.h"
+#include "game_call.h"
 #include "tank.h"
 #include "dg_names.h"
 #include "hal.h"
@@ -2174,40 +2175,17 @@ L_28b1:;
 	return retf();
 }
 
-/* 1b5a:2a0e: 2a40 called */
+/* 1b5a:2a0e void round_countdowns(void): game_round_countdowns, in the original's frame (src/game_round.c) */
 int rw_round_2a0e(void)
 {
-	push16(rBP);
-	rBP = rSP;
-	push16(rSI);
-	STACK_CHECK(5, 0x2a1d);
-	rSI = (uint16_t)alu_logic((uint32_t)(rSI) ^ (uint32_t)(rSI), 2, 0x0);
-	IC(2);
-	goto L_2a35;
-L_2a21:;
-	rAX = rSI;
-	rAX = (uint16_t)alu_imul(rAX, 0xca, 2, 0x0);
-	rAX = (uint16_t)alu_add(rAX, DG_TANKS, 0, 2, 0x3f);
-	push16(sDS);
-	push16(rAX);
-	IC(8);
-	CALL_OWN(0x2a40, 0x2a31);
-	rSP = (uint16_t)alu_add(rSP, 0x4, 0, 2, 0x0);
-	rSI = (uint16_t)alu_inc(rSI, 2, 0x0);
-	IC(2);
-L_2a35:;
-	{ (void)alu_sub(rSI, DGW(DG_CFG_MAXPLAYERS), 0, 2, 0x3f); }
-	IC(2);
-	if (cond(12)) {
-		LOOP(0x2a21);
-		goto L_2a21;
-	}
-	IC(1);
-	goto L_2a3d;
-L_2a3d:;
-	rSI = pop16();
-	rBP = pop16();
-	IC(3);
+	GameFrame f;
+	if (rd16(DSA(0x519a)) <= (uint16_t)(rSP - 4)) /* its stack check would fire: the original */
+		return 0;
+	game_enter(&f, 0, 1, 0);
+	game_cmp(rd16(DSA(0x519a)), rSP, 0x3f); /* its stack check's compare */
+	if (!game_round_countdowns(&f))
+		return 1; /* the interpreter carries on in the original's code */
+	game_leave(&f, 1, 0);
 	return retf();
 }
 

@@ -113,6 +113,16 @@ void game_near_colour_leaves(int c, uint16_t *ax, uint16_t *dx);
 void game_ai_correct_leaves(uint16_t sp0, const struct Tank *t, uint16_t *ax, uint16_t *dx);
 void game_shark_step_leaves(uint16_t sp0, const struct Tank *t, uint16_t *ax, uint16_t *dx);
 void game_teams_go_on_stack(uint16_t sp0, const int16_t counts[10], int16_t last);
+/* stage 35: the play of a round in simultaneous play (src/game_turn.c), C
+ * functions that call translated code (src/game_call.h): in the original's
+ * frame f, after its prologue; 0 where the interpreter took over in a callee
+ * (the original's code carries on) */
+struct GameFrame;
+int game_round_play(struct GameFrame *f);
+int game_keys_play(struct GameFrame *f);
+int game_key_action(struct GameFrame *f);
+int game_computer_step(struct GameFrame *f);
+int game_round_countdowns(struct GameFrame *f);
 
 /* Borland's low-level files, its search for files and its date and time
  * (src/game_io.c), on the port's files and clock (src/dos.c); an error sets

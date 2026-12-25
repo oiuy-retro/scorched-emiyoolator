@@ -60,8 +60,8 @@ cd "$ROOT" || exit 1
 OUT=build/eq
 mkdir -p "$OUT" build/shots
 
-ms() { case $1 in ai4|ai4_320|ai4_arms) echo 300000;; ai4_1024|ai4_mtn|ai4_team|ai4_rules) echo 120000;; screens) echo 62000;; items) echo 190000;; arsenal) echo 600000;; sysmenu) echo 80000;; ai4_wild|ai4_calm|ai4_delay) echo 300000;; savegame) echo 62000;; inventory) echo 162000;; battle_keys) echo 115000;; quit) echo 80000;; defense_panel) echo 131000;; battle_360) echo 27000;; teams_keys|simultaneous) echo 80000;; guidance) echo 138000;; menu_360) echo 30000;; cover) echo 90000;; mouse) echo 7000;; big) echo 60000;; shop_big) echo 120000;; walkfire) echo 18500;; mod2) echo 21600;; rounds) echo 240000;; weapons) echo 150000;; esac; }
-pad() { case $1 in cover|ai4*|screens|items|arsenal|sysmenu|savegame|menu_360|inventory|battle_keys|quit|defense_panel|battle_360|teams_keys|simultaneous|guidance) echo "";; *) echo "--pad";; esac; }
+ms() { case $1 in ai4|ai4_320|ai4_arms) echo 300000;; ai4_1024|ai4_mtn|ai4_team|ai4_rules) echo 120000;; screens) echo 62000;; items) echo 190000;; arsenal) echo 600000;; sysmenu) echo 80000;; ai4_wild|ai4_calm|ai4_delay) echo 300000;; savegame) echo 62000;; inventory) echo 162000;; battle_keys) echo 115000;; quit) echo 80000;; defense_panel) echo 131000;; battle_360) echo 27000;; teams_keys|simultaneous) echo 80000;; guidance) echo 138000;; simul_people) echo 70000;; menu_360) echo 30000;; cover) echo 90000;; mouse) echo 7000;; big) echo 60000;; shop_big) echo 120000;; walkfire) echo 18500;; mod2) echo 21600;; rounds) echo 240000;; weapons) echo 150000;; esac; }
+pad() { case $1 in cover|ai4*|screens|items|arsenal|sysmenu|savegame|menu_360|inventory|battle_keys|quit|defense_panel|battle_360|teams_keys|simultaneous|guidance|simul_people) echo "";; *) echo "--pad";; esac; }
 fresh() { # a clean game directory with the port's first-start settings
 	rm -rf "$1"; mkdir -p "$1"
 	for f in Original_EXE/*; do [ -f "$f" ] && cp "$f" "$1"/; done
@@ -109,7 +109,7 @@ poll() { # test mode: the poll clock runs
 	run scorch $1 px_$1 "$l --rewrite-check 100000 --rewrite-trace $OUT/px_$1.rwt --frame-log-all $OUT/px_$1.frames --sound-log $OUT/px_$1.snd --state-log $OUT/px_$1.state" $2 &
 	run scorch $1 pr_$1 "$l --no-rewrite --rewrite-trace $OUT/pr_$1.rwt --frame-log-all $OUT/pr_$1.frames --sound-log $OUT/pr_$1.snd --state-log $OUT/pr_$1.state" $2 &
 }
-POLL="ai4:640x480 ai4_320:320x240 ai4_1024:1024x768 ai4_arms:640x480 ai4_mtn:640x480 ai4_team:640x480 ai4_rules:640x480 screens:640x480 items:640x480 arsenal:640x480 sysmenu:640x480 ai4_wild:640x480 ai4_calm:640x480 savegame:640x480 ai4_delay:640x480 menu_360:360x480 inventory:640x480 battle_keys:640x480 quit:640x480 defense_panel:640x480 battle_360:360x480 teams_keys:640x480 simultaneous:640x480 guidance:640x480"
+POLL="ai4:640x480 ai4_320:320x240 ai4_1024:1024x768 ai4_arms:640x480 ai4_mtn:640x480 ai4_team:640x480 ai4_rules:640x480 screens:640x480 items:640x480 arsenal:640x480 sysmenu:640x480 ai4_wild:640x480 ai4_calm:640x480 savegame:640x480 ai4_delay:640x480 menu_360:360x480 inventory:640x480 battle_keys:640x480 quit:640x480 defense_panel:640x480 battle_360:360x480 teams_keys:640x480 simultaneous:640x480 guidance:640x480 simul_people:640x480"
 for tm in $POLL; do poll "${tm%%:*}" "${tm#*:}"; done
 wait
 fail=0
@@ -170,9 +170,11 @@ same_snd() { # test file file
 # state is still compared with the interpreter's and the translated code's below.
 # So does tests/ai4_rules.txt since the game reads all of its settings (stage 28):
 # with both its starting cash and its Greedy scoring the matches part about 24 s in,
-# with the translated code alone too, and without either of the two they don't
+# with the translated code alone too, and without either of the two they don't.
+# tests/simul_people.txt has ai4_rules' settings and parts the same way, about 30 s in
+# (the DOS heap's frames and sounds are the same with the translated code alone).
 heap_same() { # test
-	if [ "$1" = ai4_wild ] || [ "$1" = ai4_calm ] || [ "$1" = ai4_rules ]; then
+	if [ "$1" = ai4_wild ] || [ "$1" = ai4_calm ] || [ "$1" = ai4_rules ] || [ "$1" = simul_people ]; then
 		return 0
 	elif [ "$1" = items ] || [ "$1" = arsenal ] || [ "$1" = guidance ]; then
 		same_snd "$1" "$OUT/p_$1.snd" "$OUT/pd_$1.snd" &&
@@ -196,7 +198,7 @@ for tm in $POLL; do
 		r=DIFFERENT; fail=1
 	fi
 	if [ "$t" = items ] || [ "$t" = arsenal ] || [ "$t" = guidance ]; then w="the sounds and the last frame"; else w="every frame and sound"; fi
-	if [ "$t" = ai4_wild ] || [ "$t" = ai4_calm ] || [ "$t" = ai4_rules ]; then w="not compared"; r="(the two heaps play different matches)"; fi
+	if [ "$t" = ai4_wild ] || [ "$t" = ai4_calm ] || [ "$t" = ai4_rules ] || [ "$t" = simul_people ]; then w="not compared"; r="(the two heaps play different matches)"; fi
 	echo "$t (poll clock): $w, native heap vs DOS heap: $r ($(wc -l < "$OUT/p_$t.frames") frames)"
 	if same "$OUT/p_$t.frames" "$OUT/pr_$t.frames" && same_snd $t "$OUT/p_$t.snd" "$OUT/pr_$t.snd" &&
 		same "$OUT/p_$t.state" "$OUT/pr_$t.state"; then
